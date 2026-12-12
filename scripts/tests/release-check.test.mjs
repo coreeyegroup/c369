@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { problems } from '../release-check.mjs';
+import { problems, readBase } from '../release-check.mjs';
 import { readVersions, setVersion } from '../lib/versions.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -82,5 +82,12 @@ describe('release check', () => {
     const found = problems(dir);
     assert.ok(found.some((l) => l.includes('1_Foundation.sql is not named')));
     assert.ok(found.some((l) => l.includes('DEC-1 is defined more than once')));
+  });
+
+  it('reads a base branch through git, and a base without VERSION counts as the first release', () => {
+    const first = readBase(REPO, 'HEAD');
+    assert.equal(first.version, readFileSync(join(REPO, 'VERSION'), 'utf8').trim());
+    assert.ok(first.migrations['0001_foundation.sql']);
+    assert.throws(() => readBase(REPO, 'no-such-ref-xyz'));
   });
 });

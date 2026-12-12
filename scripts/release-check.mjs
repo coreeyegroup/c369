@@ -28,7 +28,13 @@ function git(root, args) {
 
 /** Version and migrations of a base ref, read through git without checking it out. */
 export function readBase(root, ref) {
-  const version = git(root, ['show', `${ref}:VERSION`]).trim();
+  // A base without VERSION (the repository's first release) has no version to stay above.
+  let version = '';
+  try {
+    version = git(root, ['show', `${ref}:VERSION`]).trim();
+  } catch {
+    git(root, ['rev-parse', '--verify', `${ref}^{commit}`]); // the ref itself must exist
+  }
   let names = [];
   try {
     names = git(root, ['ls-tree', '--name-only', `${ref}:db/migrations`]).split('\n').filter(Boolean);
@@ -108,7 +114,8 @@ function main() {
     for (const p of found) console.log(`FAIL ${p}`);
     process.exit(1);
   }
-  console.log(`OK ${readVersions(root).VERSION}${base ? ` (above ${base.version})` : ''}`);
+  const against = base ? (base.version ? ` (above ${base.version})` : ' (first release)') : '';
+  console.log(`OK ${readVersions(root).VERSION}${against}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
