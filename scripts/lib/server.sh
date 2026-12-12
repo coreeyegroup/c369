@@ -54,8 +54,10 @@ ensure_node() {
     tmp=$(mktemp -d)
     curl -fsSL "$url/node-v$NODE_VERSION-linux-$arch.tar.xz" -o "$tmp/node.tar.xz"
     curl -fsSL "$url/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
-    (cd "$tmp" && grep " node-v$NODE_VERSION-linux-$arch.tar.xz\$" SHASUMS256.txt | sed 's/ node-v.*/  node.tar.xz/' | sha256sum -c --quiet) \
-      || die "Node.js download failed its checksum; nothing installed."
+    local want got
+    want=$(awk -v f="node-v$NODE_VERSION-linux-$arch.tar.xz" '$2 == f {print $1}' "$tmp/SHASUMS256.txt")
+    got=$(sha256sum "$tmp/node.tar.xz" | cut -d' ' -f1)
+    [[ -n $want && $want == "$got" ]] || { rm -rf "$tmp"; die "Node.js download failed its checksum; nothing installed."; }
     mkdir -p "$C369_HOME/toolchain"
     tar -xJf "$tmp/node.tar.xz" -C "$C369_HOME/toolchain"
     rm -rf "$tmp"
