@@ -48,7 +48,7 @@ ok "Caddy $(caddy version | cut -d' ' -f1)"
 # 3. System user and folders.
 id "$APP_USER" >/dev/null 2>&1 || sudo useradd --system --home-dir "$C369_HOME" --no-create-home --shell /usr/sbin/nologin "$APP_USER"
 sudo install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$C369_HOME" "$C369_HOME/releases" "$C369_HOME/toolchain"
-sudo install -d -m 750 -o root -g "$APP_USER" "$C369_ETC"
+sudo install -d -m 755 -o root -g "$APP_USER" "$C369_ETC"
 sudo install -d -m 750 -o "$APP_USER" -g "$APP_USER" "$C369_BACKUPS"
 ok "User $APP_USER, folders $C369_HOME $C369_ETC $C369_BACKUPS"
 
