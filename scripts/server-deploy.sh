@@ -70,6 +70,7 @@ else
   if [[ -n $PREV && -d $PREV ]]; then
     warn "Health check failed. Switching back to $(basename "$PREV")"
     switch_to "$PREV"
+    sudo rm -rf -- "$REL" # a failed release is never a rollback target
     smoke_local --wait 60 || true
     die "Deploy of v$VERSION failed and was rolled back. Logs above; database backup: $BACKUP"
   fi

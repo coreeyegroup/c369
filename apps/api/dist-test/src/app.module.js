@@ -27,7 +27,7 @@ let AppModule = AppModule_1 = class AppModule {
         };
     }
     configure(consumer) {
-        consumer.apply(request_context_middleware_1.RequestContextMiddleware).forRoutes('*');
+        consumer.apply(request_context_middleware_1.RequestContextMiddleware).forRoutes('{*path}');
     }
 };
 exports.AppModule = AppModule;
