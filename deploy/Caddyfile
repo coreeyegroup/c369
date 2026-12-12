@@ -1,0 +1,28 @@
+# c369 site for Caddy. scripts/server-install.sh and scripts/server-deploy.sh fill in __DOMAIN__, __API_PORT__ and
+# __WEB_PORT__ and place this block between marker lines in /etc/caddy/Caddyfile; other sites there are not touched.
+# Caddy obtains and renews the HTTPS certificate for the domain by itself.
+__DOMAIN__ {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	# Business API (NestJS). Only /api/* reaches it.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:__API_PORT__
+	}
+
+	# Everything else: the web app (Next.js).
+	handle {
+		reverse_proxy 127.0.0.1:__WEB_PORT__
+	}
+}
