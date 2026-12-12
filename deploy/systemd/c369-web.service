@@ -1,0 +1,26 @@
+# Rendered by scripts/lib/server.sh into /etc/systemd/system/. Edit this file in the repository, not on the server.
+[Unit]
+Description=Connect369 web (Next.js)
+After=network-online.target c369-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__HOME__/current/apps/web
+EnvironmentFile=/etc/c369/c369.env
+Environment=NODE_ENV=production
+Environment=NO_COLOR=1
+ExecStart=__HOME__/toolchain/node/bin/node __HOME__/current/node_modules/next/dist/bin/next start -H ${WEB_HOST} -p ${WEB_PORT}
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__HOME__/releases
+
+[Install]
+WantedBy=multi-user.target

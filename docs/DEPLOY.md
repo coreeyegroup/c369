@@ -1,0 +1,87 @@
+# Server runbook (Ubuntu)
+
+Server: `coreeye@core-node`, checkout `~/c369`, site `https://c369.coreeye.in`. Run every command as `coreeye`
+(not root); the scripts ask for sudo when they need it. Every script is safe to run again.
+
+## What is where
+
+| Path | What |
+|---|---|
+| `~/c369` | Git checkout. Only `main` is deployed; never edit files here (changes go through pull requests). |
+| `/opt/c369/current` | Link to the live release folder in `/opt/c369/releases/` |
+| `/opt/c369/toolchain/node` | Node.js pinned by `.node-version` (separate from any other Node on the server) |
+| `/etc/c369/c369.env` | Settings: domain, ports, environment (readable) |
+| `/etc/c369/secrets.env` | `DATABASE_URL` with the generated password (`root:c369`, mode 640) |
+| `/var/backups/c369/` | Database backup taken before every deploy (newest 14 kept) |
+| `/etc/caddy/Caddyfile` | Shared with other sites; c369's block sits between `# >>> c369 managed site` marker lines |
+| services | `c369-api` (127.0.0.1:4100), `c369-web` (127.0.0.1:3100), `caddy`, `postgresql` |
+
+## First time (once)
+
+DNS: `c369.coreeye.in` must point to this server (an A record; if it goes through Cloudflare, SSL mode "Full (strict)").
+
+```
+cd ~/c369 && git fetch origin && git switch main && git pull --ff-only origin main
+bash scripts/server-install.sh
+bash scripts/server-deploy.sh
+```
+
+Options for the first install (put them before `bash`): `C369_DOMAIN=…`, `C369_API_PORT=…`, `C369_WEB_PORT=…`,
+`C369_ENABLE_FIREWALL=1` (turns ufw on with SSH, 80 and 443 open; leave it off if other services need ports).
+
+## Every update
+
+```
+cd ~/c369 && git switch main && git pull --ff-only origin main && bash scripts/server-deploy.sh
+```
+
+The deploy builds a new release folder while the site keeps running, backs up the database, applies migrations,
+switches, restarts and checks health. If the check fails it switches back by itself and says so. When `.node-version`,
+`deploy/systemd/*` or `deploy/Caddyfile` change in the repository, the deploy applies them too. When the release
+notes say a new install step was added, run `bash scripts/server-install.sh` before the deploy.
+
+## Check
+
+```
+bash scripts/server-status.sh
+```
+
+Logs: `sudo journalctl -u c369-api -u c369-web -f` · Caddy: `sudo journalctl -u caddy -n 50`
+
+## Roll back
+
+```
+bash scripts/server-rollback.sh            # the release before the live one
+bash scripts/server-rollback.sh --list     # all kept releases
+bash scripts/server-rollback.sh <id>       # a specific one
+```
+
+Rollback changes code only. Migrations are additive (AGENTS.md §5), so older code runs on the newer schema.
+
+## Restore the database (only when data itself must go back)
+
+```
+sudo systemctl stop c369-api c369-web
+ls -1t /var/backups/c369/ | head                       # choose a file
+sudo -u postgres pg_restore --clean --if-exists --no-owner --role=c369 -d c369 /var/backups/c369/<file>.dump
+sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
+```
+
+Restoring replaces the data written since that backup. Copy backups off the server as well (build plan Phase 6).
+
+## Change a setting
+
+Edit `/etc/c369/c369.env` (e.g. ports), then `bash scripts/server-deploy.sh --force` so the services and the Caddy
+site pick it up. To rotate the database password: delete the `DATABASE_URL` line from `/etc/c369/secrets.env`, run
+`bash scripts/server-install.sh`, then `sudo systemctl restart c369-api`.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Deploy says "local changes" | `git status` in `~/c369`; `git stash` or `git checkout -- .` (code changes belong in a pull request) |
+| Deploy says "Port … is already used" (first install) | Choose other ports: `C369_API_PORT=4110 C369_WEB_PORT=3110 bash scripts/server-install.sh` |
+| Build failed | Nothing changed on the live site. Read the npm error; usually a failed download, retry |
+| Health check failed, rolled back | Logs printed above the error; `sudo journalctl -u c369-api -n 100` |
+| Services healthy but https fails | DNS for the domain, Cloudflare SSL mode, `sudo journalctl -u caddy -n 50` (certificate) |
+| Caddy rejected the config | The previous Caddyfile was restored; the message names the problem (often the same domain defined in another file) |
