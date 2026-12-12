@@ -62,8 +62,8 @@ Rollback changes code only. Migrations are additive (AGENTS.md §5), so older co
 
 ```
 sudo systemctl stop c369-api c369-web
-ls -1t /var/backups/c369/ | head                       # choose a file
-sudo -u postgres pg_restore --clean --if-exists --no-owner --role=c369 -d c369 /var/backups/c369/<file>.dump
+sudo ls -1t /var/backups/c369/ | head                  # choose a file
+sudo -u c369 bash -c 'set -a; . /etc/c369/secrets.env; pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" "$1"' _ /var/backups/c369/<file>.dump
 sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
 ```
 

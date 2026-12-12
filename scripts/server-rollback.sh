@@ -14,7 +14,11 @@ set -euo pipefail
 require_normal_user
 load_settings
 CUR=$(current_release)
-mapfile -t RELEASES < <(ls -1dt "$C369_HOME"/releases/*/ 2>/dev/null | sed 's#/$##')
+# Only releases that passed a deploy health check (ACTIVATED) are candidates; the live one is always listed.
+RELEASES=()
+while IFS= read -r r; do
+  [[ -f $r/ACTIVATED || $r == "$CUR" ]] && RELEASES+=("$r")
+done < <(ls -1dt "$C369_HOME"/releases/*/ 2>/dev/null | sed 's#/$##')
 
 if [[ ${1:-} == --list ]]; then
   for r in "${RELEASES[@]}"; do
@@ -26,7 +30,7 @@ fi
 
 if [[ -n ${1:-} ]]; then
   TARGET="$C369_HOME/releases/$1"
-  [[ -d $TARGET ]] || die "No release $1. See: bash scripts/server-rollback.sh --list"
+  [[ -f $TARGET/ACTIVATED ]] || die "No healthy release $1. See: bash scripts/server-rollback.sh --list"
 else
   TARGET=""
   for i in "${!RELEASES[@]}"; do

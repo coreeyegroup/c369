@@ -55,15 +55,18 @@ ok "Built $ID"
 # 3. Database backup, then migrations (each migration runs in its own transaction).
 BACKUP="$C369_BACKUPS/$(date -u +%Y%m%d-%H%M%S)-before-v$VERSION.dump"
 as_app bash -c 'pg_dump --format=custom --file="$1" "$DATABASE_URL"' pg_dump "$BACKUP" \
-  || die "Database backup failed; nothing changed. Check: sudo systemctl status postgresql"
+  || { sudo rm -rf -- "$REL"; die "Database backup failed; nothing changed. Check: sudo systemctl status postgresql"; }
 ok "Database backup $BACKUP"
-as_app "$NODE_BIN/node" "$REL/apps/api/dist/db/migrate.js" \
-  || die "Migration failed (it was rolled back). The live site still runs ${PREV:-nothing}. Backup: $BACKUP"
+if ! as_app "$NODE_BIN/node" "$REL/apps/api/dist/db/migrate.js"; then
+  sudo rm -rf -- "$REL"
+  die "Migration failed (it was rolled back). The live site still runs ${PREV:-nothing}. Backup: $BACKUP"
+fi
 
 # 4. Switch, restart, check. Roll back automatically if the new release does not answer correctly.
 say "Switching to $ID"
 switch_to "$REL"
 if smoke_local --commit "$COMMIT" --wait 60; then
+  date -u +%FT%TZ > "$REL/ACTIVATED" # only releases that passed this check are rollback targets
   ok "v$VERSION (${COMMIT:0:7}) is live"
 else
   sudo journalctl -u c369-api -u c369-web -n 30 --no-pager >&2 || true
