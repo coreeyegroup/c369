@@ -1,5 +1,7 @@
 /**
  * Accounts, sign-in, sessions and role grants (build plan Phase 1).
+ * Sign-in: one box takes a Member ID, mobile number, email or user ID; optional two-step sign-in (authenticator app);
+ * temporary passwords set by staff or the server must be changed before anything else.
  * Rules: self-registration creates a Customer only; staff roles are granted by an administrator, never to themselves;
  * only a Developer (or the server command line) grants or removes Admin/Developer or changes an Admin's or Developer's
  * account (office-staff admins manage everyone else);
@@ -8,25 +10,42 @@
  * Must never: reveal whether an email exists, return password hashes, or let anyone raise their own access.
  * Consumers: AuthController, AdminController, AccountsController, the users command line.
  */
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { TOP_ROLES, type Account, type AccountSummary, type AuditEvent, type RegisterInput, type Role, type RoleCode } from '@c369/contracts';
+import { toDataURL } from 'qrcode';
+import { TOP_ROLES, classifyLogin, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { CONFIG, Config } from '../config';
 import { DatabaseService } from '../db/database.service';
+import { hashRecoveryCode, matchTotp, newRecoveryCodes, newTotpSecret, open, otpauthUrl, seal } from './mfa';
 import { DUMMY_HASH, hashPassword, needsRehash, verifyPassword } from './password';
 
 export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000; // signed out after 12 h without activity
 export const SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000; // and after 7 days in any case
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MS = 15 * 60 * 1000;
+export const CHALLENGE_MS = 5 * 60 * 1000; // time to type the authenticator code after the password
+export const MAX_CODE_TRIES = 5;
 
+/** What a new account needs: at least one of email, mobile (E.164) or user ID, already normalised by the schemas. */
+export interface NewAccount {
+  email?: string;
+  mobile?: string;
+  username?: string;
+  displayName: string;
+  password: string;
+}
+
+export type LoginOutcome = { token: string; account: Account; mfa?: undefined } | { mfa: string; token?: undefined; account?: undefined };
 export interface Principal {
   id: string;
-  email: string;
+  email: string | null;
   displayName: string;
   roles: RoleCode[];
   sessionId: string;
+  /** A temporary password is in use: only "me", sign-out and password change are allowed until it is changed. */
+  mustChangePassword: boolean;
 }
 
 export interface RequestMeta {
@@ -37,17 +56,38 @@ export interface RequestMeta {
 
 export const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
 
-const ACCOUNT_SQL = `SELECT u.id, u.email, u.display_name, u.status, u.created_at,
+const ACCOUNT_SQL = `SELECT u.id, u.email, u.username, u.mobile, u.member_code, u.display_name, u.status, u.created_at,
+         u.must_change_password, u.totp_enabled_at,
          coalesce(array_agg(r.role_code ORDER BY r.role_code) FILTER (WHERE r.role_code IS NOT NULL), '{}') AS roles
     FROM app_user u LEFT JOIN user_role r ON r.user_id = u.id`;
 
-function toAccount(row: { id: string; email: string; display_name: string; status: 'active' | 'disabled'; created_at: Date; roles: RoleCode[] }): Account {
-  return { id: row.id, email: row.email, displayName: row.display_name, status: row.status, roles: row.roles, createdAt: row.created_at.toISOString() };
+interface AccountRow {
+  id: string; email: string | null; username: string | null; mobile: string | null; member_code: string | null; display_name: string;
+  status: 'active' | 'disabled'; created_at: Date; must_change_password: boolean; totp_enabled_at: Date | null; roles: RoleCode[];
+}
+
+function toAccount(row: AccountRow): Account {
+  return {
+    id: row.id, email: row.email, username: row.username, mobile: row.mobile, memberId: row.member_code, displayName: row.display_name,
+    status: row.status, roles: row.roles, mustChangePassword: row.must_change_password, mfaEnabled: row.totp_enabled_at !== null,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+/** SQL condition (on alias u) and value for one sign-in identifier; null when the text is no identifier at all. */
+function loginWhere(login: string, param = '$1'): { sql: string; value: string } | null {
+  const id = classifyLogin(login);
+  if (!id) return null;
+  const column = { email: 'email', mobile: 'mobile', memberId: 'member_code', username: 'username' }[id.kind];
+  return { sql: `u.${column} = ${param}`, value: id.value };
 }
 
 @Injectable()
 export class IdentityService {
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(CONFIG) private readonly cfg: Pick<Config, 'dataKey'>,
+  ) {}
 
   async roles(): Promise<Role[]> {
     const { rows } = await this.db.pool.query('SELECT code, name, privileged, description FROM role ORDER BY privileged, code');
@@ -64,6 +104,14 @@ export class IdentityService {
     return rows[0] ? toAccount(rows[0]) : null;
   }
 
+  /** By Member ID, mobile number, email or user ID. */
+  async accountByLogin(login: string): Promise<Account | null> {
+    const w = loginWhere(login);
+    if (!w) return null;
+    const { rows } = await this.db.pool.query(`${ACCOUNT_SQL} WHERE ${w.sql} GROUP BY u.id`, [w.value]);
+    return rows[0] ? toAccount(rows[0]) : null;
+  }
+
   /** Newest first. `search` matches part of the email or name, or a role code exactly; the screen pages with `limit`. */
   async listAccounts(limit = 200, search?: string): Promise<Account[]> {
     const q = search?.trim().toLowerCase();
@@ -74,7 +122,7 @@ export class IdentityService {
     const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
     const { rows } = await this.db.pool.query(
       `${ACCOUNT_SQL}
-        WHERE u.email ILIKE $2 OR u.display_name ILIKE $2 OR EXISTS (SELECT 1 FROM user_role x WHERE x.user_id = u.id AND x.role_code = $3)
+        WHERE u.email ILIKE $2 OR u.display_name ILIKE $2 OR u.username ILIKE $2 OR u.mobile ILIKE $2 OR u.member_code ILIKE $2 OR EXISTS (SELECT 1 FROM user_role x WHERE x.user_id = u.id AND x.role_code = $3)
         GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1`,
       [limit, like, q],
     );
@@ -101,58 +149,145 @@ export class IdentityService {
     await c.query('SELECT pg_advisory_xact_lock(369, 1)');
   }
 
-  /** Creates an account. `by` null = self-registration or the server command line. */
-  async createAccount(input: RegisterInput, roles: RoleCode[], by: string | null, meta: RequestMeta, reason?: string, actor?: Principal): Promise<Account> {
+  /**
+   * Creates an account. `by` null = self-registration or the server command line. `temporary`: the password was set by
+   * someone else (staff or the server) and must be changed at the first sign-in.
+   */
+  async createAccount(input: NewAccount, roles: RoleCode[], by: string | null, meta: RequestMeta, reason?: string, actor?: Principal, temporary = false): Promise<Account> {
     if (actor) IdentityService.requireDeveloperFor(actor, roles);
+    const email = input.email?.toLowerCase() ?? null;
+    const username = input.username?.toLowerCase() ?? null;
+    const mobile = input.mobile ?? null;
+    if (!email && !username && !mobile) throw new BadRequestException('Give an email, a mobile number or a user ID.');
     const hash = await hashPassword(input.password);
     const id = await this.db.tx(async (c) => {
-      const exists = await c.query('SELECT 1 FROM app_user WHERE email = $1', [input.email]);
-      if (exists.rowCount) throw new ConflictException('An account with this email already exists. Sign in instead.');
-      const { rows } = await c.query('INSERT INTO app_user (email, display_name, password_hash) VALUES ($1, $2, $3) RETURNING id', [input.email, input.displayName, hash]);
+      const taken = await c.query(
+        `SELECT CASE WHEN email = $1 THEN 'email' WHEN username = $2 THEN 'user ID' ELSE 'mobile number' END AS what
+           FROM app_user WHERE email = $1 OR username = $2 OR mobile = $3 LIMIT 1`,
+        [email, username, mobile],
+      );
+      if (taken.rowCount) throw new ConflictException(`An account with this ${taken.rows[0].what} already exists. Sign in instead.`);
+      const { rows } = await c.query(
+        `INSERT INTO app_user (email, username, mobile, display_name, password_hash, must_change_password) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [email, username, mobile, input.displayName, hash, temporary],
+      );
       const newId: string = rows[0].id;
       for (const role of roles) await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3)', [newId, role, by]);
-      await audit(c, { actorType: by ? 'user' : 'system', actorId: by ?? newId, action: 'account.created', entityType: 'app_user', entityId: newId, requestId: meta.requestId, reason, details: { roles } });
+      if (roles.includes('member')) await IdentityService.giveMemberId(c, newId);
+      await audit(c, { actorType: by ? 'user' : 'system', actorId: by ?? newId, action: 'account.created', entityType: 'app_user', entityId: newId, requestId: meta.requestId, reason, details: { roles, temporaryPassword: temporary } });
       return newId;
     });
     return (await this.account(id))!;
   }
 
-  /** Returns a new session token, or throws one generic 401 for every failure. */
-  async login(email: string, password: string, meta: RequestMeta): Promise<{ token: string; account: Account }> {
-    const generic = new UnauthorizedException('Email or password is wrong, or the account is locked for a while after too many attempts.');
-    const { rows } = await this.db.pool.query('SELECT id, password_hash, status, failed_logins, locked_until FROM app_user WHERE email = $1', [email.toLowerCase()]);
+  /** Member IDs (M000001 …) come from a sequence, are given once with the first Member grant and are never reused. */
+  private static async giveMemberId(c: PoolClient, userId: string): Promise<void> {
+    await c.query(`UPDATE app_user SET member_code = 'M' || lpad(nextval('member_code_seq')::text, 6, '0') WHERE id = $1 AND member_code IS NULL`, [userId]);
+  }
+
+  /**
+   * Checks the password for a Member ID, mobile number, email or user ID. Returns a new session token, or, when
+   * two-step sign-in is on, a challenge token for the code step. Throws one generic 401 for every failure.
+   */
+  async login(login: string, password: string, meta: RequestMeta): Promise<LoginOutcome> {
+    const generic = new UnauthorizedException('The sign-in details are wrong, or the account is locked for a while after too many attempts.');
+    const w = loginWhere(login);
+    const { rows } = w
+      ? await this.db.pool.query(`SELECT u.id, u.password_hash, u.status, u.failed_logins, u.locked_until, u.totp_enabled_at FROM app_user u WHERE ${w.sql}`, [w.value])
+      : { rows: [] as never[] };
     const user = rows[0];
     const ok = await verifyPassword(password, user?.password_hash ?? (await DUMMY_HASH));
     if (!user) throw generic;
     const locked = user.locked_until && new Date(user.locked_until).getTime() > Date.now();
     if (!ok || locked || user.status !== 'active') {
-      await this.db.tx(async (c) => {
-        if (!ok && !locked) {
-          await c.query(
-            `UPDATE app_user SET failed_logins = failed_logins + 1,
-               locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(secs => $3) ELSE locked_until END,
-               updated_at = now() WHERE id = $1`,
-            [user.id, MAX_FAILED_LOGINS, LOCK_MS / 1000],
-          );
-        }
-        await audit(c, { actorType: 'user', actorId: user.id, action: 'auth.login_failed', entityType: 'app_user', entityId: user.id, requestId: meta.requestId, details: { reason: !ok ? 'password' : locked ? 'locked' : 'disabled', ip: meta.ip } });
-      });
+      await this.recordFailure(user.id, !ok && !locked, !ok ? 'password' : locked ? 'locked' : 'disabled', meta);
       throw generic;
     }
-    const token = randomBytes(32).toString('base64url');
     const rehash = needsRehash(user.password_hash) ? await hashPassword(password) : null;
+    if (user.totp_enabled_at) {
+      const challenge = randomBytes(32).toString('base64url');
+      await this.db.tx(async (c) => {
+        await c.query('UPDATE app_user SET password_hash = coalesce($2, password_hash), updated_at = now() WHERE id = $1 AND password_hash = $3', [user.id, rehash, user.password_hash]);
+        await c.query('DELETE FROM login_challenge WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)', [user.id]);
+        await c.query(`INSERT INTO login_challenge (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3))`, [hashToken(challenge), user.id, CHALLENGE_MS / 1000]);
+        await audit(c, { actorType: 'user', actorId: user.id, action: 'auth.password_ok_code_needed', entityType: 'app_user', entityId: user.id, requestId: meta.requestId, details: { ip: meta.ip } });
+      });
+      return { mfa: challenge };
+    }
+    return this.startSession(user.id, user.password_hash, rehash, meta, 'password');
+  }
+
+  /** Second step: the authenticator code (or a recovery code) for a challenge from login(). */
+  async verifyLoginCode(challenge: string | undefined, code: string, meta: RequestMeta): Promise<{ token: string; account: Account }> {
+    const generic = new UnauthorizedException('The code is wrong or has expired. Sign in again if it keeps failing.');
+    if (!challenge || challenge.length > 100) throw generic;
+    const userId = await this.db.tx(async (c) => {
+      const { rows } = await c.query(
+        `SELECT ch.user_id, ch.attempts, u.totp_secret, u.totp_last_step, u.status, (u.locked_until > now()) AS locked FROM login_challenge ch JOIN app_user u ON u.id = ch.user_id
+          WHERE ch.token_hash = $1 AND ch.used_at IS NULL AND ch.expires_at > now() FOR UPDATE OF ch, u`,
+        [hashToken(challenge)],
+      );
+      const row = rows[0];
+      if (!row || row.attempts >= MAX_CODE_TRIES || row.status !== 'active' || row.locked || !row.totp_secret) return null;
+      const how = await this.checkSecondFactor(c, row.user_id, row.totp_secret, row.totp_last_step, code);
+      if (!how) {
+        await c.query('UPDATE login_challenge SET attempts = attempts + 1 WHERE token_hash = $1', [hashToken(challenge)]);
+        await IdentityService.countFailure(c, row.user_id); // wrong codes count towards the same 15-minute lock as wrong passwords
+        await audit(c, { actorType: 'user', actorId: row.user_id, action: 'auth.login_failed', entityType: 'app_user', entityId: row.user_id, requestId: meta.requestId, details: { reason: 'code', ip: meta.ip } });
+        return null;
+      }
+      await c.query('UPDATE login_challenge SET used_at = now() WHERE token_hash = $1', [hashToken(challenge)]);
+      return { id: row.user_id as string, how };
+    });
+    if (!userId) throw generic;
+    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [userId.id]);
+    return this.startSession(userId.id, rows[0].password_hash, null, meta, userId.how);
+  }
+
+  /** Accepts the current TOTP code (once per step) or an unused recovery code; records which. Runs inside a transaction holding the user row. */
+  private async checkSecondFactor(c: PoolClient, userId: string, sealed: string, lastStep: string | null, code: string): Promise<'totp' | 'recovery_code' | null> {
+    const digits = code.replace(/\s+/g, '');
+    if (/^\d{6}$/.test(digits)) {
+      const step = matchTotp(open(this.key(), sealed), digits);
+      if (step === null || (lastStep !== null && step <= Number(lastStep))) return null;
+      await c.query('UPDATE app_user SET totp_last_step = $2 WHERE id = $1', [userId, step]);
+      return 'totp';
+    }
+    const used = await c.query('UPDATE mfa_recovery_code SET used_at = now() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL', [userId, hashRecoveryCode(code)]);
+    return used.rowCount ? 'recovery_code' : null;
+  }
+
+  private async recordFailure(userId: string, countIt: boolean, reason: string, meta: RequestMeta): Promise<void> {
+    await this.db.tx(async (c) => {
+      if (countIt) await IdentityService.countFailure(c, userId);
+      await audit(c, { actorType: 'user', actorId: userId, action: 'auth.login_failed', entityType: 'app_user', entityId: userId, requestId: meta.requestId, details: { reason, ip: meta.ip } });
+    });
+  }
+
+  private static async countFailure(c: PoolClient, userId: string): Promise<void> {
+    await c.query(
+      `UPDATE app_user SET failed_logins = failed_logins + 1,
+         locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(secs => $3) ELSE locked_until END,
+         updated_at = now() WHERE id = $1`,
+      [userId, MAX_FAILED_LOGINS, LOCK_MS / 1000],
+    );
+  }
+
+  private async startSession(userId: string, checkedHash: string, rehash: string | null, meta: RequestMeta, method: string): Promise<{ token: string; account: Account }> {
+    const generic = new UnauthorizedException('The sign-in details are wrong, or the account is locked for a while after too many attempts.');
+    const token = randomBytes(32).toString('base64url');
     await this.db.tx(async (c) => {
       // Re-check under a row lock: a password reset or disable that committed after the check above wins.
-      const now = await c.query('SELECT password_hash, status FROM app_user WHERE id = $1 FOR UPDATE', [user.id]);
-      if (now.rows[0]?.password_hash !== user.password_hash || now.rows[0]?.status !== 'active') throw generic;
-      await c.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL, password_hash = coalesce($2, password_hash), updated_at = now() WHERE id = $1', [user.id, rehash]);
+      const now = await c.query('SELECT password_hash, status FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
+      if (now.rows[0]?.password_hash !== checkedHash || now.rows[0]?.status !== 'active') throw generic;
+      await c.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL, password_hash = coalesce($2, password_hash), updated_at = now() WHERE id = $1', [userId, rehash]);
       await c.query(
         `INSERT INTO user_session (token_hash, user_id, expires_at, ip, user_agent) VALUES ($1, $2, now() + make_interval(secs => $3), $4, $5)`,
-        [hashToken(token), user.id, SESSION_MAX_MS / 1000, meta.ip ?? null, meta.userAgent?.slice(0, 300) ?? null],
+        [hashToken(token), userId, SESSION_MAX_MS / 1000, meta.ip ?? null, meta.userAgent?.slice(0, 300) ?? null],
       );
-      await audit(c, { actorType: 'user', actorId: user.id, action: 'auth.login', entityType: 'app_user', entityId: user.id, requestId: meta.requestId, details: { ip: meta.ip } });
+      await audit(c, { actorType: 'user', actorId: userId, action: 'auth.login', entityType: 'app_user', entityId: userId, requestId: meta.requestId, details: { ip: meta.ip, method } });
     });
-    return { token, account: (await this.account(user.id))! };
+    return { token, account: (await this.account(userId))! };
   }
 
   /** The signed-in person for a cookie token, or null. Extends the idle window on use. */
@@ -163,12 +298,15 @@ export class IdentityService {
          FROM app_user u
         WHERE s.token_hash = $1 AND s.user_id = u.id AND s.revoked_at IS NULL AND u.status = 'active'
           AND s.expires_at > now() AND s.last_seen_at > now() - make_interval(secs => $2)
-        RETURNING s.id, u.id AS user_id, u.email, u.display_name`,
+        RETURNING s.id, u.id AS user_id, u.email, u.display_name, u.must_change_password`,
       [hashToken(token), SESSION_IDLE_MS / 1000],
     );
     if (!rows[0]) return null;
     const roles = await this.db.pool.query('SELECT role_code FROM user_role WHERE user_id = $1 ORDER BY role_code', [rows[0].user_id]);
-    return { id: rows[0].user_id, email: rows[0].email, displayName: rows[0].display_name, roles: roles.rows.map((r) => r.role_code), sessionId: String(rows[0].id) };
+    return {
+      id: rows[0].user_id, email: rows[0].email, displayName: rows[0].display_name, roles: roles.rows.map((r) => r.role_code),
+      sessionId: String(rows[0].id), mustChangePassword: rows[0].must_change_password,
+    };
   }
 
   async logout(p: Principal, meta: RequestMeta): Promise<void> {
@@ -200,6 +338,7 @@ export class IdentityService {
     await this.db.tx(async (c) => {
       await this.target(c, userId, by);
       const res = await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [userId, role, by?.id ?? null]);
+      if (role === 'member') await IdentityService.giveMemberId(c, userId);
       if (res.rowCount) await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'role.granted', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason, details: { role } });
     });
     return (await this.account(userId))!;
@@ -246,8 +385,8 @@ export class IdentityService {
   /** Recent audit events, newest first, with the acting and affected account's email for reading. */
   async auditLog(limit: number, before?: string): Promise<AuditEvent[]> {
     const { rows } = await this.db.pool.query(
-      `SELECT e.id::text, e.occurred_at, e.actor_type, a.email AS actor_email, e.action, e.entity_type, e.entity_id,
-              t.email AS entity_label, e.reason, e.details
+      `SELECT e.id::text, e.occurred_at, e.actor_type, coalesce(a.email, a.username, a.mobile) AS actor_email, e.action, e.entity_type, e.entity_id,
+              coalesce(t.email, t.username, t.mobile) AS entity_label, e.reason, e.details
          FROM audit_event e
          LEFT JOIN app_user a ON a.id::text = e.actor_id
          LEFT JOIN app_user t ON e.entity_type = 'app_user' AND t.id::text = e.entity_id
@@ -261,14 +400,115 @@ export class IdentityService {
     }));
   }
 
-  /** Server command line only: set a new password, clear the lock and end every session. */
-  async resetPassword(userId: string, password: string, reason: string): Promise<void> {
+  /**
+   * Server command line or an administrator: set a temporary password (to be changed at the next sign-in), clear the
+   * lock and end every session.
+   */
+  async resetPassword(userId: string, password: string, reason: string, by: Principal | null = null, meta: RequestMeta = {}): Promise<void> {
+    if (by && by.id === userId) throw new ForbiddenException('Change your own password from your account page.');
     const hash = await hashPassword(password);
     await this.db.tx(async (c) => {
-      await this.target(c, userId, null);
-      await c.query('UPDATE app_user SET password_hash = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [userId, hash]);
+      await this.target(c, userId, by);
+      await c.query('UPDATE app_user SET password_hash = $2, must_change_password = true, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [userId, hash]);
       await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
-      await audit(c, { actorType: 'system', action: 'account.password_reset', entityType: 'app_user', entityId: userId, reason });
+      await c.query('UPDATE login_challenge SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+      await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'account.password_reset', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason });
     });
+  }
+
+  /** The person changes their own password (also ends a temporary password). Other sessions end; this one stays. */
+  async changePassword(p: Principal, current: string, next: string, meta: RequestMeta): Promise<Account> {
+    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [p.id]);
+    if (!rows[0] || !(await verifyPassword(current, rows[0].password_hash))) {
+      await this.recordFailure(p.id, true, 'password_change', meta);
+      throw new ForbiddenException('Your current password is not right.');
+    }
+    if (current === next) throw new BadRequestException('Choose a new password that differs from the current one.');
+    const hash = await hashPassword(next);
+    await this.db.tx(async (c) => {
+      const res = await c.query(
+        'UPDATE app_user SET password_hash = $2, must_change_password = false, password_changed_at = now(), failed_logins = 0, updated_at = now() WHERE id = $1 AND password_hash = $3',
+        [p.id, hash, rows[0].password_hash],
+      );
+      if (!res.rowCount) throw new ConflictException('Your password was changed somewhere else just now. Sign in again.');
+      await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND id <> $2', [p.id, p.sessionId]);
+      await c.query('UPDATE login_challenge SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [p.id]); // a code step started with the old password ends
+      await audit(c, { actorType: 'user', actorId: p.id, action: 'account.password_changed', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
+    });
+    return (await this.account(p.id))!;
+  }
+
+  /* ---------- Two-step sign-in (optional per account, DEC-14) ---------- */
+
+  private key(): Buffer {
+    if (!this.cfg.dataKey) throw new ServiceUnavailableException('Two-step sign-in is not set up on this server yet (DATA_KEY missing).');
+    return this.cfg.dataKey;
+  }
+
+  /** Starts (or restarts) setup: a new secret, stored encrypted but not active until a code from the app confirms it. */
+  async mfaSetup(p: Principal, meta: RequestMeta): Promise<MfaSetup> {
+    const key = this.key();
+    const account = (await this.account(p.id))!;
+    if (account.mfaEnabled) throw new ConflictException('Two-step sign-in is already on. Turn it off first to move it to a new phone.');
+    const secret = newTotpSecret();
+    await this.db.tx(async (c) => {
+      await c.query('UPDATE app_user SET totp_secret = $2, totp_last_step = NULL, updated_at = now() WHERE id = $1 AND totp_enabled_at IS NULL', [p.id, seal(key, secret)]);
+      await audit(c, { actorType: 'user', actorId: p.id, action: 'mfa.setup_started', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
+    });
+    const url = otpauthUrl(secret, loginLabel(account) || account.displayName);
+    return { secret, otpauthUrl: url, qrDataUrl: await toDataURL(url, { margin: 1, width: 220 }) };
+  }
+
+  /** Confirms setup with a code from the app; turns two-step sign-in on and returns recovery codes (shown once). */
+  async mfaConfirm(p: Principal, code: string, meta: RequestMeta): Promise<string[]> {
+    const key = this.key();
+    const codes = newRecoveryCodes();
+    await this.db.tx(async (c) => {
+      const { rows } = await c.query('SELECT totp_secret, totp_enabled_at FROM app_user WHERE id = $1 FOR UPDATE', [p.id]);
+      if (rows[0]?.totp_enabled_at) throw new ConflictException('Two-step sign-in is already on.');
+      if (!rows[0]?.totp_secret) throw new BadRequestException('Start the setup first.');
+      const step = matchTotp(open(key, rows[0].totp_secret), code.trim());
+      if (step === null) throw new BadRequestException('That code does not match. Check the time on your phone and try the newest code.');
+      await c.query('UPDATE app_user SET totp_enabled_at = now(), totp_last_step = $2, updated_at = now() WHERE id = $1', [p.id, step]);
+      await c.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [p.id]);
+      for (const rc of codes) await c.query('INSERT INTO mfa_recovery_code (user_id, code_hash) VALUES ($1, $2)', [p.id, hashRecoveryCode(rc)]);
+      await audit(c, { actorType: 'user', actorId: p.id, action: 'mfa.enabled', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
+    });
+    return codes;
+  }
+
+  /** The person turns it off: needs the password and a current code (or a recovery code). */
+  async mfaDisable(p: Principal, password: string, code: string, meta: RequestMeta): Promise<Account> {
+    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [p.id]);
+    if (!(await verifyPassword(password, rows[0]?.password_hash ?? (await DUMMY_HASH)))) {
+      await this.recordFailure(p.id, true, 'mfa_disable', meta);
+      throw new ForbiddenException('Your password is not right.');
+    }
+    await this.db.tx(async (c) => {
+      const { rows: u } = await c.query('SELECT totp_secret, totp_last_step, totp_enabled_at FROM app_user WHERE id = $1 FOR UPDATE', [p.id]);
+      if (!u[0]?.totp_enabled_at) throw new ConflictException('Two-step sign-in is already off.');
+      if (!(await this.checkSecondFactor(c, p.id, u[0].totp_secret, u[0].totp_last_step, code))) throw new ForbiddenException('That code does not match.');
+      await IdentityService.clearMfa(c, p.id);
+      await audit(c, { actorType: 'user', actorId: p.id, action: 'mfa.disabled', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
+    });
+    return (await this.account(p.id))!;
+  }
+
+  /** Staff or the server: turn two-step sign-in off for someone who lost their phone and recovery codes. */
+  async mfaReset(by: Principal | null, userId: string, reason: string, meta: RequestMeta): Promise<Account> {
+    if (by && by.id === userId) throw new ForbiddenException('Turn off your own two-step sign-in from your account page.');
+    await this.db.tx(async (c) => {
+      await this.target(c, userId, by);
+      await IdentityService.clearMfa(c, userId);
+      await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'mfa.reset', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason });
+    });
+    return (await this.account(userId))!;
+  }
+
+  private static async clearMfa(c: PoolClient, userId: string): Promise<void> {
+    await c.query('UPDATE app_user SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, updated_at = now() WHERE id = $1', [userId]);
+    await c.query('DELETE FROM mfa_recovery_code WHERE user_id = $1', [userId]);
+    await c.query('UPDATE login_challenge SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
   }
 }

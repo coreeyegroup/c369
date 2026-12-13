@@ -55,8 +55,29 @@ export class AccountsController {
   async create(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<CreatedAccount> {
     const input = parseBody(CreateAccountSchema, body);
     const oneTimePassword = randomBytes(15).toString('base64url');
-    const account = await this.identity.createAccount({ email: input.email, displayName: input.displayName, password: oneTimePassword }, [...new Set(input.roles)], p.id, meta(req), input.reason, p);
+    const account = await this.identity.createAccount(
+      { email: input.email, username: input.username, mobile: input.mobile, displayName: input.displayName, password: oneTimePassword },
+      [...new Set(input.roles)], p.id, meta(req), input.reason, p, true,
+    );
     return { account, oneTimePassword };
+  }
+
+  /** A new temporary password for someone who forgot theirs (shown once; they must change it at sign-in). */
+  @Post('admin/accounts/:id/password-reset')
+  @Roles('developer', 'admin')
+  async resetPassword(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<CreatedAccount> {
+    const reason = parseBody(SetStatusSchema.pick({ reason: true }), body).reason;
+    const oneTimePassword = randomBytes(15).toString('base64url');
+    await this.identity.resetPassword(id, oneTimePassword, reason, p, meta(req));
+    return { account: (await this.identity.account(id))!, oneTimePassword };
+  }
+
+  /** Turns two-step sign-in off for someone who lost their phone and recovery codes. */
+  @Post('admin/accounts/:id/mfa-reset')
+  @Roles('developer', 'admin')
+  resetMfa(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
+    const reason = parseBody(SetStatusSchema.pick({ reason: true }), body).reason;
+    return this.identity.mfaReset(p, id, reason, meta(req));
   }
 
   @Get('admin/audit')

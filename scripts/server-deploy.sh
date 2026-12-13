@@ -34,6 +34,7 @@ fi
 
 # 1. Toolchain, services and Caddy site as this commit defines them (each only changes when the repo changed it).
 ensure_node
+ensure_data_key
 apply_units
 export PATH="$NODE_BIN:$PATH"
 

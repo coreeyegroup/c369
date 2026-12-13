@@ -42,20 +42,31 @@ notes say a new install step was added, run `bash scripts/server-install.sh` bef
 
 ## Accounts
 
+`<login>` is an email, mobile number, user ID (like `admin.c369`) or Member ID.
+
 ```
-bash scripts/server-admin.sh create you@example.com "Your Name" admin   # first administrator; password shown once
+bash scripts/server-admin.sh create admin.c369 "Developer" developer --set-password   # asks for the password (not shown)
+bash scripts/server-admin.sh create you@example.com "Your Name" admin                 # generated password shown once
 bash scripts/server-admin.sh list
-bash scripts/server-admin.sh grant someone@example.com booking_operator
-bash scripts/server-admin.sh revoke someone@example.com booking_operator
-bash scripts/server-admin.sh reset-password someone@example.com          # new password shown once; sessions end
-bash scripts/server-admin.sh disable someone@example.com
+bash scripts/server-admin.sh grant <login> booking_operator
+bash scripts/server-admin.sh revoke <login> booking_operator
+bash scripts/server-admin.sh reset-password <login> [--set-password]                  # temporary password; sessions end
+bash scripts/server-admin.sh reset-2fa <login>                                        # lost phone: two-step sign-in off
+bash scripts/server-admin.sh disable <login>
 ```
+
+Passwords set here are temporary: they must be changed at the first sign-in (add `--no-forced-change` after
+`--set-password` to skip that). Minimum length 6.
 
 Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
 finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
 or remove admin and developer from the website.
 
-Sign-in pages: website `/sign-in`, Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`. Every change is recorded in `audit_event`.
+Sign-in pages: Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`, optional
+customer account `/sign-in`. The website itself needs no sign-in. Every change is recorded in `audit_event`.
+
+`/etc/c369/secrets.env` holds the database password and `DATA_KEY` (encrypts two-step sign-in secrets). Back it up;
+if `DATA_KEY` is lost, run `reset-2fa` for accounts that used two-step sign-in.
 
 ## Check
 
@@ -80,6 +91,11 @@ a rollback. **Rolling back to 0.2.0** (the one release before that rule) needs o
 remove the Developer role from every account (`bash scripts/server-admin.sh list`, then
 `bash scripts/server-admin.sh revoke <email> developer`; keep at least one Admin), then roll back. Under 0.2.0 the role
 list on the account page is empty because of the new Developer row; that is cosmetic and goes away on the next deploy.
+
+**Rolling back below 0.4.0** (to 0.3.0): 0.3.0 expects every account to have an email. While 0.4.0 is still live, check
+`bash scripts/server-admin.sh list` for accounts shown by user ID or mobile only (such as `admin.c369`); give each an
+email or disable them first, and keep an email-based Developer or Admin to sign in with. Otherwise 0.3.0's account list
+fails to load. From 0.4.0 on, screens accept accounts without an email.
 
 ## Restore the database (only when data itself must go back)
 

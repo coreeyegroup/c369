@@ -1,11 +1,14 @@
 'use client';
 /**
  * Sign-in and registration form. Posts to the same-origin API; the session cookie is set by the API (HttpOnly).
- * States: idle, submitting (button disabled), error (announced to screen readers), success (goes to the dashboards).
- * Must never: store the password or the session anywhere in the browser.
+ * Sign-in takes a Member ID, mobile number, email or user ID in one box; when two-step sign-in is on, a second step
+ * asks for the authenticator code (or a recovery code). A temporary password leads to the change-password page.
+ * States: idle, submitting (button disabled), code step, error (announced to screen readers), success.
+ * Must never: store the password, code or session anywhere in the browser.
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { PASSWORD_MIN } from '@c369/contracts';
 import { safeNext } from '../lib/safe-next';
 
 export interface Audience {
@@ -17,12 +20,29 @@ export interface Audience {
   home: string;
 }
 
+async function post(url: string, body: unknown): Promise<{ ok: boolean; data: any }> {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return { ok: res.ok, data: await res.json().catch(() => null) };
+}
+
 export function AuthForm({ mode, audience }: { mode: 'sign-in' | 'register'; audience?: Audience }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [codeStep, setCodeStep] = useState(false);
   const next = safeNext(params.get('next'), audience?.home);
+
+  async function finish(account: any) {
+    if (audience && !audience.roles.some((r) => account?.roles?.includes(r))) {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+      setCodeStep(false);
+      setError(`This account has no ${audience.label} access. Use the sign-in page for your account type.`);
+      return;
+    }
+    router.replace(account?.mustChangePassword ? `/account/password?next=${encodeURIComponent(next)}` : next);
+    router.refresh();
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -30,26 +50,17 @@ export function AuthForm({ mode, audience }: { mode: 'sign-in' | 'register'; aud
     setError('');
     const form = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const res = await fetch(mode === 'sign-in' ? '/api/auth/login' : '/api/auth/register', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        setError(body?.message ?? 'Something went wrong. Please try again.');
+      const url = codeStep ? '/api/auth/login/code' : mode === 'sign-in' ? '/api/auth/login' : '/api/auth/register';
+      const r = await post(url, form);
+      if (!r.ok) {
+        setError(r.data?.message ?? 'Something went wrong. Please try again.');
         return;
       }
-      if (audience) {
-        const account = await res.json().catch(() => null);
-        if (!audience.roles.some((r) => account?.roles?.includes(r))) {
-          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-          setError(`This account has no ${audience.label} access. Use the sign-in page for your account type.`);
-          return;
-        }
+      if (r.data?.mfaRequired) {
+        setCodeStep(true);
+        return;
       }
-      router.replace(next);
-      router.refresh();
+      await finish(r.data);
     } catch {
       setError('Cannot reach the server. Check your connection and try again.');
     } finally {
@@ -58,37 +69,65 @@ export function AuthForm({ mode, audience }: { mode: 'sign-in' | 'register'; aud
   }
 
   return (
-    <form onSubmit={onSubmit} className="form" noValidate={false}>
-      {mode === 'register' && (
+    <form onSubmit={onSubmit} className="form" key={codeStep ? 'code' : 'password'}>
+      {codeStep ? (
         <label>
-          Your name
-          <input name="displayName" autoComplete="name" required maxLength={120} />
+          Code from your authenticator app
+          <input name="code" inputMode="text" autoComplete="one-time-code" required minLength={6} maxLength={20} autoFocus />
+          <small>Or one of your recovery codes. The code changes every 30 seconds.</small>
         </label>
+      ) : (
+        <>
+          {mode === 'register' && (
+            <>
+              <label>
+                Your name
+                <input name="displayName" autoComplete="name" required maxLength={120} />
+              </label>
+              <label>
+                Mobile number
+                <input name="mobile" type="tel" autoComplete="tel" maxLength={22} placeholder="98765 43210" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" autoComplete="email" maxLength={254} />
+                <small>Give a mobile number, an email, or both.</small>
+              </label>
+            </>
+          )}
+          {mode === 'sign-in' && (
+            <label>
+              Member ID, mobile, email or user ID
+              <input name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} />
+            </label>
+          )}
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+              required
+              minLength={mode === 'register' ? PASSWORD_MIN : 1}
+              maxLength={200}
+            />
+            {mode === 'register' && <small>At least {PASSWORD_MIN} characters. Longer is safer.</small>}
+          </label>
+        </>
       )}
-      <label>
-        Email
-        <input name="email" type="email" autoComplete="email" required maxLength={254} />
-      </label>
-      <label>
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-          required
-          minLength={mode === 'register' ? 12 : 1}
-          maxLength={200}
-        />
-        {mode === 'register' && <small>At least 12 characters. A short sentence works well.</small>}
-      </label>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
       <button type="submit" disabled={busy}>
-        {busy ? 'Please wait…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
+        {busy ? 'Please wait…' : codeStep ? 'Confirm code' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
       </button>
+      {codeStep && (
+        <button type="button" className="secondary small" onClick={() => setCodeStep(false)}>
+          Start again
+        </button>
+      )}
     </form>
   );
 }

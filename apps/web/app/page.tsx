@@ -28,6 +28,7 @@ export default async function Home() {
       <header>
         <h1>Connect369</h1>
         <p>Domestic and international tour packages. The platform is being built; bookings are not open yet.</p>
+        <p>You never need an account to look around. When bookings open you can book as a guest or keep an optional account.</p>
       </header>
       <section aria-labelledby="status">
         <h2 id="status">System status</h2>
@@ -44,9 +45,6 @@ export default async function Home() {
           </tbody>
         </table>
       </section>
-      <p className="links">
-        <a href="/sign-in">Sign in</a> · <a href="/register">Create an account</a> · <a href="/member/sign-in">Member sign-in</a>
-      </p>
       <footer>Times are stored in UTC and shown in Asia/Kolkata.</footer>
     </main>
   );

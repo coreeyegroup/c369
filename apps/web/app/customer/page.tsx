@@ -1,3 +1,8 @@
+/**
+ * Customer dashboard: bookings, documents and support arrive in Phase 2–4 (listed with their phase).
+ * Must never: require or suggest joining any programme to buy.
+ */
+import { loginLabel } from '@c369/contracts';
 import Link from 'next/link';
 import { DashboardHeader, LivePanel, PlannedPanels } from '../../components/Panels';
 import { openWorkspace } from '../../lib/guard';
@@ -15,7 +20,7 @@ export default async function CustomerDashboard() {
           <p>
             {account.displayName}
             <br />
-            {account.email}
+            {loginLabel(account)}
           </p>
           <Link href="/account">Account details</Link>
         </LivePanel>
