@@ -23,6 +23,8 @@ export interface Workspace {
   summary: string;
   /** Roles that open it. Empty = every signed-in account (anyone may buy). */
   roles: RoleCode[];
+  /** Permissions that also open it (custom permission sets, DEC-15). */
+  permissions?: string[];
   note?: string;
   planned: Panel[];
 }
@@ -89,6 +91,7 @@ export const WORKSPACES: Workspace[] = [
     signIn: '/admin/sign-in',
     summary: 'Office staff controls: accounts, roles and the audit trail; later operations, finance and commission controls.',
     roles: ['admin', 'developer', 'auditor', 'compliance'],
+    permissions: ['access.users.read', 'access.sets.read', 'audit.read'],
     planned: [
       { title: 'Travel operations', phase: '2–3', contents: 'Departures calendar, inventory, quotes, pending confirmations, manifests, fulfilment evidence, exceptions.' },
       { title: 'Commission Control Center', phase: 5, contents: 'Plan library, depth editor, offer assignments, preview, maker/checker approval.' },
@@ -115,8 +118,8 @@ export const WORKSPACES: Workspace[] = [
 
 export const workspace = (id: WorkspaceId): Workspace => WORKSPACES.find((w) => w.id === id)!;
 
-export function canOpen(w: Workspace, roles: RoleCode[]): boolean {
-  return w.roles.length === 0 || w.roles.some((r) => roles.includes(r));
+export function canOpen(w: Workspace, roles: RoleCode[], permissions: string[] = []): boolean {
+  return w.roles.length === 0 || w.roles.some((r) => roles.includes(r)) || (w.permissions ?? []).some((p) => permissions.includes(p));
 }
 
 /** Developers may open every dashboard; office admins every one except Developer. Without the role it is a preview. */

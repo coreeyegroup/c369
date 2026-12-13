@@ -97,6 +97,9 @@ list on the account page is empty because of the new Developer row; that is cosm
 email or disable them first, and keep an email-based Developer or Admin to sign in with. Otherwise 0.3.0's account list
 fails to load. From 0.4.0 on, screens accept accounts without an email.
 
+**Rolling back below 0.5.0** (to 0.4.0) needs no step first: 0.4.0 ignores the permission-set tables and checks roles
+again, so people with only a custom permission set lose that access until 0.5.0 is back; roles keep working.
+
 ## Restore the database (only when data itself must go back)
 
 ```

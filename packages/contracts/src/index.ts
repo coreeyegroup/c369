@@ -144,6 +144,8 @@ export const AccountSchema = z.object({
   mustChangePassword: z.boolean().default(false),
   mfaEnabled: z.boolean().default(false),
   createdAt: z.string(),
+  /** Only on "me": the permissions this person holds now (built-in sets of their roles + active assignments). */
+  permissions: z.array(z.string()).optional(),
 });
 export type Account = z.infer<typeof AccountSchema>;
 /** How to name an account on screen and in logs: email, else user ID, else mobile. */
@@ -198,3 +200,183 @@ export const AuditEventSchema = z.object({
   details: z.record(z.string(), z.unknown()),
 });
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
+
+/* ---------- Permissions (0.5.0, DEC-15) ---------- */
+
+/**
+ * The permission catalogue: one entry per action on a module, `module.resource.action`. The code checks these, never
+ * role names. Later-phase modules are listed now (phase > 1) so permission sets and conflict rules can be planned;
+ * their endpoints arrive with their phase. The `permission` table must hold exactly these codes (checked by a test).
+ * There is deliberately no permission for enrolment fees, recruitment or placement rewards (AGENTS.md §4.2).
+ */
+export const PERMISSION_CATALOGUE = [
+  // Accounts and access (phase 1, live)
+  { code: 'access.users.read', module: 'Accounts and access', phase: 1, label: 'Find and view accounts' },
+  { code: 'access.users.create', module: 'Accounts and access', phase: 1, label: 'Create accounts' },
+  { code: 'access.users.update', module: 'Accounts and access', phase: 1, label: 'Disable, enable, reset passwords and two-step sign-in' },
+  { code: 'access.roles.grant', module: 'Accounts and access', phase: 1, label: 'Give and remove built-in roles' },
+  { code: 'access.sets.read', module: 'Accounts and access', phase: 1, label: 'View permission sets and effective access' },
+  { code: 'access.sets.draft', module: 'Accounts and access', phase: 1, label: 'Draft and submit permission sets' },
+  { code: 'access.sets.approve', module: 'Accounts and access', phase: 1, label: 'Approve or reject permission sets (not your own)' },
+  { code: 'access.assignments.request', module: 'Accounts and access', phase: 1, label: 'Request a permission set for a person' },
+  { code: 'access.assignments.approve', module: 'Accounts and access', phase: 1, label: 'Approve or reject access requests (not your own)' },
+  { code: 'access.assignments.revoke', module: 'Accounts and access', phase: 1, label: 'Remove a person’s permission set' },
+  { code: 'accounts.record.read', module: 'Accounts and access', phase: 1, label: 'Open any one account by its ID (support lookups)' },
+  { code: 'audit.read', module: 'Audit log', phase: 1, label: 'Read the audit log' },
+  { code: 'audit.export', module: 'Audit log', phase: 1, label: 'Export the audit log' },
+  { code: 'system.status.read', module: 'System and settings', phase: 1, label: 'View system status and releases' },
+  { code: 'system.settings.configure', module: 'System and settings', phase: 1, label: 'Change technical settings' },
+  // Members (phase 2–4)
+  { code: 'members.profile.read', module: 'Members', phase: 4, label: 'View Member profiles' },
+  { code: 'members.profile.update', module: 'Members', phase: 4, label: 'Edit Member profiles' },
+  { code: 'members.enrolment.create', module: 'Members', phase: 4, label: 'Enrol Members' },
+  { code: 'members.agreement.approve', module: 'Members', phase: 4, label: 'Approve Member agreements' },
+  { code: 'members.status.suspend', module: 'Members', phase: 4, label: 'Suspend or reinstate Members' },
+  { code: 'members.bank.reveal', module: 'Members', phase: 4, label: 'See full bank, PAN and Aadhaar details' },
+  { code: 'members.kyc.read', module: 'Member KYC', phase: 4, label: 'View KYC status' },
+  { code: 'members.kyc.update', module: 'Member KYC', phase: 4, label: 'Collect and update KYC documents' },
+  { code: 'members.kyc.approve', module: 'Member KYC', phase: 4, label: 'Approve KYC' },
+  { code: 'members.kyc.reveal', module: 'Member KYC', phase: 4, label: 'Open KYC documents' },
+  // Customers (phase 2)
+  { code: 'customers.read', module: 'Customers', phase: 2, label: 'View customers (masked)' },
+  { code: 'customers.update', module: 'Customers', phase: 2, label: 'Edit customers' },
+  { code: 'customers.reveal', module: 'Customers', phase: 2, label: 'See full mobile, email and ID documents' },
+  { code: 'customers.export', module: 'Customers', phase: 2, label: 'Export customer lists' },
+  // Tour catalogue (phase 2)
+  { code: 'catalog.read', module: 'Tour catalogue', phase: 2, label: 'View tours, departures and prices' },
+  { code: 'catalog.tours.update', module: 'Tour catalogue', phase: 2, label: 'Edit tours' },
+  { code: 'catalog.departures.update', module: 'Tour catalogue', phase: 2, label: 'Edit departures and seats' },
+  { code: 'catalog.prices.approve', module: 'Tour catalogue', phase: 2, label: 'Approve prices' },
+  { code: 'catalog.publish', module: 'Tour catalogue', phase: 2, label: 'Publish tours to the website' },
+  { code: 'catalog.costs.reveal', module: 'Tour catalogue', phase: 2, label: 'See supplier costs and margins' },
+  // Bookings and orders (phase 2–3)
+  { code: 'bookings.read', module: 'Bookings and orders', phase: 2, label: 'View bookings' },
+  { code: 'bookings.create', module: 'Bookings and orders', phase: 2, label: 'Create bookings for customers' },
+  { code: 'bookings.update', module: 'Bookings and orders', phase: 2, label: 'Change bookings' },
+  { code: 'bookings.cancel.approve', module: 'Bookings and orders', phase: 3, label: 'Approve cancellations' },
+  // Payments and refunds (phase 3)
+  { code: 'payments.read', module: 'Payments and refunds', phase: 3, label: 'View payments' },
+  { code: 'refunds.request', module: 'Payments and refunds', phase: 3, label: 'Request refunds' },
+  { code: 'refunds.approve', module: 'Payments and refunds', phase: 3, label: 'Approve refunds' },
+  // Suppliers (phase 3)
+  { code: 'suppliers.read', module: 'Suppliers', phase: 3, label: 'View suppliers' },
+  { code: 'suppliers.update', module: 'Suppliers', phase: 3, label: 'Edit suppliers and allotments' },
+  { code: 'suppliers.contracts.approve', module: 'Suppliers', phase: 3, label: 'Approve supplier contracts' },
+  // Attribution (phase 4)
+  { code: 'attribution.read', module: 'Attribution', phase: 4, label: 'View which Member a sale is credited to' },
+  { code: 'attribution.links.manage', module: 'Attribution', phase: 4, label: 'Manage referral links and codes' },
+  { code: 'attribution.override.approve', module: 'Attribution', phase: 4, label: 'Approve attribution corrections' },
+  // Commission plans (phase 5)
+  { code: 'plans.read', module: 'Commission plans', phase: 5, label: 'View commission plans' },
+  { code: 'plans.draft', module: 'Commission plans', phase: 5, label: 'Draft and simulate plans' },
+  { code: 'plans.approve', module: 'Commission plans', phase: 5, label: 'Approve and publish plans' },
+  // Earnings (phase 5)
+  { code: 'earnings.read', module: 'Earnings and adjustments', phase: 5, label: 'View earnings' },
+  { code: 'adjustments.request', module: 'Earnings and adjustments', phase: 5, label: 'Request earning adjustments' },
+  { code: 'adjustments.approve', module: 'Earnings and adjustments', phase: 5, label: 'Approve earning adjustments' },
+  // Payouts (phase 6)
+  { code: 'payouts.read', module: 'Payouts', phase: 6, label: 'View payout batches' },
+  { code: 'payouts.batch.prepare', module: 'Payouts', phase: 6, label: 'Prepare payout batches' },
+  { code: 'payouts.batch.approve', module: 'Payouts', phase: 6, label: 'Approve payout batches' },
+  { code: 'payouts.batch.release', module: 'Payouts', phase: 6, label: 'Release approved batches to the bank' },
+  // Finance and ledger (phase 6)
+  { code: 'ledger.read', module: 'Finance and ledger', phase: 6, label: 'View the ledger' },
+  { code: 'ledger.journal.prepare', module: 'Finance and ledger', phase: 6, label: 'Prepare journals' },
+  { code: 'ledger.journal.post', module: 'Finance and ledger', phase: 6, label: 'Post journals' },
+  { code: 'ledger.period.close', module: 'Finance and ledger', phase: 6, label: 'Close accounting periods' },
+  // Freelancers (phase 6)
+  { code: 'freelancers.read', module: 'Freelancers and work fees', phase: 6, label: 'View Freelancers' },
+  { code: 'workorders.create', module: 'Freelancers and work fees', phase: 6, label: 'Create work orders' },
+  { code: 'workfees.approve', module: 'Freelancers and work fees', phase: 6, label: 'Approve work fees' },
+  // Support and grievances (phase 3–6)
+  { code: 'cases.read', module: 'Support and grievances', phase: 3, label: 'View cases' },
+  { code: 'cases.update', module: 'Support and grievances', phase: 3, label: 'Work on cases' },
+  { code: 'cases.close', module: 'Support and grievances', phase: 3, label: 'Close cases' },
+  { code: 'grievances.escalate', module: 'Support and grievances', phase: 4, label: 'Escalate grievances' },
+  // Compliance (phase 4–6)
+  { code: 'compliance.read', module: 'Compliance and holds', phase: 4, label: 'View compliance holds and flags' },
+  { code: 'holds.place', module: 'Compliance and holds', phase: 4, label: 'Place holds' },
+  { code: 'holds.release', module: 'Compliance and holds', phase: 4, label: 'Release holds' },
+] as const;
+
+export type PermissionCode = (typeof PERMISSION_CATALOGUE)[number]['code'];
+export const PERMISSION_CODES = PERMISSION_CATALOGUE.map((p) => p.code) as PermissionCode[];
+export const isPermissionCode = (c: string): c is PermissionCode => (PERMISSION_CODES as string[]).includes(c);
+
+/**
+ * Pairs one person may not hold together (separation of duties). Checked when a set is published (a set may not
+ * contain a pair) and when a role or set is given (a person may not end up with both).
+ */
+export const CONFLICTS: readonly (readonly [PermissionCode, PermissionCode, string])[] = [
+  ['payouts.batch.prepare', 'payouts.batch.approve', 'Preparing and approving payouts'],
+  ['payouts.batch.approve', 'payouts.batch.release', 'Approving and releasing payouts'],
+  ['plans.draft', 'plans.approve', 'Drafting and approving commission plans'],
+  ['refunds.request', 'refunds.approve', 'Requesting and approving refunds'],
+  ['members.kyc.update', 'members.kyc.approve', 'Collecting and approving KYC'],
+  ['adjustments.request', 'adjustments.approve', 'Requesting and approving earning adjustments'],
+  ['ledger.journal.prepare', 'ledger.journal.post', 'Preparing and posting journals'],
+  ['members.profile.update', 'payouts.batch.release', 'Changing Member bank details and releasing payouts'],
+];
+
+/** Pairs in `held` that conflict; empty when none. */
+export function conflictsIn(held: Iterable<string>): { a: string; b: string; why: string }[] {
+  const set = new Set(held);
+  return CONFLICTS.filter(([a, b]) => set.has(a) && set.has(b)).map(([a, b, why]) => ({ a, b, why }));
+}
+
+export const PermissionSetSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  description: z.string(),
+  builtIn: z.boolean(),
+  roleCode: z.string().nullable(),
+  /** The published permissions (empty until a first version is approved). */
+  permissions: z.array(z.string()),
+  /** A version waiting for approval, or a draft, if any. */
+  pending: z
+    .object({ versionId: z.string(), versionNo: z.number(), status: z.enum(['draft', 'submitted']), permissions: z.array(z.string()), submittedBy: z.string().nullable(), note: z.string().nullable() })
+    .nullable(),
+  publishedVersion: z.number().nullable(),
+});
+export type PermissionSet = z.infer<typeof PermissionSetSchema>;
+
+export const DraftSetSchema = z.object({
+  name: z.string().trim().min(3).max(80),
+  description: z.string().trim().max(300).default(''),
+  permissions: z.array(z.string().refine(isPermissionCode, 'Unknown permission')).min(1),
+  note: z.string().trim().min(3).max(500),
+});
+export const ReviseSetSchema = DraftSetSchema.pick({ permissions: true, note: true });
+export const DecideSchema = z.object({ approve: z.boolean(), note: z.string().trim().min(3).max(500) });
+
+export const AssignmentSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  userLabel: z.string(),
+  setId: z.string(),
+  setName: z.string(),
+  scope: z.literal('all'),
+  validFrom: z.string(),
+  validTo: z.string().nullable(),
+  status: z.enum(['pending', 'active', 'rejected', 'revoked', 'expired']),
+  reason: z.string(),
+  requestedBy: z.string().nullable(),
+  decidedBy: z.string().nullable(),
+});
+export type Assignment = z.infer<typeof AssignmentSchema>;
+
+export const RequestAssignmentSchema = z.object({
+  /** Member ID, mobile number, email or user ID of the person who gets the set. */
+  login: z.string().trim().min(1).max(254),
+  setId: z.string().uuid(),
+  /** Last day of access (Asia/Kolkata), or empty for no end date. */
+  validTo: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
+  reason: z.string().trim().min(3).max(500),
+});
+
+export const EffectiveAccessSchema = z.object({
+  userId: z.string(),
+  permissions: z.array(z.object({ code: z.string(), sources: z.array(z.string()) })),
+});
+export type EffectiveAccess = z.infer<typeof EffectiveAccessSchema>;

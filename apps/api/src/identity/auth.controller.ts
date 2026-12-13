@@ -13,7 +13,7 @@ import {
 } from '@c369/contracts';
 import { CONFIG, Config } from '../config';
 import { parseBody } from '../common/validate';
-import { AllowTemporaryPassword, AuthedRequest, CurrentUser, Public, SESSION_COOKIE, readCookie } from './access.guard';
+import { AllowTemporaryPassword, AuthedRequest, CurrentUser, Public, SESSION_COOKIE, SignedIn, readCookie } from './access.guard';
 import { CHALLENGE_MS, IdentityService, Principal, RequestMeta, SESSION_MAX_MS } from './identity.service';
 
 export const CHALLENGE_COOKIE = 'c369_mfa';
@@ -83,13 +83,15 @@ export class AuthController {
   }
 
   @Get('me')
+  @SignedIn()
   @AllowTemporaryPassword()
   async me(@CurrentUser() p: Principal): Promise<Account> {
-    return (await this.identity.account(p.id))!;
+    return { ...(await this.identity.account(p.id))!, permissions: p.permissions };
   }
 
   @Post('password')
   @HttpCode(200)
+  @SignedIn()
   @AllowTemporaryPassword()
   changePassword(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const input = parseBody(ChangePasswordSchema, body);
@@ -98,12 +100,14 @@ export class AuthController {
 
   @Post('mfa/setup')
   @HttpCode(200)
+  @SignedIn()
   mfaSetup(@CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<MfaSetup> {
     return this.identity.mfaSetup(p, meta(req));
   }
 
   @Post('mfa/confirm')
   @HttpCode(200)
+  @SignedIn()
   async mfaConfirm(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<{ recoveryCodes: string[] }> {
     const input = parseBody(MfaConfirmSchema, body);
     return { recoveryCodes: await this.identity.mfaConfirm(p, input.code, meta(req)) };
@@ -111,6 +115,7 @@ export class AuthController {
 
   @Post('mfa/disable')
   @HttpCode(200)
+  @SignedIn()
   mfaDisable(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const input = parseBody(MfaDisableSchema, body);
     return this.identity.mfaDisable(p, input.password, input.code, meta(req));

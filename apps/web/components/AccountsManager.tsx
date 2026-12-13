@@ -21,7 +21,28 @@ async function send(method: string, url: string, body: unknown): Promise<{ ok: b
   }
 }
 
-export function AccountsManager({ accounts, search, truncated, roles, me, canManage, isDeveloper }: { accounts: Account[]; search: string; truncated: boolean; roles: Role[]; me: string; canManage: boolean; isDeveloper: boolean }) {
+export function AccountsManager({
+  accounts,
+  search,
+  truncated,
+  roles,
+  me,
+  can,
+  isDeveloper,
+}: {
+  accounts: Account[];
+  search: string;
+  truncated: boolean;
+  roles: Role[];
+  me: string;
+  can: string[];
+  isDeveloper: boolean;
+}) {
+  // Each control follows its own permission (DEC-15); the API checks the same permissions.
+  const canCreate = can.includes('access.users.create');
+  const canUpdate = can.includes('access.users.update');
+  const canGrant = can.includes('access.roles.grant');
+  const canManage = canCreate || canUpdate || canGrant;
   const router = useRouter();
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -86,8 +107,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
       )}
       {created && (
         <div className="banner" role="status" data-testid="one-time-password">
-          {created.what} {created.login}. Temporary password, shown only now (it must be changed at the first sign-in):{' '}
-          <code>{created.password}</code>
+          {created.what} {created.login}. Temporary password, shown only now (it must be changed at the first sign-in): <code>{created.password}</code>
           <button type="button" className="secondary small" onClick={() => setCreated(null)}>
             I have handed it over
           </button>
@@ -148,7 +168,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
                   {a.roles.map((r) => (
                     <span key={r} className="chip">
                       {name(r)}
-                      {canManage && !locked && (
+                      {canGrant && !locked && (
                         <button type="button" aria-label={`Remove ${name(r)} from ${loginLabel(a)}`} disabled={busy} onClick={() => act('DELETE', `/api/admin/accounts/${a.id}/roles/${r}`)}>
                           ×
                         </button>
@@ -163,43 +183,51 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
                       <small>{self ? 'Your own account: another administrator must change it.' : 'Admin or Developer account: only a Developer can change it.'}</small>
                     ) : (
                       <div className="row-actions">
-                        <select aria-label={`Role to give ${loginLabel(a)}`} defaultValue="" id={`grant-${a.id}`} disabled={busy || missing.length === 0}>
-                          <option value="" disabled>
-                            Give role…
-                          </option>
-                          {missing.map((r) => (
-                            <option key={r.code} value={r.code}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="small"
-                          disabled={busy || missing.length === 0}
-                          onClick={() => {
-                            const el = document.getElementById(`grant-${a.id}`) as HTMLSelectElement;
-                            if (!el.value) return setError('Choose a role to give.');
-                            act('POST', `/api/admin/accounts/${a.id}/roles`, { role: el.value });
-                          }}
-                        >
-                          Give
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary small"
-                          disabled={busy}
-                          onClick={() => act('POST', `/api/admin/accounts/${a.id}/status`, { status: a.status === 'active' ? 'disabled' : 'active' })}
-                        >
-                          {a.status === 'active' ? 'Disable' : 'Enable'}
-                        </button>
-                        <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/password-reset`)}>
-                          Reset password
-                        </button>
-                        {a.mfaEnabled && (
-                          <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/mfa-reset`)}>
-                            Turn off two-step
-                          </button>
+                        {canGrant && (
+                          <>
+                            <select aria-label={`Role to give ${loginLabel(a)}`} defaultValue="" id={`grant-${a.id}`} disabled={busy || missing.length === 0}>
+                              <option value="" disabled>
+                                Give role…
+                              </option>
+                              {missing.map((r) => (
+                                <option key={r.code} value={r.code}>
+                                  {r.name}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="small"
+                              disabled={busy || missing.length === 0}
+                              onClick={() => {
+                                const el = document.getElementById(`grant-${a.id}`) as HTMLSelectElement;
+                                if (!el.value) return setError('Choose a role to give.');
+                                act('POST', `/api/admin/accounts/${a.id}/roles`, { role: el.value });
+                              }}
+                            >
+                              Give
+                            </button>
+                          </>
+                        )}
+                        {canUpdate && (
+                          <>
+                            <button
+                              type="button"
+                              className="secondary small"
+                              disabled={busy}
+                              onClick={() => act('POST', `/api/admin/accounts/${a.id}/status`, { status: a.status === 'active' ? 'disabled' : 'active' })}
+                            >
+                              {a.status === 'active' ? 'Disable' : 'Enable'}
+                            </button>
+                            <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/password-reset`)}>
+                              Reset password
+                            </button>
+                            {a.mfaEnabled && (
+                              <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/mfa-reset`)}>
+                                Turn off two-step
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     )}
@@ -210,7 +238,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
           })}
         </tbody>
       </table>
-      {canManage && (
+      {canCreate && (
         <form onSubmit={create} className="form create">
           <h3>Create an account</h3>
           <label>
@@ -232,11 +260,13 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
           </label>
           <fieldset>
             <legend>Roles</legend>
-            {roles.filter((r) => isDeveloper || !isTop(r.code)).map((r) => (
-              <label key={r.code} className="check">
-                <input type="checkbox" name="roles" value={r.code} /> {r.name}
-              </label>
-            ))}
+            {roles
+              .filter((r) => isDeveloper || !isTop(r.code))
+              .map((r) => (
+                <label key={r.code} className="check">
+                  <input type="checkbox" name="roles" value={r.code} /> {r.name}
+                </label>
+              ))}
           </fieldset>
           <button type="submit" disabled={busy}>
             Create account
