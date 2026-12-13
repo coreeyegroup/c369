@@ -371,7 +371,8 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const { rows } = await pool.query('SELECT totp_secret FROM app_user WHERE id = $1', [acc.id]);
     assert.ok(!rows[0].totp_secret.includes(setup.body.secret), 'stored encrypted');
     assert.equal((await c.call('POST', '/api/auth/mfa/confirm', { code: '000000' === totpAt(setup.body.secret, currentStep()) ? '111111' : '000000' })).status, 400);
-    const confirm = await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, currentStep()) });
+    const confirmStep = currentStep(); // reused below, so a 30-second boundary between the two calls cannot flip the result
+    const confirm = await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, confirmStep) });
     assert.equal(confirm.status, 200);
     assert.equal(confirm.body.recoveryCodes.length, 10);
     assert.equal((await c.call('GET', '/api/auth/me')).body.mfaEnabled, true);
@@ -383,7 +384,7 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.match(step1.setCookie!, /c369_mfa=.+; Max-Age=300; Path=\/api\/auth; .*HttpOnly; SameSite=Strict/);
     assert.ok(!/c369_session=/.test(step1.setCookie!));
     assert.equal((await d.call('GET', '/api/auth/me')).status, 401);
-    const sameStep = totpAt(setup.body.secret, currentStep());
+    const sameStep = totpAt(setup.body.secret, confirmStep);
     assert.equal((await d.call('POST', '/api/auth/login/code', { code: sameStep })).status, 401, 'the code used to confirm cannot be used again');
     const recovery = confirm.body.recoveryCodes[0];
     const ok = await d.call('POST', '/api/auth/login/code', { code: recovery.toUpperCase() });

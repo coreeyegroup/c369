@@ -130,7 +130,7 @@ CREATE TABLE access_assignment (
   scope          text NOT NULL DEFAULT 'all' CHECK (scope IN ('all')),   -- region, branch, own records: later
   valid_from     timestamptz NOT NULL DEFAULT now(),
   valid_to       timestamptz,                                             -- NULL: no end date
-  status         text NOT NULL CHECK (status IN ('pending', 'active', 'rejected', 'revoked')),
+  status         text NOT NULL CHECK (status IN ('pending', 'active', 'rejected', 'revoked', 'expired')),  -- expired: closed after its last day
   reason         text NOT NULL CHECK (length(reason) >= 3),
   requested_by   uuid NOT NULL REFERENCES app_user (id),
   requested_at   timestamptz NOT NULL DEFAULT now(),

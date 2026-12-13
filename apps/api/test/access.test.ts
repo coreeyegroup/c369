@@ -170,5 +170,64 @@ describe('permission sets and access (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.ok(!(await temp.call('GET', '/api/auth/me')).body.permissions.includes('catalog.read'));
     const list = await dev.call('GET', '/api/access/assignments?status=expired');
     assert.ok(list.body.some((a: { id: string }) => a.id === req.body.id));
+    const again = await admin.call('POST', '/api/access/assignments', { login: 'temp.one', setId: set.body.id, validTo: today, reason: 'another day of cover' });
+    assert.equal(again.status, 201, 'after the last day a new period can be requested');
+    const { rows } = await pool.query('SELECT status FROM access_assignment WHERE id = $1', [req.body.id]);
+    assert.equal(rows[0].status, 'expired');
+  });
+
+  it('creating an account with conflicting roles is refused', async () => {
+    const { c: dev } = await person('dev.five', ['developer']);
+    const r = await dev.call('POST', '/api/admin/accounts', { username: 'both.sides', displayName: 'Both', roles: ['plan_author', 'independent_approver'], reason: 'try both' });
+    assert.equal(r.status, 409);
+    assert.match(r.body.message, /Separation of duties/);
+    assert.equal((await pool.query(`SELECT 1 FROM app_user WHERE username = 'both.sides'`)).rowCount, 0);
+  });
+
+  it('a holder cannot approve a change to their own set; Admin holders need a Developer', async () => {
+    const { c: dev } = await person('dev.six', ['developer']);
+    const { c: admin } = await person('admin.eight', ['admin']);
+    const { c: admin2 } = await person('admin.nine', ['admin']);
+    const { c: holder } = await person('holder.one', ['developer']); // a Developer passes the access rule, so only the holder rule stops them
+    const set = await admin.call('POST', '/api/access/sets', { name: 'Set reviewer', permissions: ['access.sets.read', 'access.sets.approve'], note: 'reviews sets' });
+    await dev.call('POST', `/api/access/sets/${set.body.id}/versions/${set.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+    const req = await admin.call('POST', '/api/access/assignments', { login: 'holder.one', setId: set.body.id, reason: 'reviewer' });
+    assert.equal((await dev.call('POST', `/api/access/assignments/${req.body.id}/decision`, { approve: true, note: 'approved' })).status, 201);
+    const rev = await admin.call('POST', `/api/access/sets/${set.body.id}/versions`, { permissions: ['access.sets.read', 'access.sets.approve', 'access.sets.draft'], note: 'also draft' });
+    const own = await holder.call('POST', `/api/access/sets/${set.body.id}/versions/${rev.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+    assert.equal(own.status, 403);
+    assert.match(own.body.message, /You hold this set/);
+
+    const desk = await admin.call('POST', '/api/access/sets', { name: 'Tour viewer', permissions: ['catalog.read'], note: 'tours' });
+    await dev.call('POST', `/api/access/sets/${desk.body.id}/versions/${desk.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+    const forAdmin = await admin.call('POST', '/api/access/assignments', { login: 'admin.nine', setId: desk.body.id, reason: 'see tours' });
+    assert.equal((await dev.call('POST', `/api/access/assignments/${forAdmin.body.id}/decision`, { approve: true, note: 'approved' })).status, 201);
+    const rev2 = await admin.call('POST', `/api/access/sets/${desk.body.id}/versions`, { permissions: ['catalog.read', 'bookings.read'], note: 'add bookings' });
+    const byAdmin = await admin2.call('POST', `/api/access/sets/${desk.body.id}/versions/${rev2.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+    assert.equal(byAdmin.status, 403, 'admin.nine holds it: also their own; and an Admin holder needs a Developer');
+    const { c: admin3 } = await person('admin.ten', ['admin']);
+    const byOther = await admin3.call('POST', `/api/access/sets/${desk.body.id}/versions/${rev2.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+    assert.equal(byOther.status, 403);
+    assert.match(byOther.body.message, /Developer/);
+    assert.equal((await dev.call('POST', `/api/access/sets/${desk.body.id}/versions/${rev2.body.pending.versionId}/decision`, { approve: true, note: 'approved' })).status, 201);
+  });
+
+  it('concurrent approvals cannot give one person both sides of a duty', async () => {
+    const { c: dev } = await person('dev.seven', ['developer']);
+    const { c: dev2 } = await person('dev.eight', ['developer']);
+    const { c: admin } = await person('admin.eleven', ['admin']);
+    await person('both.one', ['customer']);
+    const mk = async (name: string, perm: string) => {
+      const s = await admin.call('POST', '/api/access/sets', { name, permissions: [perm], note: 'race' });
+      await dev.call('POST', `/api/access/sets/${s.body.id}/versions/${s.body.pending.versionId}/decision`, { approve: true, note: 'approved' });
+      return (await admin.call('POST', '/api/access/assignments', { login: 'both.one', setId: s.body.id, reason: 'race test' })).body.id as string;
+    };
+    const a = await mk('Race drafter', 'plans.draft');
+    const b = await mk('Race approver', 'plans.approve');
+    const results = await Promise.all([
+      dev.call('POST', `/api/access/assignments/${a}/decision`, { approve: true, note: 'approved' }),
+      dev2.call('POST', `/api/access/assignments/${b}/decision`, { approve: true, note: 'approved' }),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
   });
 });

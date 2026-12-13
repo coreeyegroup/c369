@@ -33,7 +33,7 @@ Rules: `AGENTS.md`.
 - Migration `0005_permission_sets` (additive): `permission`, `permission_set`, `permission_set_version`,
   `permission_set_grant`, `access_assignment`. Rolling back to 0.4.0 is safe: 0.4.0 ignores the new tables and keeps
   checking roles (custom sets then give nothing until 0.5.0 is back).
-- Tests: 49 API tests (7 new: catalogue equals the database, permissions on routes, the full custom-set flow,
+- Tests: 49 API tests before review (7 new: catalogue equals the database, permissions on routes, the full custom-set flow,
   office-admin vs Developer approvals and the self-approval CHECK, separation of duties across sets, roles and
   requests, versioning and conflict on publish, end dates); 14 browser tests on desktop and mobile (new: Admin drafts a
   set, Developer approves, Admin requests it for a clerk with a last day, Developer approves, the clerk opens the Admin
@@ -41,6 +41,11 @@ Rules: `AGENTS.md`.
 - Not done, waiting for the owner's answers (structure doc): an Owner set above Office admin, region/branch scopes,
   amount limits, eligible (just-in-time) mode for payout release, required two-step sign-in for approve/release/reveal
   holders. Also later: periodic access reviews and masked fields with audited reveal (with the Member/KYC screens).
+- Review fixes (Codex): creating an account with conflicting roles is refused; approving a new version of a set
+  follows the same rules as giving it (not if you hold it, a Developer when an Admin/Developer holds it); access past
+  its last day is closed as `expired`, so a new period can be requested; changes to one person's permissions are
+  serialised (advisory lock per person, set row lock), so two concurrent approvals cannot together give both sides of
+  a duty. Tests: 52 API tests (3 new). Also fixed a 30-second-boundary flake in the 0.4.0 two-step sign-in test.
 - Not verified: the real server deploy (owner runs it).
 
 ## [0.4.0] · 2026-12-13 · Agent: Claude

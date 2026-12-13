@@ -104,10 +104,19 @@ function loginWhere(login: string, param = '$1'): { sql: string; value: string }
 }
 
 /**
+ * Serialises every change to one person's permissions (role grants, account creation, access approvals, set
+ * publication) until the transaction ends, so two concurrent changes cannot each pass the conflict check alone.
+ */
+export async function lockPerson(c: PoolClient, userId: string): Promise<void> {
+  await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('c369.access.' || $1::text, 0))`, [userId]);
+}
+
+/**
  * Refuses (409) when the person's current permissions plus the ones from `extraSql` (bound to $2…) would hold a
  * conflicting pair (separation of duties). Runs inside the caller's transaction.
  */
 export async function checkNoConflict(c: PoolClient, userId: string, extraSql: string, params: unknown[]): Promise<void> {
+  await lockPerson(c, userId);
   const { rows } = await c.query(`SELECT code FROM (${EFFECTIVE_SQL}) e UNION SELECT * FROM (${extraSql}) x`, [userId, ...params]);
   const found = conflictsIn(rows.map((r) => r.code));
   if (found.length) throw new ConflictException(`Separation of duties: this would let one person do both "${found[0].why}". Give it to someone else.`);
@@ -204,6 +213,8 @@ export class IdentityService {
       );
       const newId: string = rows[0].id;
       for (const role of roles) await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3)', [newId, role, by]);
+      // The initial roles together must not give one person both sides of a duty (separation of duties).
+      await checkNoConflict(c, newId, 'SELECT permission_code FROM permission_set_grant WHERE false', []);
       if (roles.includes('member')) await IdentityService.giveMemberId(c, newId);
       await audit(c, { actorType: by ? 'user' : 'system', actorId: by ?? newId, action: 'account.created', entityType: 'app_user', entityId: newId, requestId: meta.requestId, reason, details: { roles, temporaryPassword: temporary } });
       return newId;

@@ -16,7 +16,7 @@ import type { PoolClient } from 'pg';
 import { TOP_ROLES, conflictsIn, type Assignment, type EffectiveAccess, type PermissionSet } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
-import { EFFECTIVE_SQL, IdentityService, checkNoConflict, type Principal, type RequestMeta } from './identity.service';
+import { EFFECTIVE_SQL, IdentityService, checkNoConflict, lockPerson, type Principal, type RequestMeta } from './identity.service';
 
 const isPowerOverAccess = (perms: string[]) => perms.some((p) => p.startsWith('access.') || p.startsWith('system.'));
 
@@ -104,9 +104,19 @@ export class AccessService {
         throw new ForbiddenException('This set includes power over accounts or access; a Developer must approve it.');
       }
       if (approve) {
-        // Publishing must not hand a conflicting pair to anyone who already holds the set.
-        const holders = await c.query(`SELECT user_id FROM access_assignment WHERE set_id = $1 AND status = 'active' AND (valid_to IS NULL OR valid_to > now())`, [setId]);
+        // A new version changes every holder's access at once, so the rules for giving access apply to each holder:
+        // not the approver themselves, a Developer for Admin/Developer holders, and no conflicting pair. The set row
+        // lock stops a concurrent approval of this set for a new person; holders are locked in a fixed order.
+        await c.query('SELECT 1 FROM permission_set WHERE id = $1 FOR UPDATE', [setId]);
+        const holders = await c.query(
+          `SELECT a.user_id::text, EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = a.user_id AND r.role_code = ANY($2)) AS top
+             FROM access_assignment a WHERE a.set_id = $1 AND a.status = 'active' AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY a.user_id`,
+          [setId, TOP_ROLES],
+        );
         for (const h of holders.rows) {
+          if (h.user_id === by.id) throw new ForbiddenException('You hold this set: someone else must approve changes to it.');
+          if (h.top && !by.roles.includes('developer')) throw new ForbiddenException('An Admin or Developer holds this set: a Developer must approve changes to it.');
+          await lockPerson(c, h.user_id);
           const others = await c.query(
             `SELECT code FROM (${EFFECTIVE_SQL}) e WHERE source <> (SELECT name FROM permission_set WHERE id = $2)`,
             [h.user_id, setId],
@@ -157,6 +167,8 @@ export class AccessService {
       if (!s.rows[0].published) throw new BadRequestException('This set has no approved version yet.');
       if (input.validTo && new Date(`${input.validTo}T23:59:59+05:30`).getTime() <= Date.now()) throw new BadRequestException('The last day must be today or later.');
       await checkNoConflict(c, target.id, 'SELECT permission_code FROM permission_set_grant WHERE version_id = $2', [s.rows[0].published]);
+      // Close requests and access whose last day has passed, so a new period of cover can be requested.
+      await c.query(`UPDATE access_assignment SET status = 'expired' WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active') AND valid_to <= now()`, [target.id, input.setId]);
       const dup = await c.query(`SELECT 1 FROM access_assignment WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active')`, [target.id, input.setId]);
       if (dup.rowCount) throw new ConflictException('This person already has, or is waiting for, this set.');
       const { rows } = await c.query(
@@ -173,9 +185,12 @@ export class AccessService {
   /** Approve or reject a request. Never by the requester or the receiver; re-checks conflicts and the Developer rule. */
   async decideAssignment(by: Principal, id: string, approve: boolean, note: string, meta: RequestMeta): Promise<Assignment> {
     await this.db.tx(async (c) => {
-      const { rows } = await c.query(`SELECT user_id::text, set_id, requested_by::text, status FROM access_assignment WHERE id = $1 FOR UPDATE`, [id]);
+      const { rows } = await c.query(`SELECT user_id::text, set_id, requested_by::text, status, valid_to <= now() AS lapsed FROM access_assignment WHERE id = $1 FOR UPDATE`, [id]);
       const a = rows[0];
       if (!a || a.status !== 'pending') throw new NotFoundException('No request waiting for a decision.');
+      if (approve && a.lapsed) throw new BadRequestException('The last day of this request has passed. Ask again with a new last day.');
+      // Hold the set so a new version cannot be published between reading its permissions and activating.
+      if (approve) await c.query('SELECT 1 FROM permission_set WHERE id = $1 FOR SHARE', [a.set_id]);
       if (a.requested_by === by.id) throw new ForbiddenException('Someone else must approve a request you made.');
       if (a.user_id === by.id) throw new ForbiddenException('Nobody approves their own access.');
       if (approve) {
