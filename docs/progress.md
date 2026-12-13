@@ -46,6 +46,7 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
+0. Owner's decision on `docs/GAP-REVIEW-0.7.md` (0.8.0 "usable staff area" proposed first).
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
@@ -53,6 +54,9 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 5. Phase 2 follow-ups: waitlist offers, staff-created bookings, email/SMS booking notices (adapter).
 
 ## Hand-over notes
+- 0.7.1 (Claude): docs only. `docs/OPERATOR-GUIDE.md` is the owner-facing guide: update it in the same pull request
+  whenever a screen, button, route, role default or script message it describes changes. `docs/GAP-REVIEW-0.7.md` lists
+  the proposed 0.8.0 / 0.9.0 work; items move into the task list only after the owner approves.
 - 0.7.0 (Claude): Phase 2, DEC-17. `apps/api/src/catalog/`: `CatalogService` (versions, departures, public view),
   `BookingService` (quote, hold, releaseExpired, checkout, desk). Capacity only changes through conditional updates on
   `departure` counters inside the transaction that changes the booking status; keep it that way. Guest access is the

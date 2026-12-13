@@ -1,5 +1,7 @@
 # Server runbook (Ubuntu)
 
+Step-by-step guide with expected output and the staff and tour workflows: `docs/OPERATOR-GUIDE.md`.
+
 Server: `coreeye@core-node`, checkout `~/c369`, site `https://c369.coreeye.in`. Run every command as `coreeye`
 (not root); the scripts ask for sudo when they need it. Every script is safe to run again.
 
@@ -60,8 +62,8 @@ Passwords set here are temporary: they must be changed at the first sign-in (add
 `--set-password` to skip that). Minimum length 6.
 
 Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
-finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
-or remove admin and developer from the website.
+finance_preparer, independent_approver, auditor, admin, developer, owner, payout_releaser. Only a Developer (or this command line) can give
+or remove admin, developer and owner from the website.
 
 Tours and bookings (0.7.0, DEC-17): a person with `booking_operator` drafts tours and departures and works the
 booking desk (`/admin/tours`, `/admin/bookings`); someone else with `catalog.publish` (`independent_approver` or

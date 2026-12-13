@@ -4,6 +4,27 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.7.1] · 2026-12-13 · Agent: Claude
+- **Operator guide** `docs/OPERATOR-GUIDE.md` (owner, 13 Dec: "I need proper steps… everything looks raw"): server
+  first-time setup and every update with what each command does, expected output, how to check and what to do when it
+  fails; rollback and restore; first sign-in; creating staff accounts and roles (with what each role can do today);
+  two-step sign-in; permission sets, access requests, Owner and access settings; the full tour flow (create, departures,
+  submit, publish by a second person, customer price/hold/checkout, desk confirm, booking options); Members and
+  Customers; what is not built yet; troubleshooting; quick reference. Linked from `README.md` and `docs/DEPLOY.md`.
+- **Gap review** `docs/GAP-REVIEW-0.7.md`: 23 prioritized places where the product still feels skeletal, each with
+  evidence and a proposed fix, and a proposed order (0.8.0 "usable staff area", 0.9.0 "customer-ready storefront").
+  Nothing in it is built yet; it needs the owner's go-ahead. One owner decision: give the Developer read access to
+  tours and bookings (today the Developer cannot open the booking desk, so only the Owner can change booking options).
+- Doc fixes: the role list in `docs/DEPLOY.md` and the `server-admin.sh` header now include `owner` and
+  `payout_releaser`; DEPLOY says only a Developer gives or removes Owner as well as Admin and Developer.
+- Verified: v0.7.0 built and run locally on PostgreSQL 16 with Node 26.15; accounts created with `users.js` for
+  Developer, Owner, Admin, Booking operator, Independent approver and Member; every sign-in page, forced password
+  change, dashboard and the whole tour flow walked in Chromium (draft → departure → submit → publish by the approver →
+  guest price, hold, checkout → desk confirm → guest sees Confirmed); `npm run smoke` PASS. Each permission claim in the
+  guide was checked against migrations 0005–0007 and the controllers. Not verified: the server scripts on `core-node`
+  itself (expected output in the guide is taken from the scripts' own messages), two-step sign-in with a real phone.
+- Next: owner's choice on the gap review; then 0.8.0.
+
 ## [0.7.0] · 2026-12-13 · Agent: Claude
 - **Phase 2: the first customer booking journey** (owner, 13 Dec: "proceed to phase 2"; DEC-17). Built with standard
   defaults and every option a setting (DEC-16 rule).
