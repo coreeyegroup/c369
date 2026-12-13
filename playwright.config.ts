@@ -1,0 +1,22 @@
+/**
+ * Browser smoke tests (build plan Phase 1: "browser smoke test"). They expect the web app on E2E_BASE_URL
+ * (default http://127.0.0.1:3100) with the API behind it, as in CI's smoke step.
+ * Run: npm run e2e   (in a container with a preinstalled Chromium, set PW_CHROMIUM_PATH to it).
+ */
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 30_000,
+  retries: 0,
+  reporter: [['list']],
+  use: {
+    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100',
+    trace: 'off',
+    launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+  ],
+});

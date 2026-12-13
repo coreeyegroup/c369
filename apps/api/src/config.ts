@@ -27,6 +27,8 @@ export interface Config {
   migrationsDir: string;
   version: string;
   commit: string;
+  /** Session cookies only over HTTPS: on unless COOKIE_SECURE=false (local http development). */
+  secureCookies: boolean;
 }
 
 function readTrimmed(path: string): string | undefined {
@@ -52,6 +54,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     migrationsDir: process.env.MIGRATIONS_DIR ?? join(root, 'db', 'migrations'),
     version: readTrimmed(join(root, 'VERSION')) ?? '0.0.0',
     commit: releaseCommit(root),
+    secureCookies: (process.env.COOKIE_SECURE ?? (process.env.APP_ENV === 'production' ? 'true' : 'false')) === 'true',
     ...overrides,
   };
 }

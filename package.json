@@ -1,6 +1,6 @@
 {
   "name": "c369",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Connect369 platform: web storefront and workspaces, business API, PostgreSQL.",
   "license": "UNLICENSED",
@@ -17,9 +17,14 @@
     "test": "npm run test:scripts && npm run test -w apps/api",
     "test:scripts": "node --test scripts/tests/",
     "db:migrate": "node --env-file-if-exists=.env apps/api/dist/db/migrate.js",
+    "users": "node --env-file-if-exists=.env apps/api/dist/cli/users.js",
     "dev": "node scripts/dev.mjs",
     "smoke": "node scripts/smoke.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "version:set": "node scripts/set-version.mjs"
+    "version:set": "node scripts/set-version.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
   }
 }

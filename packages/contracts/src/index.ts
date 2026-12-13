@@ -38,3 +38,46 @@ export const ReadinessSchema = z.object({
   }),
 });
 export type Readiness = z.infer<typeof ReadinessSchema>;
+
+/* ---------- Identity and access (0.2.0) ---------- */
+
+export const ROLE_CODES = [
+  'customer', 'member', 'freelancer', 'booking_operator', 'supplier_operator', 'support', 'compliance',
+  'plan_author', 'finance_preparer', 'independent_approver', 'auditor', 'admin',
+] as const;
+export const RoleCodeSchema = z.enum(ROLE_CODES);
+export type RoleCode = z.infer<typeof RoleCodeSchema>;
+
+const email = z.string().trim().toLowerCase().max(254).email();
+/** NIST SP 800-63B: length over composition rules; 12 characters minimum, long passphrases allowed. */
+export const PasswordSchema = z.string().min(12, 'Use at least 12 characters.').max(200);
+
+export const RegisterSchema = z.object({
+  email,
+  displayName: z.string().trim().min(1).max(120),
+  password: PasswordSchema,
+});
+export type RegisterInput = z.infer<typeof RegisterSchema>;
+
+export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export type LoginInput = z.infer<typeof LoginSchema>;
+
+export const AccountSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string(),
+  displayName: z.string(),
+  status: z.enum(['active', 'disabled']),
+  roles: z.array(RoleCodeSchema),
+  createdAt: z.string(),
+});
+export type Account = z.infer<typeof AccountSchema>;
+
+export const RoleSchema = z.object({ code: RoleCodeSchema, name: z.string(), privileged: z.boolean(), description: z.string() });
+export type Role = z.infer<typeof RoleSchema>;
+
+export const GrantRoleSchema = z.object({ role: RoleCodeSchema, reason: z.string().trim().min(3).max(500) });
+export const SetStatusSchema = z.object({ status: z.enum(['active', 'disabled']), reason: z.string().trim().min(3).max(500) });
+
+/** Every API error has this shape; `message` is safe to show to the person. */
+export const ApiErrorSchema = z.object({ statusCode: z.number(), error: z.string(), message: z.string() });
+export type ApiError = z.infer<typeof ApiErrorSchema>;

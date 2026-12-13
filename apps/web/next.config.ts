@@ -14,6 +14,11 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@c369/contracts'],
+  // Development: the browser talks to one origin, as it does through Caddy in production (where /api/* never reaches Next).
+  async rewrites() {
+    const api = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
+    return [{ source: '/api/:path*', destination: `${api}/api/:path*` }];
+  },
   env: {
     C369_VERSION: read('VERSION') || '0.0.0',
     C369_COMMIT: process.env.GIT_COMMIT || read('RELEASE').match(/^commit=(\S+)$/m)?.[1] || 'development',

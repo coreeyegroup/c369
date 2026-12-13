@@ -1,25 +1,31 @@
 /**
  * Root module. Each business area (catalog, booking, payments, attribution, ledger, commissions…) becomes its own
- * module imported here, so areas stay separable and testable.
+ * module imported here, so areas stay separable and testable. Every route passes AccessGuard (deny by default).
  * Must never: hold business logic itself.
  */
 import { DynamicModule, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { CONFIG, Config } from './config';
+import { OriginCheckMiddleware } from './common/origin.middleware';
 import { RequestContextMiddleware } from './common/request-context.middleware';
 import { DatabaseService } from './db/database.service';
 import { HealthController } from './health/health.controller';
+import { AccessGuard } from './identity/access.guard';
+import { AccountsController } from './identity/accounts.controller';
+import { AuthController } from './identity/auth.controller';
+import { IdentityService } from './identity/identity.service';
 
 @Module({})
 export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController],
-      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService],
+      controllers: [HealthController, AuthController, AccountsController],
+      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService, IdentityService, { provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
 
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestContextMiddleware).forRoutes('{*path}');
+    consumer.apply(RequestContextMiddleware, OriginCheckMiddleware).forRoutes('{*path}');
   }
 }
