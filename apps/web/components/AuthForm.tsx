@@ -1,19 +1,28 @@
 'use client';
 /**
  * Sign-in and registration form. Posts to the same-origin API; the session cookie is set by the API (HttpOnly).
- * States: idle, submitting (button disabled), error (announced to screen readers), success (goes to the account page).
+ * States: idle, submitting (button disabled), error (announced to screen readers), success (goes to the dashboards).
  * Must never: store the password or the session anywhere in the browser.
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { safeNext } from '../lib/safe-next';
 
-export function AuthForm({ mode }: { mode: 'sign-in' | 'register' }) {
+export interface Audience {
+  /** Shown in the refusal message, e.g. "Member". */
+  label: string;
+  /** The account needs at least one of these roles; otherwise it is signed out again with a clear message. */
+  roles: string[];
+  /** Where to go after signing in when no ?next= is given. */
+  home: string;
+}
+
+export function AuthForm({ mode, audience }: { mode: 'sign-in' | 'register'; audience?: Audience }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const next = safeNext(params.get('next'));
+  const next = safeNext(params.get('next'), audience?.home);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -30,6 +39,14 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'register' }) {
         const body = await res.json().catch(() => null);
         setError(body?.message ?? 'Something went wrong. Please try again.');
         return;
+      }
+      if (audience) {
+        const account = await res.json().catch(() => null);
+        if (!audience.roles.some((r) => account?.roles?.includes(r))) {
+          await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+          setError(`This account has no ${audience.label} access. Use the sign-in page for your account type.`);
+          return;
+        }
       }
       router.replace(next);
       router.refresh();

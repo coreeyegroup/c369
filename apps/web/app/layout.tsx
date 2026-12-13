@@ -21,7 +21,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Connect369
           </Link>
           <span className="spacer" />
-          {account ? <Link href="/account">{account.displayName}</Link> : <Link href="/sign-in">Sign in</Link>}
+          {account ? (
+            <>
+              <Link href="/dashboard">Dashboards</Link>
+              <Link href="/account">{account.displayName}</Link>
+            </>
+          ) : (
+            <Link href="/sign-in">Sign in</Link>
+          )}
         </nav>
         {children}
       </body>

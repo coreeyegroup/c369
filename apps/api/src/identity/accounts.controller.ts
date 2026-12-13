@@ -2,17 +2,19 @@
  * /api/accounts/:id (record access) and /api/admin/* (account and role management).
  * Record rule: you can read your own account; support, compliance, auditors and administrators can read any.
  * Anyone else gets 404, the same answer as a missing account, so ids cannot be probed.
- * Admin rules: only administrators change roles or status; nobody changes their own; every change needs a reason.
+ * Admin rules: administrators and developers change roles or status; only developers touch Admin/Developer roles and
+ * accounts; nobody changes their own; every change needs a reason.
  * Must never: return password hashes or session tokens.
  */
-import { Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
-import { GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type Role, type RoleCode } from '@c369/contracts';
+import { BadRequestException, Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import { CreateAccountSchema, GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type AccountSummary, type AuditEvent, type CreatedAccount, type Role, type RoleCode } from '@c369/contracts';
 import { parseBody } from '../common/validate';
 import { AuthedRequest, CurrentUser, Roles } from './access.guard';
 import { meta } from './auth.controller';
 import { IdentityService, Principal } from './identity.service';
 
-const READ_ANY: RoleCode[] = ['admin', 'support', 'compliance', 'auditor'];
+const READ_ANY: RoleCode[] = ['developer', 'admin', 'support', 'compliance', 'auditor'];
 
 @Controller()
 export class AccountsController {
@@ -31,21 +33,50 @@ export class AccountsController {
     return account;
   }
 
+  /** Newest first; `q` searches every account (email, name or role code), `limit` 1 to 500 (default 200). */
   @Get('admin/accounts')
-  @Roles('admin', 'auditor')
-  list(): Promise<Account[]> {
-    return this.identity.listAccounts();
+  @Roles('developer', 'admin', 'auditor')
+  list(@Query('q') q?: string, @Query('limit') limit?: string): Promise<Account[]> {
+    const n = limit === undefined ? 200 : Number(limit);
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw new BadRequestException('limit: 1 to 500');
+    if (q !== undefined && (typeof q !== 'string' || q.length > 254)) throw new BadRequestException('q: up to 254 characters');
+    return this.identity.listAccounts(n, q);
+  }
+
+  @Get('admin/accounts/summary')
+  @Roles('developer', 'admin', 'auditor')
+  summary(): Promise<AccountSummary> {
+    return this.identity.accountSummary();
+  }
+
+  /** An administrator creates an account (e.g. staff) and hands over the one-time password shown here once. */
+  @Post('admin/accounts')
+  @Roles('developer', 'admin')
+  async create(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<CreatedAccount> {
+    const input = parseBody(CreateAccountSchema, body);
+    const oneTimePassword = randomBytes(15).toString('base64url');
+    const account = await this.identity.createAccount({ email: input.email, displayName: input.displayName, password: oneTimePassword }, [...new Set(input.roles)], p.id, meta(req), input.reason, p);
+    return { account, oneTimePassword };
+  }
+
+  @Get('admin/audit')
+  @Roles('developer', 'admin', 'auditor', 'compliance')
+  audit(@Query('limit') limit?: string, @Query('before') before?: string): Promise<AuditEvent[]> {
+    const n = limit === undefined ? 50 : Number(limit);
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw new BadRequestException('limit: 1 to 500');
+    if (before !== undefined && !/^\d{1,19}$/.test(before)) throw new BadRequestException('before: an event id');
+    return this.identity.auditLog(n, before);
   }
 
   @Post('admin/accounts/:id/roles')
-  @Roles('admin')
+  @Roles('developer', 'admin')
   grant(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const input = parseBody(GrantRoleSchema, body);
     return this.identity.grantRole(p, id, input.role, input.reason, meta(req));
   }
 
   @Delete('admin/accounts/:id/roles/:role')
-  @Roles('admin')
+  @Roles('developer', 'admin')
   revoke(@Param('id', ParseUUIDPipe) id: string, @Param('role') role: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const code = RoleCodeSchema.safeParse(role);
     if (!code.success) throw new NotFoundException('Unknown role.');
@@ -54,7 +85,7 @@ export class AccountsController {
   }
 
   @Post('admin/accounts/:id/status')
-  @Roles('admin')
+  @Roles('developer', 'admin')
   status(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const input = parseBody(SetStatusSchema, body);
     return this.identity.setStatus(p, id, input.status, input.reason, meta(req));

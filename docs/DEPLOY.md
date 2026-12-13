@@ -52,7 +52,10 @@ bash scripts/server-admin.sh disable someone@example.com
 ```
 
 Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
-finance_preparer, independent_approver, auditor, admin. Every change is recorded in `audit_event`.
+finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
+or remove admin and developer from the website.
+
+Sign-in pages: website `/sign-in`, Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`. Every change is recorded in `audit_event`.
 
 ## Check
 
@@ -71,6 +74,12 @@ bash scripts/server-rollback.sh <id>       # a specific one
 ```
 
 Rollback changes code only. Migrations are additive (AGENTS.md §5), so older code runs on the newer schema.
+
+From 0.3.0 the screens skip role codes they do not know, so a later release's new roles never lock anyone out after
+a rollback. **Rolling back to 0.2.0** (the one release before that rule) needs one step first, while 0.3.0 is still live:
+remove the Developer role from every account (`bash scripts/server-admin.sh list`, then
+`bash scripts/server-admin.sh revoke <email> developer`; keep at least one Admin), then roll back. Under 0.2.0 the role
+list on the account page is empty because of the new Developer row; that is cosmetic and goes away on the next deploy.
 
 ## Restore the database (only when data itself must go back)
 

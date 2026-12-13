@@ -14,7 +14,9 @@ test('register, see account, sign out, sign in again', async ({ page }, info) =>
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('link', { name: /^Customer/ })).toBeVisible();
+  await page.goto('/account');
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
   await expect(page.getByTestId('roles')).toHaveText('Customer');
 
@@ -31,7 +33,7 @@ test('register, see account, sign out, sign in again', async ({ page }, info) =>
   // Keyboard only: type the password and press Enter.
   await page.getByLabel('Password').fill(password);
   await page.getByLabel('Password').press('Enter');
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/account$/); // back to where the sign-in page was opened from
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('E2E Visitor');
 });
 
@@ -43,5 +45,5 @@ test('a sign-in link cannot send you to another site afterwards', async ({ page 
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
