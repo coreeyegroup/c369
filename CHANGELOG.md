@@ -22,6 +22,7 @@ Rules: `AGENTS.md`.
   account per role outside production.
 - **Web:** sign-in, register and account pages with loading and error states, keyboard use and mobile layout; the
   header shows who is signed in. In development `/api/*` is proxied to the API so the browser sees one origin.
+- **Review fixes:** sign-in re-checks the password hash under a row lock before creating the session, so a reset or disable that lands mid-sign-in wins; the post-sign-in redirect only accepts same-site paths (`safeNext`, unit-tested, plus a browser test with `?next=/\evil.example`).
 - **Tests:** 27 API tests (15 new: register, lockout, sign-out replay, cross-account 404, role checks, grant/revoke
   audit, self-grant refusal, last admin, disable, idle expiry, cross-site POST) and a Playwright browser test on
   desktop and mobile (register → account → sign out → refused → wrong password → sign in), now in CI.

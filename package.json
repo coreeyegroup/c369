@@ -14,7 +14,7 @@
   "scripts": {
     "build": "npm run build -w packages/contracts && npm run build -w apps/api && npm run build -w apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test:scripts && npm run test -w apps/api",
+    "test": "npm run test:scripts && npm run test:web && npm run test -w apps/api",
     "test:scripts": "node --test scripts/tests/",
     "db:migrate": "node --env-file-if-exists=.env apps/api/dist/db/migrate.js",
     "users": "node --env-file-if-exists=.env apps/api/dist/cli/users.js",
@@ -22,7 +22,8 @@
     "smoke": "node scripts/smoke.mjs",
     "release:check": "node scripts/release-check.mjs",
     "version:set": "node scripts/set-version.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:web": "node --test apps/web/lib/"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"

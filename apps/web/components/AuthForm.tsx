@@ -6,13 +6,14 @@
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { safeNext } from '../lib/safe-next';
 
 export function AuthForm({ mode }: { mode: 'sign-in' | 'register' }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const next = params.get('next')?.startsWith('/') && !params.get('next')?.startsWith('//') ? params.get('next')! : '/account';
+  const next = safeNext(params.get('next'));
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

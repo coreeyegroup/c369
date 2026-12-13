@@ -107,6 +107,9 @@ export class IdentityService {
     const token = randomBytes(32).toString('base64url');
     const rehash = needsRehash(user.password_hash) ? await hashPassword(password) : null;
     await this.db.tx(async (c) => {
+      // Re-check under a row lock: a password reset or disable that committed after the check above wins.
+      const now = await c.query('SELECT password_hash, status FROM app_user WHERE id = $1 FOR UPDATE', [user.id]);
+      if (now.rows[0]?.password_hash !== user.password_hash || now.rows[0]?.status !== 'active') throw generic;
       await c.query('UPDATE app_user SET failed_logins = 0, locked_until = NULL, password_hash = coalesce($2, password_hash), updated_at = now() WHERE id = $1', [user.id, rehash]);
       await c.query(
         `INSERT INTO user_session (token_hash, user_id, expires_at, ip, user_agent) VALUES ($1, $2, now() + make_interval(secs => $3), $4, $5)`,

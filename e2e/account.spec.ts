@@ -34,3 +34,14 @@ test('register, see account, sign out, sign in again', async ({ page }, info) =>
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('E2E Visitor');
 });
+
+test('a sign-in link cannot send you to another site afterwards', async ({ page }, info) => {
+  const email = `e2e.redirect.${info.project.name}.${Date.now()}@example.test`;
+  await page.request.post('/api/auth/register', { data: { email, displayName: 'Redirect Check', password } });
+  await page.request.post('/api/auth/logout');
+  await page.goto('/sign-in?next=%2F%5Cevil.example');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/account$/);
+});

@@ -8,6 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  expect: { timeout: 10_000 }, // first page loads after a cold start can be slow
   retries: 0,
   reporter: [['list']],
   use: {
