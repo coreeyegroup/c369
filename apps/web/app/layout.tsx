@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Link href="/" className="brand">
             Connect369
           </Link>
+          <Link href="/tours">Tours</Link>
           <span className="spacer" />
           {account ? (
             <>
@@ -33,7 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         {!account && (
           <footer className="site">
-            <Link href="/sign-in">Customer account</Link> · <Link href="/member/sign-in">Member login</Link> · <Link href="/admin/sign-in">Staff sign-in</Link>
+            <Link href="/tours">Tours</Link> · <Link href="/booking/lookup">Find your booking</Link> · <Link href="/sign-in">Customer account</Link> · <Link href="/member/sign-in">Member login</Link>{' '}
+            · <Link href="/admin/sign-in">Staff sign-in</Link>
           </footer>
         )}
       </body>

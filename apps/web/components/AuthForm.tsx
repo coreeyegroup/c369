@@ -18,6 +18,8 @@ export interface Audience {
   roles: string[];
   /** Where to go after signing in when no ?next= is given. */
   home: string;
+  /** …or at least one of these permissions (custom permission sets, DEC-15). */
+  permissions?: string[];
 }
 
 async function post(url: string, body: unknown): Promise<{ ok: boolean; data: any }> {
@@ -34,7 +36,7 @@ export function AuthForm({ mode, audience }: { mode: 'sign-in' | 'register'; aud
   const next = safeNext(params.get('next'), audience?.home);
 
   async function finish(account: any) {
-    if (audience && !audience.roles.some((r) => account?.roles?.includes(r))) {
+    if (audience && !audience.roles.some((r) => account?.roles?.includes(r)) && !(audience.permissions ?? []).some((p) => account?.permissions?.includes(p))) {
       await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
       setCodeStep(false);
       setError(`This account has no ${audience.label} access. Use the sign-in page for your account type.`);

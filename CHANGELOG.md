@@ -4,6 +4,50 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.7.0] · 2026-12-13 · Agent: Claude
+- **Phase 2: the first customer booking journey** (owner, 13 Dec: "proceed to phase 2"; DEC-17). Built with standard
+  defaults and every option a setting (DEC-16 rule).
+  - **Tour catalogue for staff** (`/admin/tours`): create a tour, edit its draft (itinerary, domestic/international,
+    nights, inclusions, room-occupancy prices, child/infant prices and ages, add-ons, cancellation tiers, policy text,
+    internal supplier and principal/agent), submit it, and a different person with `catalog.publish` publishes or
+    sends it back. Changes are new versions; the previous version stays on sale until the new one is published.
+    Departures with seats, rooms, supplement or offer, confirmed or on-request allotment, close and reopen.
+  - **Public website:** `/tours` (all, domestic, international) and `/tours/<code>` with itinerary, prices, policy,
+    departures with seats left, and the booking form: departure, travellers, rooms, extras → itemised price from the
+    API → hold seats. Sold out offers the waitlist. Home page and top bar link to Tours.
+  - **Booking page** `/booking/<reference>`: hold countdown, traveller and contact details, then status, agreed price,
+    agreed cancellation policy and history; cancel before confirmation. Guests use their private link (no-referrer)
+    or `/booking/lookup` with reference + email. Signed-in Customers see **My bookings** on their dashboard.
+  - **Booking desk** (`/admin/bookings`): queue with waiting-for-confirmation first, confirm / not available / cancel
+    with a reason, waitlist, booking options with their defaults (quote 30 min, hold 30 min, close 2 days before,
+    20 travellers, guest checkout on, waitlist on, infants take no seat).
+  - Access: Booking desk staff and Independent approvers now open the Admin dashboard (Travel operations panel);
+    Independent approver and Owner get `catalog.publish`; Independent approver and Booking desk `catalog.read`. Staff
+    booking views follow access scopes (DEC-16). The staff sign-in page uses the Admin dashboard's role and
+    permission list.
+  - Phones: fields stay 16 px (no zoom on focus), wide staff tables scroll sideways, the top bar wraps.
+- Migration `0007_tour_booking` (new tables only): `tour_package`, `tour_version`, `departure`, `quote`, `booking`
+  (`C369-100001` references), `booking_traveller`, `booking_event`, `waitlist_entry`, `booking_setting`; built-in set
+  grants above.
+- Tests: 74 API tests (10 new: draft not public and second-person publish; line-by-line pricing; **two concurrent
+  holds for the last seats give exactly one**, the other offered the waitlist; **an expired hold releases capacity
+  once** under three concurrent sweeps; guest token privacy, traveller and age checks, lookup; **the booking keeps
+  its price and policy after the tour is repriced and republished**; desk confirm and Phase 3 refusal to cancel a
+  confirmed booking; signed-in Customer booking and cancel returning seats; scopes; cut-off, guest checkout switch and
+  settings validation and audit). The last-seat test passed 5 runs in a row. 18 browser tests (new, desktop and phone:
+  desk drafts a tour and departure, approver publishes, guest prices, holds and checks out, desk confirms, guest
+  sees it and finds it again by email, the link without its token shows nothing).
+- Not built yet (proposals; options stay open): automatic waitlist offers, withdrawing a submitted version,
+  staff-created bookings, region/branch on bookings, per-departure price overrides. Payments, invoices, vouchers and
+  refunds (and cancelling confirmed bookings) are Phase 3.
+- Review fixes (Codex): the waitlist follows the person's bookings.read scope like the queue; checkout refuses a
+  child or infant without an age; the reviewer sees the submitted version's full content (itinerary, prices, extras,
+  policy, supplier) before publishing; the reference + email lookup view is read-only (changes need the booking link,
+  the account, or the desk). 75 API tests.
+- Rolling back to 0.6.0 needs no step (new tables only); see docs/DEPLOY.md.
+- Not verified: the real server deploy (owner runs it); email or SMS notifications do not exist yet, so guests must
+  keep their booking link or use reference + email.
+
 ## [0.6.0] · 2026-12-13 · Agent: Claude
 - **The five permission options, each built with a standard default and a setting to change it** (owner, 13 Dec:
   "keep standard as default and keep all options/features/control open", DEC-16):

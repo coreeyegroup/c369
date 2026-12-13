@@ -8,6 +8,10 @@ import { APP_GUARD } from '@nestjs/core';
 import { CONFIG, Config } from './config';
 import { OriginCheckMiddleware } from './common/origin.middleware';
 import { RequestContextMiddleware } from './common/request-context.middleware';
+import { BookingController } from './catalog/booking.controller';
+import { BookingService } from './catalog/booking.service';
+import { CatalogController } from './catalog/catalog.controller';
+import { CatalogService } from './catalog/catalog.service';
 import { DatabaseService } from './db/database.service';
 import { HealthController } from './health/health.controller';
 import { AccessController } from './identity/access.controller';
@@ -22,8 +26,8 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController],
-      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService, IdentityService, AccessService, { provide: APP_GUARD, useClass: AccessGuard }],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController],
+      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService, IdentityService, AccessService, CatalogService, BookingService, { provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
 

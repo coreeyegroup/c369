@@ -452,3 +452,246 @@ export const ACCESS_SETTING_LABELS: Record<AccessSettingKey, string> = {
 };
 export const UpdateSettingSchema = z.object({ key: z.enum(ACCESS_SETTING_KEYS as [AccessSettingKey, ...AccessSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 export const ActivateSchema = z.object({ hours: z.number().int().min(1).max(24), reason: z.string().trim().min(3).max(500), code: z.string().trim().min(6).max(40) });
+
+/* ---------- Tour catalogue and booking (0.7.0, Phase 2, DEC-17). Money in paise, dates YYYY-MM-DD. ---------- */
+
+const paise = z.number().int().min(0).max(1e12);
+const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+export const TOUR_CATEGORIES = ['domestic', 'international'] as const;
+
+export const ItineraryDaySchema = z.object({ day: z.number().int().min(1).max(61), title: z.string().trim().min(1).max(120), details: z.string().trim().max(2000).default('') });
+export const AddonSchema = z.object({
+  code: z.string().trim().regex(/^[a-z0-9-]{2,40}$/, 'Lower-case letters, digits and dashes'),
+  name: z.string().trim().min(2).max(80),
+  price: paise,
+  per: z.enum(['person', 'booking']),
+});
+export const CancellationTierSchema = z.object({ daysBefore: z.number().int().min(0).max(365), refundPercent: z.number().int().min(0).max(100) });
+
+/** What staff edit in a draft version of a tour. */
+export const TourDraftSchema = z
+  .object({
+    title: z.string().trim().min(3).max(120),
+    summary: z.string().trim().max(2000).default(''),
+    category: z.enum(TOUR_CATEGORIES),
+    destination: z.string().trim().min(2).max(120),
+    nights: z.number().int().min(0).max(60),
+    itinerary: z.array(ItineraryDaySchema).max(61).default([]),
+    inclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
+    exclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
+    supplierName: z.string().trim().max(120).default(''),
+    contractingModel: z.enum(['principal', 'agent']).default('principal'),
+    priceSingle: paise.positive().nullable().default(null),
+    priceDouble: paise.positive().nullable().default(null),
+    priceTriple: paise.positive().nullable().default(null),
+    priceChildBed: paise.nullable().default(null),
+    priceChildNoBed: paise.nullable().default(null),
+    priceInfant: paise.nullable().default(null),
+    childMaxAge: z.number().int().min(2).max(17).default(11),
+    infantMaxAge: z.number().int().min(0).max(4).default(1),
+    addons: z.array(AddonSchema).max(30).default([]),
+    cancellation: z.array(CancellationTierSchema).max(10).default([]),
+    policyText: z.string().trim().max(4000).default(''),
+  })
+  .refine((t) => t.priceSingle !== null || t.priceDouble !== null || t.priceTriple !== null, 'Give at least one adult price (single, double or triple room).')
+  .refine((t) => new Set(t.addons.map((a) => a.code)).size === t.addons.length, 'Add-on codes must be different.');
+export type TourDraft = z.infer<typeof TourDraftSchema>;
+
+export const NewTourSchema = z.object({ code: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/, 'Web address: lower-case letters, digits and dashes'), draft: TourDraftSchema });
+
+export const TourVersionSchema = z.object({
+  id: z.string(),
+  versionNo: z.number(),
+  status: z.enum(['draft', 'submitted', 'published', 'superseded', 'rejected']),
+  title: z.string(),
+  summary: z.string(),
+  category: z.enum(TOUR_CATEGORIES),
+  destination: z.string(),
+  nights: z.number(),
+  itinerary: z.array(ItineraryDaySchema),
+  inclusions: z.array(z.string()),
+  exclusions: z.array(z.string()),
+  supplierName: z.string(),
+  contractingModel: z.enum(['principal', 'agent']),
+  priceSingle: z.number().nullable(),
+  priceDouble: z.number().nullable(),
+  priceTriple: z.number().nullable(),
+  priceChildBed: z.number().nullable(),
+  priceChildNoBed: z.number().nullable(),
+  priceInfant: z.number().nullable(),
+  childMaxAge: z.number(),
+  infantMaxAge: z.number(),
+  addons: z.array(AddonSchema),
+  cancellation: z.array(CancellationTierSchema),
+  policyText: z.string(),
+  note: z.string().nullable(),
+  submittedBy: z.string().nullable(),
+  decidedBy: z.string().nullable(),
+});
+export type TourVersion = z.infer<typeof TourVersionSchema>;
+
+export const DepartureSchema = z.object({
+  id: z.string(),
+  packageId: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  seatsTotal: z.number(),
+  roomsTotal: z.number(),
+  seatsLeft: z.number(),
+  roomsLeft: z.number(),
+  seatsHeld: z.number(),
+  seatsBooked: z.number(),
+  supplement: z.number(),
+  allotment: z.enum(['confirmed', 'on_request']),
+  status: z.enum(['open', 'closed', 'cancelled']),
+  /** open and bookable now; sold_out; closed (by staff, cancelled, or within the booking cut-off). */
+  availability: z.enum(['available', 'sold_out', 'closed']),
+});
+export type Departure = z.infer<typeof DepartureSchema>;
+
+/** Staff view of a tour: its published version, an open draft if any, its departures. */
+export const TourAdminSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  published: TourVersionSchema.nullable(),
+  open: TourVersionSchema.nullable(),
+  departures: z.array(DepartureSchema),
+});
+export type TourAdmin = z.infer<typeof TourAdminSchema>;
+
+/** Public view: the published version and bookable departures only. */
+export const TourPublicSchema = z.object({ code: z.string(), version: TourVersionSchema.omit({ note: true, submittedBy: true, decidedBy: true, supplierName: true, contractingModel: true }), fromPrice: z.number(), departures: z.array(DepartureSchema) });
+export type TourPublic = z.infer<typeof TourPublicSchema>;
+
+export const NewDepartureSchema = z
+  .object({ startDate: dateStr, endDate: dateStr, seatsTotal: z.number().int().min(1).max(5000), roomsTotal: z.number().int().min(0).max(2500), supplement: z.number().int().min(-1e9).max(1e9).default(0), allotment: z.enum(['confirmed', 'on_request']).default('confirmed') })
+  .refine((d) => d.endDate >= d.startDate, 'The end date is before the start date.');
+export const UpdateDepartureSchema = z.object({ seatsTotal: z.number().int().min(0).max(5000).optional(), roomsTotal: z.number().int().min(0).max(2500).optional(), status: z.enum(['open', 'closed', 'cancelled']).optional(), reason: z.string().trim().min(3).max(500) });
+
+export const QuoteRequestSchema = z.object({
+  departureId: z.string().uuid(),
+  adults: z.number().int().min(1).max(100),
+  childrenBed: z.number().int().min(0).max(100).default(0),
+  childrenNoBed: z.number().int().min(0).max(100).default(0),
+  infants: z.number().int().min(0).max(100).default(0),
+  /** Rooms by occupancy: adults fill them (single = 1, double = 2, triple = 3 adults). */
+  rooms: z.object({ single: z.number().int().min(0).max(100).default(0), double: z.number().int().min(0).max(100).default(0), triple: z.number().int().min(0).max(100).default(0) }),
+  addons: z.array(z.string()).max(30).default([]),
+});
+export type QuoteRequest = z.infer<typeof QuoteRequestSchema>;
+
+export const QuoteLineSchema = z.object({ label: z.string(), quantity: z.number(), unit: z.number(), amount: z.number() });
+export const QuoteSchema = z.object({
+  id: z.string(),
+  departureId: z.string(),
+  tourCode: z.string(),
+  tourTitle: z.string(),
+  versionNo: z.number(),
+  startDate: z.string(),
+  endDate: z.string(),
+  lines: z.array(QuoteLineSchema),
+  total: z.number(),
+  seats: z.number(),
+  rooms: z.number(),
+  expiresAt: z.string(),
+  cancellation: z.array(CancellationTierSchema),
+  policyText: z.string(),
+});
+export type Quote = z.infer<typeof QuoteSchema>;
+
+export const BOOKING_STATUSES = ['held', 'hold_expired', 'pending_confirmation', 'confirmed', 'waitlisted', 'cancelled', 'rejected'] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+export const BOOKING_STATUS_WORDS: Record<BookingStatus, string> = {
+  held: 'Seats held: finish checkout before the hold ends',
+  hold_expired: 'Hold ended: the seats were released',
+  pending_confirmation: 'Waiting for confirmation from our tour desk',
+  confirmed: 'Confirmed',
+  waitlisted: 'On the waitlist',
+  cancelled: 'Cancelled',
+  rejected: 'Not confirmed: the tour desk could not confirm it',
+};
+
+export const TravellerSchema = z.object({ fullName: z.string().trim().min(2).max(120), kind: z.enum(['adult', 'child_bed', 'child_no_bed', 'infant']), age: z.number().int().min(0).max(120).nullable().default(null) });
+export const CheckoutSchema = z.object({
+  contactName: z.string().trim().min(2).max(120),
+  contactEmail: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('').transform(() => undefined)),
+  contactMobile: z.string().trim().max(22).optional().or(z.literal('').transform(() => undefined)),
+  travellers: z.array(TravellerSchema).min(1).max(100),
+});
+export const HoldSchema = z.object({ quoteId: z.string().uuid() });
+
+export const BookingSchema = z.object({
+  id: z.string(),
+  reference: z.string(),
+  status: z.enum(BOOKING_STATUSES),
+  tourCode: z.string(),
+  tourTitle: z.string(),
+  versionNo: z.number(),
+  startDate: z.string(),
+  endDate: z.string(),
+  seats: z.number(),
+  rooms: z.number(),
+  /** The traveller mix from the quote; checkout names exactly these travellers. */
+  party: z.object({ adults: z.number(), childrenBed: z.number(), childrenNoBed: z.number(), infants: z.number() }),
+  lines: z.array(QuoteLineSchema),
+  total: z.number(),
+  policy: z.object({ cancellation: z.array(CancellationTierSchema), policyText: z.string() }),
+  holdExpiresAt: z.string().nullable(),
+  contactName: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  contactMobile: z.string().nullable(),
+  travellers: z.array(TravellerSchema),
+  operatorNote: z.string().nullable(),
+  allotment: z.enum(['confirmed', 'on_request']),
+  createdAt: z.string(),
+  events: z.array(z.object({ from: z.string().nullable(), to: z.string(), reason: z.string().nullable(), at: z.string() })),
+});
+export type Booking = z.infer<typeof BookingSchema>;
+
+export const BookingDecisionSchema = z.object({ action: z.enum(['confirm', 'reject', 'cancel']), reason: z.string().trim().min(3).max(500) });
+export const WaitlistSchema = z.object({
+  departureId: z.string().uuid(),
+  seats: z.number().int().min(1).max(100),
+  contactName: z.string().trim().min(2).max(120),
+  contactEmail: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('').transform(() => undefined)),
+  contactMobile: z.string().trim().max(22).optional().or(z.literal('').transform(() => undefined)),
+});
+
+/** Booking options (DEC-17), each a setting. */
+export const BOOKING_SETTING_SCHEMAS = {
+  quote_minutes: z.number().int().min(5).max(1440),
+  hold_minutes: z.number().int().min(5).max(1440),
+  booking_cutoff_days: z.number().int().min(0).max(90),
+  max_travellers: z.number().int().min(1).max(100),
+  guest_checkout: z.boolean(),
+  waitlist_enabled: z.boolean(),
+  infant_takes_seat: z.boolean(),
+} as const;
+export type BookingSettingKey = keyof typeof BOOKING_SETTING_SCHEMAS;
+export const BOOKING_SETTING_KEYS = Object.keys(BOOKING_SETTING_SCHEMAS) as BookingSettingKey[];
+export interface BookingSettings {
+  quote_minutes: number;
+  hold_minutes: number;
+  booking_cutoff_days: number;
+  max_travellers: number;
+  guest_checkout: boolean;
+  waitlist_enabled: boolean;
+  infant_takes_seat: boolean;
+}
+export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
+  quote_minutes: 'A quote is valid for (minutes)',
+  hold_minutes: 'Seats are held for (minutes)',
+  booking_cutoff_days: 'Bookings close this many days before departure',
+  max_travellers: 'Most travellers in one booking',
+  guest_checkout: 'Book without an account',
+  waitlist_enabled: 'Waitlist when sold out',
+  infant_takes_seat: 'Infants take a seat',
+};
+export const UpdateBookingSettingSchema = z.object({ key: z.enum(BOOKING_SETTING_KEYS as [BookingSettingKey, ...BookingSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
+/** ₹ text for paise, e.g. 2500000 → "₹25,000". */
+export const rupees = (p: number): string => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+/** Small request bodies for the booking routes. */
+export const TourNoteSchema = z.object({ note: z.string().trim().max(500).default('') });
+export const BookingTokenSchema = z.object({ token: z.string().max(200).optional() });
+export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5).max(20), email: z.string().trim().toLowerCase().email().max(254) });

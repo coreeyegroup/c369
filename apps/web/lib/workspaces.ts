@@ -39,9 +39,6 @@ export const WORKSPACES: Workspace[] = [
     roles: [],
     note: 'Buying a tour never requires joining any programme.',
     planned: [
-      { title: 'Browse tours', phase: 2, contents: 'Domestic and international packages, itineraries, departure dates and seats.' },
-      { title: 'Quotes and holds', phase: 2, contents: 'Itemised quote per traveller, seat and room hold with its expiry.' },
-      { title: 'My bookings', phase: 2, contents: 'Every booking with its status, price and the policy agreed at booking.' },
       { title: 'Payments and receipts', phase: 3, contents: 'Payments, balances due, invoices and credit notes.' },
       { title: 'Travel documents', phase: 3, contents: 'Itinerary, vouchers and confirmations once the supplier confirms.' },
       { title: 'Changes, cancellations and refunds', phase: 3, contents: 'Traveller changes, add-ons, partial or full cancellation and refund status.' },
@@ -90,10 +87,10 @@ export const WORKSPACES: Workspace[] = [
     path: '/admin',
     signIn: '/admin/sign-in',
     summary: 'Office staff controls: accounts, roles and the audit trail; later operations, finance and commission controls.',
-    roles: ['admin', 'developer', 'owner', 'auditor', 'compliance'],
-    permissions: ['access.users.read', 'access.sets.read', 'audit.read'],
+    roles: ['admin', 'developer', 'owner', 'auditor', 'compliance', 'booking_operator', 'independent_approver'],
+    permissions: ['access.users.read', 'access.sets.read', 'audit.read', 'catalog.read', 'catalog.tours.update', 'catalog.publish', 'bookings.read'],
     planned: [
-      { title: 'Travel operations', phase: '2–3', contents: 'Departures calendar, inventory, quotes, pending confirmations, manifests, fulfilment evidence, exceptions.' },
+      { title: 'Travel fulfilment', phase: 3, contents: 'Manifests, supplier vouchers, fulfilment evidence and exceptions.' },
       { title: 'Commission Control Center', phase: 5, contents: 'Plan library, depth editor, offer assignments, preview, maker/checker approval.' },
       { title: 'Approval queue', phase: '5–6', contents: 'Plans and payout batches waiting for an independent approver.' },
       { title: 'Finance', phase: 6, contents: 'Payment and refund ledger, run previews, holds, payout approvals, bank reconciliation, period close, exports.' },
