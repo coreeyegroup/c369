@@ -40,6 +40,10 @@ Rules: `AGENTS.md`.
 - Not built yet (proposals; options stay open): automatic waitlist offers, withdrawing a submitted version,
   staff-created bookings, region/branch on bookings, per-departure price overrides. Payments, invoices, vouchers and
   refunds (and cancelling confirmed bookings) are Phase 3.
+- Review fixes (Codex): the waitlist follows the person's bookings.read scope like the queue; checkout refuses a
+  child or infant without an age; the reviewer sees the submitted version's full content (itinerary, prices, extras,
+  policy, supplier) before publishing; the reference + email lookup view is read-only (changes need the booking link,
+  the account, or the desk). 75 API tests.
 - Rolling back to 0.6.0 needs no step (new tables only); see docs/DEPLOY.md.
 - Not verified: the real server deploy (owner runs it); email or SMS notifications do not exist yet, so guests must
   keep their booking link or use reference + email.

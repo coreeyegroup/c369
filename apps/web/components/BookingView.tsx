@@ -26,7 +26,7 @@ function useCountdown(until: string | null): string {
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
 
-export function BookingView({ reference, token, initial }: { reference: string; token?: string; initial?: Booking }) {
+export function BookingView({ reference, token, initial, readOnly = false }: { reference: string; token?: string; initial?: Booking; readOnly?: boolean }) {
   const [b, setB] = useState<Booking | null>(initial ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!initial);
@@ -90,7 +90,7 @@ export function BookingView({ reference, token, initial }: { reference: string; 
           {error}
         </p>
       )}
-      {b.status === 'held' && <Checkout booking={b} token={token} onDone={setB} />}
+      {b.status === 'held' && !readOnly && <Checkout booking={b} token={token} onDone={setB} />}
       <section aria-labelledby="price">
         <h2 id="price">Price agreed</h2>
         <table>
@@ -150,7 +150,10 @@ export function BookingView({ reference, token, initial }: { reference: string; 
           ))}
         </ol>
       </section>
-      {(b.status === 'held' || b.status === 'pending_confirmation') && (
+      {readOnly && (b.status === 'held' || b.status === 'pending_confirmation') && (
+        <p className="note">To change or cancel, open the link from your booking, sign in to the account you booked with, or contact the tour desk with your reference.</p>
+      )}
+      {!readOnly && (b.status === 'held' || b.status === 'pending_confirmation') && (
         <p className="actions">
           {confirming ? (
             <>
@@ -254,7 +257,7 @@ export function BookingLookup() {
     if (r.ok) setB(r.data);
     else setError(message(r));
   }
-  if (b) return <BookingView reference={b.reference} initial={b} />;
+  if (b) return <BookingView reference={b.reference} initial={b} readOnly />;
   return (
     <form className="form" onSubmit={submit}>
       <label>

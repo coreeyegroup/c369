@@ -95,7 +95,7 @@ export class BookingController {
 
   @Get('admin/waitlist')
   @Can('bookings.read')
-  waitlistQueue() {
-    return this.bookings.waitlist();
+  waitlistQueue(@CurrentUser() p: Principal) {
+    return this.bookings.waitlist(p);
   }
 }

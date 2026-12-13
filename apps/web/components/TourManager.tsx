@@ -63,6 +63,55 @@ function readDraft(f: FormData) {
   };
 }
 
+/** Read-only view of a version, so a reviewer sees exactly what will go on sale. */
+function VersionSummary({ v }: { v: TourVersion }) {
+  const price = (label: string, p: number | null) => (p === null ? null : `${label} ${p === 0 ? 'free' : rupees(p)}`);
+  return (
+    <dl className="summary" aria-label={`Version ${v.versionNo} content`}>
+      <dt>Title</dt>
+      <dd>
+        {v.title} · {v.category === 'domestic' ? 'Domestic' : 'International'} · {v.destination} · {nightsText(v.nights)}
+      </dd>
+      {v.summary && (
+        <>
+          <dt>Summary</dt>
+          <dd>{v.summary}</dd>
+        </>
+      )}
+      <dt>Itinerary</dt>
+      <dd>{v.itinerary.length ? v.itinerary.map((d) => `Day ${d.day}: ${d.title}${d.details ? ` (${d.details})` : ''}`).join('; ') : 'None given'}</dd>
+      <dt>Prices per person</dt>
+      <dd>
+        {[
+          price('Single', v.priceSingle),
+          price('Double', v.priceDouble),
+          price('Triple', v.priceTriple),
+          price(`Child with bed (${v.infantMaxAge + 1}–${v.childMaxAge})`, v.priceChildBed),
+          price('Child without bed', v.priceChildNoBed),
+          price(`Infant (under ${v.infantMaxAge + 1})`, v.priceInfant),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </dd>
+      <dt>Extras</dt>
+      <dd>{v.addons.length ? v.addons.map((a) => `${a.name} ${rupees(a.price)} per ${a.per}`).join(' · ') : 'None'}</dd>
+      <dt>Included / not included</dt>
+      <dd>
+        {v.inclusions.join(', ') || 'None listed'} / {v.exclusions.join(', ') || 'None listed'}
+      </dd>
+      <dt>Cancellation</dt>
+      <dd>
+        {v.cancellation.length ? v.cancellation.map((c) => `${c.daysBefore}+ days: ${c.refundPercent}%`).join(' · ') : 'No tiers'}
+        {v.policyText ? `. ${v.policyText}` : ''}
+      </dd>
+      <dt>Supplier (internal)</dt>
+      <dd>
+        {v.supplierName || 'Not given'} · sold as {v.contractingModel}
+      </dd>
+    </dl>
+  );
+}
+
 function DraftFields({ v }: { v: TourVersion | null }) {
   return (
     <>
@@ -229,6 +278,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
                   );
                 })}
               >
+                <VersionSummary v={open} />
                 <p>
                   Version {open.versionNo} is waiting for review{open.note ? `: “${open.note}”` : ''}.{open.submittedBy === me ? ' You submitted it, so someone else must publish it.' : ''}
                 </p>

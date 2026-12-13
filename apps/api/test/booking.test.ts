@@ -209,8 +209,10 @@ describe('tour catalogue and booking (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.equal((await bookings.queue(ownOnly)).length, 0);
     await assert.rejects(bookings.staffOne(ownOnly, anyId), /not found/i);
     await assert.rejects(bookings.decide(ownOnly, anyId, 'confirm', 'out of scope'), /not found/i);
+    assert.equal((await bookings.waitlist(ownOnly)).length, 0, 'waitlist contacts follow the scope too');
     const everyone = { id: '00000000-0000-4000-8000-000000000002', scopes: { 'bookings.read': ['all'] } } as never;
     assert.ok((await bookings.queue(everyone)).length > 0);
+    assert.ok((await bookings.waitlist(everyone)).length > 0);
   });
 
   it('options: departures inside the cut-off are closed; guest checkout can be switched off; settings are validated', async () => {
@@ -227,5 +229,17 @@ describe('tour catalogue and booking (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.equal((await dev.call('PUT', '/api/admin/booking-settings', { key: 'guest_checkout', value: true, reason: 'back on' })).status, 200);
     const audit = await pool.query(`SELECT count(*)::int AS n FROM audit_event WHERE action = 'booking.setting_changed'`);
     assert.equal(audit.rows[0].n, 2);
+  });
+
+  it('checkout needs the age of every child and infant', async () => {
+    const dep = await desk.call('POST', `/api/admin/tours/${tourId}/departures`, { startDate: inDays(50), endDate: inDays(53), seatsTotal: 10, roomsTotal: 5 });
+    const id = dep.body.departures.find((d: { startDate: string }) => d.startDate === inDays(50)).id;
+    const g = guest();
+    const q = await g.call('POST', '/api/quotes', { departureId: id, adults: 1, childrenBed: 1, rooms: { single: 1 } });
+    assert.equal(q.status, 201, JSON.stringify(q.body));
+    const h = await g.call('POST', '/api/holds', { quoteId: q.body.id });
+    const body = (age: number | null) => ({ token: h.body.guestToken, contactName: 'Uma', contactEmail: 'uma@example.com', travellers: [{ fullName: 'Uma Shetty', kind: 'adult', age: null }, { fullName: 'Little Shetty', kind: 'child_bed', age }] });
+    assert.equal((await g.call('POST', `/api/bookings/${h.body.booking.reference}/checkout`, body(null))).status, 400);
+    assert.equal((await g.call('POST', `/api/bookings/${h.body.booking.reference}/checkout`, body(7))).status, 200);
   });
 });

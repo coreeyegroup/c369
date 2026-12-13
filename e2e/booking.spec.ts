@@ -81,6 +81,8 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await appr.goto('/admin/tours');
   const t2 = appr.locator('details.tour', { hasText: title });
   await t2.locator('summary').click();
+  await expect(t2.getByLabel('Version 1 content')).toContainText('Double ₹9,500');
+  await expect(t2.getByLabel('Version 1 content')).toContainText('Day 2: Vittala temple');
   await t2.getByLabel('Review note').fill('Prices checked');
   await t2.getByRole('button', { name: 'Publish v1' }).click();
   await expect(appr.getByRole('status')).toContainText('Published v1');
@@ -121,6 +123,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await other.getByLabel('Email').fill(`asha.${tag}@example.com`);
   await other.getByRole('button', { name: 'Find booking' }).click();
   await expect(other.getByRole('heading', { name: `Booking ${reference}` })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Cancel booking' })).toHaveCount(0); // lookup is read-only
   // Without the link's token, the booking stays private.
   await other.goto(`/booking/${reference}`);
   await expect(other.getByText('We could not find this booking')).toBeVisible();

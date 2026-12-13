@@ -188,7 +188,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const r = q.rows[0].request as QuoteRequest;
     const { child_max_age: childMax, infant_max_age: infantMax } = q.rows[0];
     for (const t of input.travellers) {
-      if (t.age === null) continue;
+      if (t.age === null) {
+        if (t.kind !== 'adult') throw new BadRequestException(`${t.fullName}: give the age of each child and infant.`);
+        continue;
+      }
       if (t.kind === 'infant' && t.age > infantMax) throw new BadRequestException(`${t.fullName}: infants are up to ${infantMax} years old on this tour.`);
       if ((t.kind === 'child_bed' || t.kind === 'child_no_bed') && (t.age <= infantMax || t.age > childMax)) throw new BadRequestException(`${t.fullName}: children are ${infantMax + 1} to ${childMax} years old on this tour.`);
       if (t.kind === 'adult' && t.age <= childMax) throw new BadRequestException(`${t.fullName}: adults are older than ${childMax} on this tour.`);
@@ -347,11 +350,14 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return { ok: true };
   }
 
-  async waitlist(): Promise<{ id: string; departureId: string; tourTitle: string; startDate: string; seats: number; contactName: string; contactEmail: string | null; contactMobile: string | null; status: string; createdAt: string }[]> {
+  /** Waitlist entries within the person's bookings.read scope (DEC-16): contact details are personal data. */
+  async waitlist(by: Principal): Promise<{ id: string; departureId: string; tourTitle: string; startDate: string; seats: number; contactName: string; contactEmail: string | null; contactMobile: string | null; status: string; createdAt: string }[]> {
     const { rows } = await this.db.pool.query(
       `SELECT w.*, v.title, to_char(d.start_date, 'YYYY-MM-DD') AS start_date FROM waitlist_entry w JOIN departure d ON d.id = w.departure_id
-         LEFT JOIN tour_version v ON v.package_id = d.package_id AND v.status = 'published' ORDER BY w.created_at DESC LIMIT 200`,
+         LEFT JOIN tour_version v ON v.package_id = d.package_id AND v.status = 'published'
+        WHERE $1 OR w.customer_id = $2 ORDER BY w.created_at DESC LIMIT 200`,
+      [(by.scopes['bookings.read'] ?? []).includes('all'), by.id],
     );
-    return rows.map((w) => ({ id: w.id, departureId: w.departure_id, tourTitle: w.title ?? '', startDate: w.start_date, seats: w.seats, contactName: w.contact_name, contactEmail: w.contact_email, contactMobile: w.contact_mobile, status: w.status, createdAt: w.created_at.toISOString() }));
+    return rows.filter((w) => inScope(by.scopes['bookings.read'], by.id, { ownerId: w.customer_id })).map((w) => ({ id: w.id, departureId: w.departure_id, tourTitle: w.title ?? '', startDate: w.start_date, seats: w.seats, contactName: w.contact_name, contactEmail: w.contact_email, contactMobile: w.contact_mobile, status: w.status, createdAt: w.created_at.toISOString() }));
   }
 }
