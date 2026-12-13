@@ -41,6 +41,9 @@ Rules: `AGENTS.md`.
 - Review fixes (Codex): amount limits count only sources usable now (an unactivated eligible set cannot raise the
   allowance); activation codes respect the sign-in lock; eligible or narrower-than-all access is stored as
   `conditional`, so a code rollback to 0.5.0 fails closed instead of turning it into always-on access. 64 API tests.
+- Race fix (found by CI): the per-person conflict check compared access times with `now()`, the start of its own
+  transaction, so a check that had waited for a concurrent approval could miss it; it now uses
+  `statement_timestamp()`. This was the intermittent failure seen once locally.
 - Rolling back to 0.5.0 needs no manual step (fails closed); see docs/DEPLOY.md.
 - Not verified: the real server deploy (owner runs it).
 

@@ -68,6 +68,8 @@ export interface AccessState extends Resolved {
 /**
  * Effective permissions with where each comes from: the built-in set of each role held, plus each active, unexpired
  * assignment of an active custom set (its published version). One query, used on every request.
+ * statement_timestamp(), not now(): a check that waited on lockPerson must see access another transaction approved
+ * after this one began (its valid_from is that transaction's now()).
  */
 export const EFFECTIVE_SQL = `
   SELECT g.permission_code AS code, s.name AS source, 'all'::text AS scope, NULL::text AS scope_ref, 'always'::text AS mode, g.max_amount_paise AS limit_paise
@@ -82,7 +84,7 @@ export const EFFECTIVE_SQL = `
     JOIN permission_set s ON s.id = a.set_id AND s.status = 'active'
     JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
     JOIN permission_set_grant g ON g.version_id = v.id
-   WHERE a.user_id = $1 AND a.status IN ('active', 'conditional') AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`;
+   WHERE a.user_id = $1 AND a.status IN ('active', 'conditional') AND a.valid_from <= statement_timestamp() AND (a.valid_to IS NULL OR a.valid_to > statement_timestamp())`;
 
 export interface RequestMeta {
   requestId?: string;
