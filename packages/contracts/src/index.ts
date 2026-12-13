@@ -43,10 +43,12 @@ export type Readiness = z.infer<typeof ReadinessSchema>;
 
 export const ROLE_CODES = [
   'customer', 'member', 'freelancer', 'booking_operator', 'supplier_operator', 'support', 'compliance',
-  'plan_author', 'finance_preparer', 'independent_approver', 'auditor', 'admin', 'developer',
+  'plan_author', 'finance_preparer', 'independent_approver', 'auditor', 'admin', 'developer', 'owner', 'payout_releaser',
 ] as const;
 /** Roles only a Developer (or the server command line) may grant, remove, or whose holders only a Developer may change. */
-export const TOP_ROLES = ['admin', 'developer'] as const;
+export const TOP_ROLES = ['admin', 'developer', 'owner'] as const;
+/** Roles that may approve power over accounts or access, and access for Admin, Developer or Owner holders (DEC-16). */
+export const ACCESS_APPROVER_ROLES = ['developer', 'owner'] as const;
 export const RoleCodeSchema = z.enum(ROLE_CODES);
 export type RoleCode = z.infer<typeof RoleCodeSchema>;
 export const isRoleCode = (code: string): code is RoleCode => (ROLE_CODES as readonly string[]).includes(code);
@@ -146,6 +148,10 @@ export const AccountSchema = z.object({
   createdAt: z.string(),
   /** Only on "me": the permissions this person holds now (built-in sets of their roles + active assignments). */
   permissions: z.array(z.string()).optional(),
+  /** Only on "me": permissions held but not usable now, and why (two-step sign-in off, or not activated). */
+  withheld: z.array(z.object({ code: z.string(), why: z.enum(['two_step', 'activation']) })).optional(),
+  /** Only on "me": eligible permissions are active until this time (ISO), or null. */
+  activeUntil: z.string().nullable().optional(),
 });
 export type Account = z.infer<typeof AccountSchema>;
 /** How to name an account on screen and in logs: email, else user ID, else mobile. */
@@ -333,9 +339,14 @@ export const PermissionSetSchema = z.object({
   roleCode: z.string().nullable(),
   /** The published permissions (empty until a first version is approved). */
   permissions: z.array(z.string()),
+  /** Amount limits (paise) of the published version, by permission; permissions without a limit are absent. */
+  limits: z.record(z.string(), z.number()).default({}),
   /** A version waiting for approval, or a draft, if any. */
   pending: z
-    .object({ versionId: z.string(), versionNo: z.number(), status: z.enum(['draft', 'submitted']), permissions: z.array(z.string()), submittedBy: z.string().nullable(), note: z.string().nullable() })
+    .object({
+      versionId: z.string(), versionNo: z.number(), status: z.enum(['draft', 'submitted']), permissions: z.array(z.string()),
+      limits: z.record(z.string(), z.number()).default({}), submittedBy: z.string().nullable(), note: z.string().nullable(),
+    })
     .nullable(),
   publishedVersion: z.number().nullable(),
 });
@@ -346,8 +357,10 @@ export const DraftSetSchema = z.object({
   description: z.string().trim().max(300).default(''),
   permissions: z.array(z.string().refine(isPermissionCode, 'Unknown permission')).min(1),
   note: z.string().trim().min(3).max(500),
+  /** Optional amount limits in paise for money permissions (MONEY_PERMISSIONS), e.g. { "refunds.approve": 2500000 }. */
+  limits: z.record(z.string(), z.number().int().positive().max(1e15)).default({}),
 });
-export const ReviseSetSchema = DraftSetSchema.pick({ permissions: true, note: true });
+export const ReviseSetSchema = DraftSetSchema.pick({ permissions: true, note: true, limits: true });
 export const DecideSchema = z.object({ approve: z.boolean(), note: z.string().trim().min(3).max(500) });
 
 export const AssignmentSchema = z.object({
@@ -356,7 +369,9 @@ export const AssignmentSchema = z.object({
   userLabel: z.string(),
   setId: z.string(),
   setName: z.string(),
-  scope: z.literal('all'),
+  scope: z.enum(['all', 'region', 'branch', 'own']),
+  scopeRef: z.string().nullable().default(null),
+  mode: z.enum(['always', 'eligible']).default('always'),
   validFrom: z.string(),
   validTo: z.string().nullable(),
   status: z.enum(['pending', 'active', 'rejected', 'revoked', 'expired']),
@@ -373,10 +388,67 @@ export const RequestAssignmentSchema = z.object({
   /** Last day of access (Asia/Kolkata), or empty for no end date. */
   validTo: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
   reason: z.string().trim().min(3).max(500),
+  /** Which records it covers. Only levels switched on in the scope_levels setting are accepted. */
+  scope: z.enum(['all', 'region', 'branch', 'own']).default('all'),
+  /** Region or branch name, for those scopes. */
+  scopeRef: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().min(1).max(80).optional()),
+  /** eligible: the set works only while the person has activated it (two-step code + reason). */
+  mode: z.enum(['always', 'eligible']).default('always'),
 });
 
 export const EffectiveAccessSchema = z.object({
   userId: z.string(),
-  permissions: z.array(z.object({ code: z.string(), sources: z.array(z.string()) })),
+  permissions: z.array(
+    z.object({
+      code: z.string(),
+      sources: z.array(z.string()),
+      /** Scopes it covers: "all", "own", "region:South", "branch:Mysuru". */
+      scopes: z.array(z.string()).default(['all']),
+      /** Usable now; otherwise why not. */
+      usable: z.boolean().default(true),
+      why: z.enum(['two_step', 'activation']).nullable().default(null),
+    }),
+  ),
+  activeUntil: z.string().nullable().default(null),
 });
 export type EffectiveAccess = z.infer<typeof EffectiveAccessSchema>;
+
+/* ---------- Permission options (0.6.0, DEC-16): each built, each a setting; defaults in migration 0006 ---------- */
+
+/** Permissions that move money and can carry an amount limit in a set. */
+export const MONEY_PERMISSIONS: readonly PermissionCode[] = [
+  'refunds.request', 'refunds.approve', 'payouts.batch.prepare', 'payouts.batch.approve', 'payouts.batch.release',
+  'adjustments.request', 'adjustments.approve', 'ledger.journal.prepare', 'ledger.journal.post', 'workfees.approve',
+];
+export const SCOPE_LEVELS = ['all', 'region', 'branch', 'own'] as const;
+
+const codeList = z.array(z.string().refine(isPermissionCode, 'Unknown permission'));
+/** Each setting with its allowed values. */
+export const ACCESS_SETTING_SCHEMAS = {
+  scope_levels: z.array(z.enum(SCOPE_LEVELS)).min(1).refine((l) => l.includes('all'), 'Keep "all" switched on.'),
+  owner_approval_above_paise: z.number().int().positive().max(1e15),
+  owner_approval_permissions: codeList,
+  eligible_permissions: codeList,
+  activation_max_hours: z.number().int().min(1).max(24),
+  two_step_required: codeList,
+} as const;
+export type AccessSettingKey = keyof typeof ACCESS_SETTING_SCHEMAS;
+export const ACCESS_SETTING_KEYS = Object.keys(ACCESS_SETTING_SCHEMAS) as AccessSettingKey[];
+export interface AccessSettings {
+  scope_levels: (typeof SCOPE_LEVELS)[number][];
+  owner_approval_above_paise: number;
+  owner_approval_permissions: string[];
+  eligible_permissions: string[];
+  activation_max_hours: number;
+  two_step_required: string[];
+}
+export const ACCESS_SETTING_LABELS: Record<AccessSettingKey, string> = {
+  scope_levels: 'Scope levels that can be given',
+  owner_approval_above_paise: 'Above this amount the Owner must approve',
+  owner_approval_permissions: 'Approvals the Owner amount applies to',
+  eligible_permissions: 'Permissions that work only while activated',
+  activation_max_hours: 'Longest activation (hours)',
+  two_step_required: 'Permissions that need two-step sign-in',
+};
+export const UpdateSettingSchema = z.object({ key: z.enum(ACCESS_SETTING_KEYS as [AccessSettingKey, ...AccessSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
+export const ActivateSchema = z.object({ hours: z.number().int().min(1).max(24), reason: z.string().trim().min(3).max(500), code: z.string().trim().min(6).max(40) });

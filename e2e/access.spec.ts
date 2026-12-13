@@ -12,6 +12,13 @@ async function signIn(page: Page, path: string, login: string, password: string)
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** Developer sign-in: password, then one recovery code (each spec and project uses its own, as codes work once). */
+async function devSignIn(page: Page, slot: number) {
+  await signIn(page, '/developer/sign-in', process.env.E2E_DEV_LOGIN!, process.env.E2E_DEV_PASSWORD!);
+  await page.getByLabel('Code from your authenticator app').fill(process.env.E2E_DEV_RECOVERY!.split(',')[slot]);
+  await page.getByRole('button', { name: 'Confirm code' }).click();
+}
+
 async function firstSignIn(page: Page, path: string, login: string, temporary: string, own: string) {
   await signIn(page, path, login, temporary);
   await expect(page).toHaveURL(/\/account\/password\?next=/);
@@ -41,7 +48,7 @@ const note = (page: Page, text: string) => page.getByLabel('Note or reason (save
 test('custom permission set: drafted, approved by another person, requested, approved, effective, removed', async ({ browser }, info) => {
   const tag = `${info.project.name}.${Date.now()}`.toLowerCase();
   const dev = await browser.newPage();
-  await signIn(dev, '/developer/sign-in', process.env.E2E_DEV_LOGIN!, process.env.E2E_DEV_PASSWORD!);
+  await devSignIn(dev, 2 + (info.project.name === 'mobile' ? 1 : 0));
   await expect(dev).toHaveURL(/\/developer$/);
   const adminLogin = `e2e.acc.admin.${tag}`;
   const clerkLogin = `e2e.clerk.${tag}`;
@@ -93,6 +100,12 @@ test('custom permission set: drafted, approved by another person, requested, app
   await expect(clerk.getByRole('region', { name: 'Audit log (latest 50)' })).toContainText('access.assignment_approved');
   await expect(clerk.locator('form.create')).toHaveCount(0);
 
+  // Access options (DEC-16): standard values shown, every option available.
+  const settings = dev.getByTestId('access-settings');
+  await expect(settings).toContainText('Longest activation (hours): 8');
+  await expect(settings).toContainText('Above this amount the Owner must approve: ₹50,000');
+  await expect(admin.locator('form.access-form').filter({ hasText: 'Request access for a person' }).getByLabel('Covers').locator('option')).toHaveText(['All records', 'Own records only']);
+
   // Effective access says where it comes from; removing it closes the dashboard on the next request.
   await dev.getByLabel('Person to inspect').selectOption({ label: `E2E Clerk (${clerkLogin})` });
   await expect(dev.getByTestId('effective')).toContainText(`Read the audit log · from ${setName}`);
@@ -101,4 +114,16 @@ test('custom permission set: drafted, approved by another person, requested, app
   await expect(dev.getByRole('status').filter({ hasText: 'Access removed' })).toBeVisible();
   await clerk.goto('/admin');
   await expect(clerk.getByText('404')).toBeVisible();
+});
+
+test('a payout releaser is told to turn on two-step sign-in, then to activate release for a few hours', async ({ browser }, info) => {
+  const dev = await browser.newPage();
+  await devSignIn(dev, 4 + (info.project.name === 'mobile' ? 1 : 0));
+  await expect(dev).toHaveURL(/\/developer$/);
+  const login = `e2e.releaser.${info.project.name}.${Date.now()}`.toLowerCase();
+  const pw = await createAccount(dev, 'E2E Releaser', login, ['Payout releaser']);
+  const rel = await browser.newPage();
+  await firstSignIn(rel, '/sign-in', login, pw, 'release-pass');
+  await rel.goto('/dashboard');
+  await expect(rel.getByTestId('needs-two-step')).toContainText('Release approved batches to the bank');
 });

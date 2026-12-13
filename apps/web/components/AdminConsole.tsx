@@ -4,18 +4,20 @@
  */
 import type { Account } from '@c369/contracts';
 import { AccessManager } from './AccessManager';
+import { AccessStatus } from './AccessStatus';
 import { AccountsManager } from './AccountsManager';
 import { LivePanel } from './Panels';
-import { ACCOUNT_PAGE, accessAssignments, accountSummary, adminAccounts, auditLog, permissionSets, roleCatalog } from '../lib/session';
+import { ACCOUNT_PAGE, accessAssignments, accessSettings, accountSummary, adminAccounts, auditLog, permissionSets, roleCatalog } from '../lib/session';
 
 const ist = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 export async function AdminConsole({ account, search = '' }: { account: Account; search?: string }) {
-  const [accounts, summary, roles, events, sets, assignments] = await Promise.all([adminAccounts(search), accountSummary(), roleCatalog(), auditLog(50), permissionSets(), accessAssignments()]);
+  const [accounts, summary, roles, events, sets, assignments, settings] = await Promise.all([adminAccounts(search), accountSummary(), roleCatalog(), auditLog(50), permissionSets(), accessAssignments(), accessSettings()]);
   const isDeveloper = account.roles.includes('developer');
   const can = account.permissions ?? [];
   return (
     <>
+      <AccessStatus account={account} />
       {summary && (
         <ul className="stats wide-row" aria-label="Summary">
           <li>
@@ -41,7 +43,7 @@ export async function AdminConsole({ account, search = '' }: { account: Account;
       </LivePanel>
       {sets && (
         <LivePanel title="Permission sets and access" wide>
-          <AccessManager sets={sets} assignments={assignments} accounts={accounts ?? []} me={account.id} can={can} />
+          <AccessManager sets={sets} assignments={assignments} accounts={accounts ?? []} me={account.id} can={can} settings={settings} />
         </LivePanel>
       )}
       <LivePanel title="Audit log (latest 50)" wide>

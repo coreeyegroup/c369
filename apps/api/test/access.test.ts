@@ -24,6 +24,8 @@ describe('permission sets and access (PostgreSQL)', { skip: skipNoDb }, () => {
   before(async () => {
     pool = await resetDb();
     await migrate(pool, MIGRATIONS);
+    // These tests are about sets and approvals; the two-step rule (default: on for every approve) has its own suite.
+    await pool.query(`UPDATE access_setting SET value = '[]' WHERE key = 'two_step_required'`);
     app = await createApp(testConfig());
     app.useLogger(false);
     await app.listen(0, '127.0.0.1');

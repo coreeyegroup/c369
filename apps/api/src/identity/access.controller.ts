@@ -3,10 +3,10 @@
  * (request → second-person approval, optional last day), removal, and effective access per person (DEC-15).
  * Must never: decide access itself (AccessService and the database checks do), or return anything secret.
  */
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
-import { CONFLICTS, DecideSchema, DraftSetSchema, PERMISSION_CATALOGUE, RequestAssignmentSchema, ReviseSetSchema, SetStatusSchema, type Assignment, type EffectiveAccess, type PermissionSet } from '@c369/contracts';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import { ActivateSchema, CONFLICTS, DecideSchema, UpdateSettingSchema, isPermissionCode, DraftSetSchema, PERMISSION_CATALOGUE, RequestAssignmentSchema, ReviseSetSchema, SetStatusSchema, type Assignment, type EffectiveAccess, type PermissionSet } from '@c369/contracts';
 import { parseBody } from '../common/validate';
-import { AuthedRequest, Can, CurrentUser } from './access.guard';
+import { AuthedRequest, Can, CurrentUser, SignedIn } from './access.guard';
 import { AccessService } from './access.service';
 import { meta } from './auth.controller';
 import type { Principal } from './identity.service';
@@ -37,7 +37,7 @@ export class AccessController {
   @Can('access.sets.draft')
   revise(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<PermissionSet> {
     const input = parseBody(ReviseSetSchema, body);
-    return this.access.reviseSet(p, id, input.permissions, input.note, meta(req));
+    return this.access.reviseSet(p, id, input.permissions, input.note, meta(req), input.limits);
   }
 
   @Post('sets/:id/versions/:versionId/decision')
@@ -79,5 +79,45 @@ export class AccessController {
   @Can('access.sets.read')
   effective(@Param('userId', ParseUUIDPipe) userId: string): Promise<EffectiveAccess> {
     return this.access.effective(userId);
+  }
+
+  /* Options (DEC-16) */
+
+  @Get('settings')
+  @Can('access.sets.read')
+  settings() {
+    return this.access.settings();
+  }
+
+  @Put('settings')
+  @Can('system.settings.configure')
+  updateSetting(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest) {
+    const input = parseBody(UpdateSettingSchema, body);
+    return this.access.updateSetting(p, input.key, input.value, input.reason, meta(req));
+  }
+
+  /** Whether a person may act on an amount with a money permission now (set limits, the Owner threshold). */
+  @Get('amount-check')
+  @Can('access.sets.read')
+  amountCheck(@Query('userId', ParseUUIDPipe) userId: string, @Query('code') code: string, @Query('paise') paise: string) {
+    const amount = Number(paise);
+    if (!isPermissionCode(String(code)) || !Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException('Give userId, a permission code and a whole amount in paise.');
+    return this.access.checkAmount(userId, code, amount);
+  }
+
+  /** Turn on your eligible permissions for a while: two-step code and a reason. */
+  @Post('activation')
+  @SignedIn()
+  @HttpCode(200)
+  activate(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<EffectiveAccess> {
+    const input = parseBody(ActivateSchema, body);
+    return this.access.activate(p, input.hours, input.reason, input.code, meta(req));
+  }
+
+  @Post('activation/end')
+  @SignedIn()
+  @HttpCode(200)
+  deactivate(@CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<EffectiveAccess> {
+    return this.access.deactivate(p, meta(req));
   }
 }

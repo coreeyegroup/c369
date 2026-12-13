@@ -4,7 +4,7 @@
  */
 import 'server-only';
 import { cookies } from 'next/headers';
-import { AccountSchema, AccountSummarySchema, AssignmentSchema, AuditEventSchema, PermissionSetSchema, RoleCatalogSchema, type Account, type AccountSummary, type Assignment, type AuditEvent, type PermissionSet, type Role } from '@c369/contracts';
+import { AccountSchema, AccountSummarySchema, AssignmentSchema, AuditEventSchema, PermissionSetSchema, RoleCatalogSchema, type Account, type AccountSummary, type Assignment, type AuditEvent, type PermissionSet, type Role, type AccessSettings } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
 
@@ -79,6 +79,16 @@ export async function accessAssignments(): Promise<Assignment[] | null> {
   try {
     const res = await apiGet('/api/access/assignments');
     return res.ok ? AssignmentSchema.array().parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Access option settings (DEC-16); null when this person may not read them or the API failed. */
+export async function accessSettings(): Promise<AccessSettings | null> {
+  try {
+    const res = await apiGet('/api/access/settings');
+    return res.ok ? ((await res.json()).values as AccessSettings) : null;
   } catch {
     return null;
   }
