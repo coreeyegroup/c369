@@ -180,7 +180,7 @@ export function AccountsManager({
                 {canManage && (
                   <td>
                     {locked ? (
-                      <small>{self ? 'Your own account: another administrator must change it.' : 'Admin or Developer account: only a Developer can change it.'}</small>
+                      <small>{self ? 'Your own account: another administrator must change it.' : 'Admin, Developer or Owner account: only a Developer can change it.'}</small>
                     ) : (
                       <div className="row-actions">
                         {canGrant && (

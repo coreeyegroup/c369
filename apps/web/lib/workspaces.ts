@@ -90,7 +90,7 @@ export const WORKSPACES: Workspace[] = [
     path: '/admin',
     signIn: '/admin/sign-in',
     summary: 'Office staff controls: accounts, roles and the audit trail; later operations, finance and commission controls.',
-    roles: ['admin', 'developer', 'auditor', 'compliance'],
+    roles: ['admin', 'developer', 'owner', 'auditor', 'compliance'],
     permissions: ['access.users.read', 'access.sets.read', 'audit.read'],
     planned: [
       { title: 'Travel operations', phase: '2–3', contents: 'Departures calendar, inventory, quotes, pending confirmations, manifests, fulfilment evidence, exceptions.' },
@@ -122,8 +122,8 @@ export function canOpen(w: Workspace, roles: RoleCode[], permissions: string[] =
   return w.roles.length === 0 || w.roles.some((r) => roles.includes(r)) || (w.permissions ?? []).some((p) => permissions.includes(p));
 }
 
-/** Developers may open every dashboard; office admins every one except Developer. Without the role it is a preview. */
+/** Developers may open every dashboard; office admins and the Owner every one except Developer. Without the role it is a preview. */
 export function canPreview(w: Workspace, roles: RoleCode[]): boolean {
   if (roles.includes('developer')) return true;
-  return roles.includes('admin') && w.id !== 'developer';
+  return (roles.includes('admin') || roles.includes('owner')) && w.id !== 'developer';
 }

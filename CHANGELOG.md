@@ -4,6 +4,44 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.6.0] · 2026-12-13 · Agent: Claude
+- **The five permission options, each built with a standard default and a setting to change it** (owner, 13 Dec:
+  "keep standard as default and keep all options/features/control open", DEC-16):
+  1. **Owner** role and built-in set above Office administrator: reads everything, approves everything (plans,
+     refunds, payouts, journals, KYC, access sets and requests), changes settings; never prepares, drafts or releases.
+     Only a Developer or `server-admin.sh grant <login> owner` gives it; office admins cannot change the Owner's
+     account. Developer or Owner now approve power over access and access for Admin/Developer/Owner holders. New
+     built-in **Payout releaser** role and set.
+  2. **Scopes** on each access request: all records, one region, one branch, or own records. Switched on by default:
+     all and own; region and branch are one setting away. Effective access shows what each permission covers.
+     Record filtering applies as records arrive (Phase 2) through the tested `inScope` check.
+  3. **Amount limits:** a money permission in a set can carry a rupee limit (stored in paise, versioned and approved
+     with the set); above ₹50,000 only the Owner approves refunds and payouts (amount and list are settings).
+     `GET /api/access/amount-check` answers for any person and amount.
+  4. **Eligible mode:** payout release (setting) and any assignment given as "only when activated" work only after the
+     person activates them with a two-step code and a reason, for up to 8 hours (setting); "End now" stops early.
+     Activations are audited.
+  5. **Two-step sign-in required** for every approve, release and reveal permission (the list is a setting). Without
+     two-step sign-in these are withheld (not the whole account); the dashboard says what to turn on.
+- **Access settings** panel (Admin/Developer dashboards): each option with its value; Developer or Owner changes it
+  with a note; audited with before and after (`PUT /api/access/settings`, `system.settings.configure`).
+- **Your access** panel on the dashboards: what needs two-step sign-in, and the activation form.
+- Migration `0006_permission_options` (additive): roles owner and payout_releaser with built-in sets, scope and mode
+  columns on assignments (wider scope CHECK), amount limit on set grants, `access_setting` with defaults,
+  `access_activation`.
+- **After the update:** Developers and Admins must turn on two-step sign-in (Account page) before approving sets or
+  access; everything else works without it. Give the owner's account the Owner role with
+  `bash scripts/server-admin.sh grant <login> owner`.
+- Tests: 63 API tests (11 new: pure policy checks for withheld permissions, scopes and amounts; defaults; two-step
+  rule; settings validation and audit; the Owner; scopes; amount limits; eligible mode by setting and by assignment);
+  16 browser tests (new: access settings shown with defaults, scope choices, payout releaser told to turn on two-step
+  sign-in). The browser tests' Developer now signs in with two-step sign-in.
+- Not built yet (proposals, all options stay open): approval for activations, periodic access reviews, masked fields
+  with audited reveal, Owner-approved separation-of-duties exceptions.
+- Rolling back to 0.5.0: remove assignments given as "only when activated" or with a region/branch scope first
+  (0.5.0 would treat them as always on, and its screens expect scope "all"); see docs/DEPLOY.md.
+- Not verified: the real server deploy (owner runs it).
+
 ## [0.5.0] · 2026-12-13 · Agent: Claude
 - **Granular admin permissions (owner point 7, DEC-15).** Built from the structure the owner reviewed:
   - **Permission catalogue:** 72 permissions named `module.resource.action` across 18 modules (accounts and access,

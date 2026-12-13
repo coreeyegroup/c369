@@ -3,7 +3,7 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
-## Current: v0.5.0 · Phase 1 (engineering foundation), fifth slice
+## Current: v0.6.0 · Phase 1 (engineering foundation), sixth slice
 
 | Build-plan item (Phase 1) | Status | Evidence |
 |---|---|---|
@@ -15,7 +15,8 @@ Never report a higher step than the evidence shows.
 | Sign-in by Member ID, mobile, email or user ID; temporary passwords; password change | implemented, verified locally | `identity.test.ts`, `e2e/*.spec.ts` |
 | Two-step sign-in (TOTP), optional per account (owner, DEC-14) | implemented, verified locally | `identity.test.ts` (RFC 6238 vectors), `e2e/account.spec.ts` |
 | Granular admin permissions: catalogue, built-in and custom permission sets, approved access with end dates, separation of duties (DEC-15) | implemented, verified locally | `apps/api/test/access.test.ts`, `e2e/access.spec.ts` |
-| Permission options waiting for owner answers: Owner set, scopes, amount limits, eligible mode, required two-step for approvers; access reviews; masked fields | designed, not built | structure doc; owner decisions open |
+| Permission options (DEC-16): Owner, scopes, amount limits, eligible mode, two-step required for approvals; each a setting | implemented, verified locally | `apps/api/test/access-options.test.ts`, `e2e/access.spec.ts` |
+| Approval for activations, access reviews, masked fields with reveal, SoD exceptions | designed, not built | DEC-16 proposals |
 | CI: type checks, unit + PostgreSQL integration tests, build, smoke, browser smoke | implemented | `.github/workflows/ci.yml` |
 | Separate local / test / staging / production data and credentials | partly: local + test databases; production on server | staging not set up |
 | Storage adapter for private documents | not started | |
@@ -26,12 +27,17 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
-1. Owner answers on the five permission questions, then: Owner set, scopes, amount limits, eligible mode, required two-step.
+1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
 4. Phase 1 exit review, then Phase 2 (tour catalog, departures, quote and hold).
 
 ## Hand-over notes
+- 0.6.0 (Claude): DEC-16. Owner's standing rule: ship a standard default, keep every option built and switchable.
+  `apps/api/src/identity/policy.ts` holds the pure rules (`resolve`, `inScope`, `amountAllowed`); settings come from
+  `access_setting` (`loadSettings`). Use `inScope(principal.scopes[code], …)` in every Phase 2 list/read and
+  `AccessService.checkAmount` before any money approval. Test suites that are not about two-step sign-in set
+  `two_step_required` to `[]` in `before`.
 - 0.5.0 (Claude): permissions (DEC-15). Guard decorators: `@Public`, `@SignedIn`, `@Can(code)`; a route without one
   answers 403. Add new permissions in `packages/contracts` AND a migration (a test compares the two). Conflict pairs
   live in `CONFLICTS`; checks run when a set is drafted/published, a role is given and access is requested/approved.

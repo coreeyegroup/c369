@@ -9,7 +9,7 @@ export default function AdminSignIn() {
       <h1>Staff sign-in</h1>
       <p>For office staff. Accounts are created by an administrator.</p>
       <Suspense>
-        <AuthForm mode="sign-in" audience={{ label: 'Admin', roles: ['admin', 'developer', 'auditor', 'compliance'], home: '/admin' }} />
+        <AuthForm mode="sign-in" audience={{ label: 'Admin', roles: ['admin', 'developer', 'owner', 'auditor', 'compliance'], home: '/admin' }} />
       </Suspense>
     </main>
   );

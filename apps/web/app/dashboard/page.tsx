@@ -2,6 +2,7 @@
  * Dashboard home: the dashboards this account can open. Everyone signed in has the Customer dashboard.
  */
 import Link from 'next/link';
+import { AccessStatus } from '../../components/AccessStatus';
 import { requireAccount } from '../../lib/guard';
 import { WORKSPACES, canOpen, canPreview } from '../../lib/workspaces';
 
@@ -15,6 +16,7 @@ const STAFF_LATER: Record<string, string> = {
   plan_author: 'Commission Control Center (Phase 5)',
   finance_preparer: 'Finance (Phase 6)',
   independent_approver: 'Approval queue (Phase 5–6)',
+  payout_releaser: 'Finance (Phase 6)',
 };
 
 export default async function Dashboards() {
@@ -26,6 +28,7 @@ export default async function Dashboards() {
     <main>
       <h1>Hello, {account.displayName}</h1>
       <p>Choose a dashboard.</p>
+      <AccessStatus account={account} />
       <ul className="cards">
         {mine.map((w) => (
           <li key={w.id}>

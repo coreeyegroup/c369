@@ -13,6 +13,13 @@ async function signIn(page: Page, path: string, login: string, password: string)
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** Developer sign-in: password, then one recovery code (each spec and project uses its own, as codes work once). */
+async function devSignIn(page: Page, slot: number) {
+  await signIn(page, '/developer/sign-in', process.env.E2E_DEV_LOGIN!, process.env.E2E_DEV_PASSWORD!);
+  await page.getByLabel('Code from your authenticator app').fill(process.env.E2E_DEV_RECOVERY!.split(',')[slot]);
+  await page.getByRole('button', { name: 'Confirm code' }).click();
+}
+
 /** First sign-in with a temporary password: the change-password page comes first, then the original destination. */
 async function setOwnPassword(page: Page, temporary: string, own: string) {
   await expect(page).toHaveURL(/\/account\/password\?next=/);
@@ -40,7 +47,7 @@ async function createAccount(page: Page, name: string, field: 'User ID' | 'Mobil
 test('developer → admin and member accounts → each on their own sign-in page and dashboard', async ({ browser }, info) => {
   const tag = `${info.project.name}.${Date.now()}`;
   const dev = await browser.newPage();
-  await signIn(dev, '/developer/sign-in', process.env.E2E_DEV_LOGIN!, process.env.E2E_DEV_PASSWORD!);
+  await devSignIn(dev, 0 + (info.project.name === 'mobile' ? 1 : 0));
   await expect(dev).toHaveURL(/\/developer$/);
   await expect(dev.getByRole('heading', { name: 'Developer dashboard' })).toBeVisible();
   await expect(dev.getByRole('region', { name: 'System status' })).toContainText('connected');

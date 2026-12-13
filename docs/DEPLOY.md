@@ -49,6 +49,7 @@ bash scripts/server-admin.sh create admin.c369 "Developer" developer --set-passw
 bash scripts/server-admin.sh create you@example.com "Your Name" admin                 # generated password shown once
 bash scripts/server-admin.sh list
 bash scripts/server-admin.sh grant <login> booking_operator
+bash scripts/server-admin.sh grant <login> owner                                      # the business owner (DEC-16)
 bash scripts/server-admin.sh revoke <login> booking_operator
 bash scripts/server-admin.sh reset-password <login> [--set-password]                  # temporary password; sessions end
 bash scripts/server-admin.sh reset-2fa <login>                                        # lost phone: two-step sign-in off
@@ -99,6 +100,11 @@ fails to load. From 0.4.0 on, screens accept accounts without an email.
 
 **Rolling back below 0.5.0** (to 0.4.0) needs no step first: 0.4.0 ignores the permission-set tables and checks roles
 again, so people with only a custom permission set lose that access until 0.5.0 is back; roles keep working.
+
+**Rolling back below 0.6.0** (to 0.5.0): 0.5.0 ignores eligible mode, scopes and the two-step rule. While 0.6.0 is
+still live, remove (Admin dashboard, "Current access", Remove) every assignment shown as "when activated" or covering
+a region, branch or own records only; otherwise they act as always-on, all-records access under 0.5.0. Owner and
+Payout releaser role holders keep their built-in sets.
 
 ## Restore the database (only when data itself must go back)
 

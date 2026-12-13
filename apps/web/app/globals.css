@@ -89,3 +89,8 @@ footer.site { max-width: 960px; margin: 32px auto 16px; padding: 0 16px; }
 .panel { margin-top: 24px; }
 ul.codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 16px; }
 .member-id { color: var(--muted); }
+
+/* Access options (0.6.0) */
+.check .limit { width: 10rem; margin-left: 0.5rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.25rem 1rem; }
+section[aria-label='Access settings'] details { margin: 0.5rem 0; }

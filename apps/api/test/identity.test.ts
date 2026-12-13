@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
-import { AccountSchema, RoleCatalogSchema, classifyLogin, normaliseMobile } from '@c369/contracts';
+import { AccountSchema, ROLE_CODES, RoleCatalogSchema, classifyLogin, normaliseMobile } from '@c369/contracts';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { DatabaseService } from '../src/db/database.service';
@@ -169,7 +169,7 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const c = client(base);
     await c.call('POST', '/api/auth/login', { email: 'ravi@example.com', password: PW });
     const r = await c.call('GET', '/api/roles');
-    assert.equal(r.body.length, 13);
+    assert.equal(r.body.length, ROLE_CODES.length);
     assert.deepEqual(r.body.filter((x: { privileged: boolean }) => !x.privileged).map((x: { code: string }) => x.code).sort(), ['customer', 'freelancer', 'member']);
   });
 

@@ -86,7 +86,7 @@ export class AuthController {
   @SignedIn()
   @AllowTemporaryPassword()
   async me(@CurrentUser() p: Principal): Promise<Account> {
-    return { ...(await this.identity.account(p.id))!, permissions: p.permissions };
+    return { ...(await this.identity.account(p.id))!, permissions: p.permissions, withheld: p.withheld, activeUntil: p.activeUntil?.toISOString() ?? null };
   }
 
   @Post('password')

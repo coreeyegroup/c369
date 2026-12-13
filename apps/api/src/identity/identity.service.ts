@@ -12,13 +12,14 @@
  */
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { toDataURL } from 'qrcode';
-import { TOP_ROLES, classifyLogin, conflictsIn, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
+import { TOP_ROLES, classifyLogin, type AccessSettings, conflictsIn, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { CONFIG, Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import { hashRecoveryCode, matchTotp, newRecoveryCodes, newTotpSecret, open, otpauthUrl, seal } from './mfa';
+import { loadSettings, resolve, type HeldRow, type Resolved } from './policy';
 import { DUMMY_HASH, hashPassword, needsRehash, verifyPassword } from './password';
 
 export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000; // signed out after 12 h without activity
@@ -46,8 +47,22 @@ export interface Principal {
   sessionId: string;
   /** A temporary password is in use: only "me", sign-out and password change are allowed until it is changed. */
   mustChangePassword: boolean;
-  /** Effective permissions now (DEC-15). */
+  /** Effective permissions usable now (DEC-15, DEC-16). */
   permissions: string[];
+  /** Held but not usable now, and why (two-step sign-in off, or eligible and not activated). */
+  withheld: Resolved['withheld'];
+  /** Records each usable permission covers ("all", "own", "region:X", "branch:X"). */
+  scopes: Record<string, string[]>;
+  /** Eligible permissions are activated until then, or null. */
+  activeUntil: Date | null;
+}
+
+/** What one person holds and can use now. */
+export interface AccessState extends Resolved {
+  rows: HeldRow[];
+  settings: AccessSettings;
+  mfaEnabled: boolean;
+  activeUntil: Date | null;
 }
 
 /**
@@ -55,14 +70,14 @@ export interface Principal {
  * assignment of an active custom set (its published version). One query, used on every request.
  */
 export const EFFECTIVE_SQL = `
-  SELECT g.permission_code AS code, s.name AS source
+  SELECT g.permission_code AS code, s.name AS source, 'all'::text AS scope, NULL::text AS scope_ref, 'always'::text AS mode, g.max_amount_paise AS limit_paise
     FROM user_role ur
     JOIN permission_set s ON s.role_code = ur.role_code AND s.status = 'active'
     JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
     JOIN permission_set_grant g ON g.version_id = v.id
    WHERE ur.user_id = $1
   UNION ALL
-  SELECT g.permission_code, s.name
+  SELECT g.permission_code, s.name, a.scope, a.scope_ref, a.mode, g.max_amount_paise
     FROM access_assignment a
     JOIN permission_set s ON s.id = a.set_id AND s.status = 'active'
     JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
@@ -345,12 +360,43 @@ export class IdentityService {
     );
     if (!rows[0]) return null;
     const roles = await this.db.pool.query('SELECT role_code FROM user_role WHERE user_id = $1 ORDER BY role_code', [rows[0].user_id]);
-    const perms = await this.db.pool.query(`SELECT DISTINCT code FROM (${EFFECTIVE_SQL}) e ORDER BY code`, [rows[0].user_id]);
+    const access = await this.accessFor(rows[0].user_id);
     return {
-      permissions: perms.rows.map((r) => r.code),
+      permissions: access.usable, withheld: access.withheld, scopes: access.scopes, activeUntil: access.activeUntil,
       id: rows[0].user_id, email: rows[0].email, displayName: rows[0].display_name, roles: roles.rows.map((r) => r.role_code),
       sessionId: String(rows[0].id), mustChangePassword: rows[0].must_change_password,
     };
+  }
+
+  /** Permissions held, usable now, withheld and scopes for one person, under the current settings (DEC-16). */
+  async accessFor(userId: string, q: Pool | PoolClient = this.db.pool): Promise<AccessState> {
+    const [held, settings, user, act] = await Promise.all([
+      q.query(`SELECT * FROM (${EFFECTIVE_SQL}) e ORDER BY code, source`, [userId]),
+      loadSettings(q),
+      q.query('SELECT totp_enabled_at IS NOT NULL AS mfa FROM app_user WHERE id = $1', [userId]),
+      q.query('SELECT max(until) AS until FROM access_activation WHERE user_id = $1 AND ended_at IS NULL AND until > now()', [userId]),
+    ]);
+    const mfaEnabled = Boolean(user.rows[0]?.mfa);
+    const activeUntil: Date | null = act.rows[0]?.until ?? null;
+    const rows = held.rows as HeldRow[];
+    return { ...resolve(rows, settings, { mfaEnabled, activeUntil }), rows, settings, mfaEnabled, activeUntil };
+  }
+
+  /**
+   * Checks a two-step code (or a recovery code) for a signed-in person, e.g. to activate eligible permissions.
+   * Wrong codes count towards the sign-in lock like at sign-in. Returns false when two-step sign-in is off.
+   */
+  async verifySecondFactor(userId: string, code: string, meta: RequestMeta): Promise<boolean> {
+    return this.db.tx(async (c) => {
+      const { rows } = await c.query('SELECT totp_secret, totp_last_step FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
+      if (!rows[0]?.totp_secret) return false;
+      const how = await this.checkSecondFactor(c, userId, rows[0].totp_secret, rows[0].totp_last_step, code);
+      if (!how) {
+        await IdentityService.countFailure(c, userId);
+        await audit(c, { actorType: 'user', actorId: userId, action: 'auth.code_failed', entityType: 'app_user', entityId: userId, requestId: meta.requestId, details: { ip: meta.ip } });
+      }
+      return how !== null;
+    });
   }
 
   async logout(p: Principal, meta: RequestMeta): Promise<void> {
@@ -366,13 +412,13 @@ export class IdentityService {
     if (!rowCount) throw new NotFoundException('Account not found.');
     if (by && !by.roles.includes('developer')) {
       const top = await c.query('SELECT 1 FROM user_role WHERE user_id = $1 AND role_code = ANY($2)', [userId, TOP_ROLES]);
-      if (top.rowCount) throw new ForbiddenException('Only a Developer can change an Admin or Developer account.');
+      if (top.rowCount) throw new ForbiddenException('Only a Developer can change an Admin, Developer or Owner account.');
     }
   }
 
   private static requireDeveloperFor(by: Principal | null, roles: RoleCode[]): void {
     if (by && !by.roles.includes('developer') && roles.some((r) => (TOP_ROLES as readonly string[]).includes(r))) {
-      throw new ForbiddenException('Only a Developer can grant or remove the Admin and Developer roles.');
+      throw new ForbiddenException('Only a Developer can grant or remove the Admin, Developer and Owner roles.');
     }
   }
 
