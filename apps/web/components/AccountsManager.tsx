@@ -21,12 +21,11 @@ async function send(method: string, url: string, body: unknown): Promise<{ ok: b
   }
 }
 
-export function AccountsManager({ accounts, roles, me, canManage, isDeveloper }: { accounts: Account[]; roles: Role[]; me: string; canManage: boolean; isDeveloper: boolean }) {
+export function AccountsManager({ accounts, search, truncated, roles, me, canManage, isDeveloper }: { accounts: Account[]; search: string; truncated: boolean; roles: Role[]; me: string; canManage: boolean; isDeveloper: boolean }) {
   const router = useRouter();
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState('');
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const name = (code: string) => roles.find((r) => r.code === code)?.name ?? code;
 
@@ -65,7 +64,7 @@ export function AccountsManager({ accounts, roles, me, canManage, isDeveloper }:
     router.refresh();
   }
 
-  const shown = accounts.filter((a) => !filter || `${a.email} ${a.displayName} ${a.roles.join(' ')}`.toLowerCase().includes(filter.toLowerCase()));
+  const shown = accounts;
 
   return (
     <div className="manager">
@@ -88,10 +87,22 @@ export function AccountsManager({ accounts, roles, me, canManage, isDeveloper }:
           </button>
         </div>
       )}
-      <label className="filter">
-        Find
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="email, name or role" />
-      </label>
+      {/* Searches every account on the server, not just the rows shown. */}
+      <form className="filter" method="get" role="search">
+        <label>
+          Find
+          <input name="q" type="search" defaultValue={search} placeholder="part of an email or name, or a role such as member" maxLength={254} />
+        </label>
+        <button type="submit" className="secondary small">
+          Search
+        </button>
+        {search && (
+          <a href="?" className="small">
+            Show all
+          </a>
+        )}
+      </form>
+      {truncated && <p className="hint">Showing the newest {accounts.length}. Search to find older accounts.</p>}
       <table className="accounts">
         <thead>
           <tr>

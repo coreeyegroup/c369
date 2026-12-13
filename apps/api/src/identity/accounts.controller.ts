@@ -8,7 +8,7 @@
  */
 import { BadRequestException, Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { CreateAccountSchema, GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type AuditEvent, type CreatedAccount, type Role, type RoleCode } from '@c369/contracts';
+import { CreateAccountSchema, GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type AccountSummary, type AuditEvent, type CreatedAccount, type Role, type RoleCode } from '@c369/contracts';
 import { parseBody } from '../common/validate';
 import { AuthedRequest, CurrentUser, Roles } from './access.guard';
 import { meta } from './auth.controller';
@@ -33,10 +33,20 @@ export class AccountsController {
     return account;
   }
 
+  /** Newest first; `q` searches every account (email, name or role code), `limit` 1 to 500 (default 200). */
   @Get('admin/accounts')
   @Roles('developer', 'admin', 'auditor')
-  list(): Promise<Account[]> {
-    return this.identity.listAccounts();
+  list(@Query('q') q?: string, @Query('limit') limit?: string): Promise<Account[]> {
+    const n = limit === undefined ? 200 : Number(limit);
+    if (!Number.isInteger(n) || n < 1 || n > 500) throw new BadRequestException('limit: 1 to 500');
+    if (q !== undefined && (typeof q !== 'string' || q.length > 254)) throw new BadRequestException('q: up to 254 characters');
+    return this.identity.listAccounts(n, q);
+  }
+
+  @Get('admin/accounts/summary')
+  @Roles('developer', 'admin', 'auditor')
+  summary(): Promise<AccountSummary> {
+    return this.identity.accountSummary();
   }
 
   /** An administrator creates an account (e.g. staff) and hands over the one-time password shown here once. */

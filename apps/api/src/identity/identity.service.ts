@@ -11,7 +11,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { TOP_ROLES, type Account, type AuditEvent, type RegisterInput, type Role, type RoleCode } from '@c369/contracts';
+import { TOP_ROLES, type Account, type AccountSummary, type AuditEvent, type RegisterInput, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
 import { DUMMY_HASH, hashPassword, needsRehash, verifyPassword } from './password';
@@ -64,9 +64,41 @@ export class IdentityService {
     return rows[0] ? toAccount(rows[0]) : null;
   }
 
-  async listAccounts(limit = 200): Promise<Account[]> {
-    const { rows } = await this.db.pool.query(`${ACCOUNT_SQL} GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1`, [limit]);
+  /** Newest first. `search` matches part of the email or name, or a role code exactly; the screen pages with `limit`. */
+  async listAccounts(limit = 200, search?: string): Promise<Account[]> {
+    const q = search?.trim().toLowerCase();
+    if (!q) {
+      const { rows } = await this.db.pool.query(`${ACCOUNT_SQL} GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1`, [limit]);
+      return rows.map(toAccount);
+    }
+    const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    const { rows } = await this.db.pool.query(
+      `${ACCOUNT_SQL}
+        WHERE u.email ILIKE $2 OR u.display_name ILIKE $2 OR EXISTS (SELECT 1 FROM user_role x WHERE x.user_id = u.id AND x.role_code = $3)
+        GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1`,
+      [limit, like, q],
+    );
     return rows.map(toAccount);
+  }
+
+  /** Counts for the dashboards, over every account (the list itself is capped). */
+  async accountSummary(): Promise<AccountSummary> {
+    const { rows } = await this.db.pool.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE u.status = 'active')::int AS active,
+              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.id AND r.role_code = 'member'))::int AS members,
+              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_role r JOIN role ro ON ro.code = r.role_code WHERE r.user_id = u.id AND ro.privileged))::int AS staff
+         FROM app_user u`,
+    );
+    return rows[0];
+  }
+
+  /**
+   * Serialises changes that could remove the last active Admin or Developer, so two concurrent changes cannot both
+   * pass the "someone else is still active" check. Taken first in the transaction, before any row lock.
+   */
+  private static async lockTopRoles(c: PoolClient): Promise<void> {
+    await c.query('SELECT pg_advisory_xact_lock(369, 1)');
   }
 
   /** Creates an account. `by` null = self-registration or the server command line. */
@@ -177,6 +209,7 @@ export class IdentityService {
     if (by && by.id === userId) throw new ForbiddenException('Nobody can change their own roles. Ask another administrator.');
     IdentityService.requireDeveloperFor(by, [role]);
     await this.db.tx(async (c) => {
+      if (role === 'admin' || role === 'developer') await IdentityService.lockTopRoles(c);
       await this.target(c, userId, by);
       if (role === 'admin' || role === 'developer') {
         const { rows } = await c.query(`SELECT count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = $2 AND u.status = 'active' AND r.user_id <> $1`, [userId, role]);
@@ -192,6 +225,7 @@ export class IdentityService {
   async setStatus(by: Principal | null, userId: string, status: 'active' | 'disabled', reason: string, meta: RequestMeta): Promise<Account> {
     if (by && by.id === userId) throw new ForbiddenException('Nobody can change the status of their own account.');
     await this.db.tx(async (c) => {
+      if (status === 'disabled') await IdentityService.lockTopRoles(c);
       await this.target(c, userId, by);
       if (status === 'disabled') {
         const { rows } = await c.query(

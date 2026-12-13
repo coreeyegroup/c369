@@ -30,7 +30,9 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 
 ## Hand-over notes
 - 0.3.0 (Claude): dashboards per the owner's definition. Later-phase panels list their phase; give the owner's own account
-  the Developer role with `server-admin.sh grant <email> developer`.
+  the Developer role with `server-admin.sh grant <email> developer`. Account search is server-side; last-Admin and
+  last-Developer checks are serialised with an advisory lock. Rolling back to 0.2.0 needs the Developer role removed
+  first (docs/DEPLOY.md, "Roll back").
 - 0.2.0 (Claude): identity and access. Staff roles can be granted, but MFA is not built yet: grant staff roles only to
   people who need them until 0.3.0.
 - 0.1.0 (Claude): foundation and deploy workflow. Not verified on core-node yet; first run commands are in `docs/DEPLOY.md`.

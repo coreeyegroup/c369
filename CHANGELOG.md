@@ -26,10 +26,16 @@ Rules: `AGENTS.md`.
   disabled. Developers may open every dashboard (as a preview when they lack the role); Admins every one but Developer.
 - **API:** `POST /api/admin/accounts` (create with roles and a reason; returns the one-time password once),
   `GET /api/admin/audit?limit=&before=` (Developer, Admin, Auditor, Compliance).
-- **Tests:** 31 API tests (4 new: create with one-time password, audit log access and paging, the Developer/Admin
+- **Tests:** 34 API tests (7 new: concurrent last-Developer changes, server-side search and summary, unknown role codes; create with one-time password, audit log access and paging, the Developer/Admin
   hierarchy, last Developer), 8 browser tests on desktop and mobile (new: Developer creates an Admin and a Member from the
   website, each signs in on their own page and lands on their dashboard, Admin cannot change the Developer or grant
   Admin, Member and Customer get 404 on staff pages, a Customer is refused on the Member sign-in page).
+- **Review fixes (Codex):** changes that could remove the last active Admin or Developer are serialised with a
+  transaction lock (test: two Developers disabling, then revoking, each other at once leaves one active; it fails without
+  the lock); account search runs on the server across every account (`GET /api/admin/accounts?q=&limit=`) and the
+  dashboard counts come from `GET /api/admin/accounts/summary`, so nothing is hidden past the newest 200; screens skip
+  role codes they do not know, so future rollbacks stay usable. Rolling back to 0.2.0 needs the Developer role removed
+  first (docs/DEPLOY.md, "Roll back").
 - Not done yet: MFA for staff roles (next), "view as" another account (proposal below), live data in later-phase panels.
 - Proposal (not built): read-only, audited "view as" for Developers to see exactly what one account sees; Phase 1 or 2.
 

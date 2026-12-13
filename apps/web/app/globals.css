@@ -83,3 +83,5 @@ table.audit th, table.audit td { padding: 5px 8px; font-size: 12px; }
 table.audit td:first-child { white-space: nowrap; }
 .panel.wide:has(table.audit) { max-height: 460px; overflow: auto; }
 table.accounts th, table.accounts td { padding: 6px 8px; }
+.manager form.filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.manager .hint { margin: 0; font-size: 13px; color: var(--muted); }

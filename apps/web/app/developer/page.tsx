@@ -6,13 +6,15 @@ import Link from 'next/link';
 import { AdminConsole } from '../../components/AdminConsole';
 import { DashboardHeader, LivePanel, PlannedPanels } from '../../components/Panels';
 import { openWorkspace } from '../../lib/guard';
+import { searchQuery } from '../../lib/search';
 import { apiStatus, webRelease } from '../../lib/release';
 import { WORKSPACES } from '../../lib/workspaces';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Developer dashboard · Connect369' };
 
-export default async function DeveloperDashboard() {
+export default async function DeveloperDashboard({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const q = searchQuery((await searchParams).q);
   const { account, ws, preview } = await openWorkspace('developer');
   const web = webRelease();
   const { health, ready, error } = await apiStatus();
@@ -57,7 +59,7 @@ export default async function DeveloperDashboard() {
             ))}
           </ul>
         </LivePanel>
-        <AdminConsole account={account} />
+        <AdminConsole account={account} search={q} />
         <PlannedPanels panels={ws.planned} />
       </div>
     </main>

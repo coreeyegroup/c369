@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
-import { AccountSchema } from '@c369/contracts';
+import { AccountSchema, RoleCatalogSchema } from '@c369/contracts';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { DatabaseService } from '../src/db/database.service';
@@ -253,5 +253,50 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const last = devs.rows[0].user_id;
     await assert.rejects(ids.revokeRole(null, last, 'developer', 'test', {}), /last active developer/);
     await assert.rejects(ids.setStatus(null, last, 'disabled', 'test', {}), /last active developer/);
+  });
+
+  it('two Developers removing each other at the same moment leave one active (changes are serialised)', async () => {
+    const a = await ids.createAccount({ email: 'race-a@example.com', displayName: 'A', password: PW }, ['developer'], null, {}, 'test');
+    const b = await ids.createAccount({ email: 'race-b@example.com', displayName: 'B', password: PW }, ['developer'], null, {}, 'test');
+    const others = await pool.query(`SELECT r.user_id FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = 'developer' AND u.status = 'active' AND r.user_id <> ALL($1)`, [[a.id, b.id]]);
+    for (const row of others.rows) await ids.setStatus(null, row.user_id, 'disabled', 'test', {});
+    const activeDevs = async () => (await pool.query(`SELECT count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = 'developer' AND u.status = 'active'`)).rows[0].n;
+
+    const disabled = await Promise.allSettled([ids.setStatus(null, a.id, 'disabled', 'race', {}), ids.setStatus(null, b.id, 'disabled', 'race', {})]);
+    assert.equal(disabled.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(await activeDevs(), 1);
+
+    const survivor = disabled[0].status === 'fulfilled' ? b : a;
+    const c = await ids.createAccount({ email: 'race-c@example.com', displayName: 'C', password: PW }, ['developer'], null, {}, 'test');
+    const revoked = await Promise.allSettled([ids.revokeRole(null, survivor.id, 'developer', 'race', {}), ids.revokeRole(null, c.id, 'developer', 'race', {})]);
+    assert.equal(revoked.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(await activeDevs(), 1);
+  });
+
+  it('account search reaches every account, not only the newest page; the summary counts every account', async () => {
+    const { c } = await admin('root5@example.com');
+    const oldest = (await pool.query('SELECT email FROM app_user ORDER BY created_at LIMIT 1')).rows[0].email as string;
+    const page = await c.call('GET', '/api/admin/accounts?limit=1');
+    assert.equal(page.body.length, 1);
+    assert.notEqual(page.body[0].email, oldest);
+    const found = await c.call('GET', `/api/admin/accounts?q=${encodeURIComponent(oldest.slice(0, 6).toUpperCase())}`);
+    assert.ok(found.body.some((a: { email: string }) => a.email === oldest));
+    const byRole = await c.call('GET', '/api/admin/accounts?q=admin');
+    assert.ok(byRole.body.length > 0 && byRole.body.every((a: { roles: string[]; email: string }) => a.roles.includes('admin') || a.email.includes('admin')));
+    assert.equal((await c.call('GET', '/api/admin/accounts?q=%25')).body.length, 0, '% is matched literally');
+    assert.equal((await c.call('GET', '/api/admin/accounts?limit=501')).status, 400);
+    const total = (await pool.query('SELECT count(*)::int AS n FROM app_user')).rows[0].n;
+    const summary = await c.call('GET', '/api/admin/accounts/summary');
+    assert.equal(summary.status, 200);
+    assert.equal(summary.body.total, total);
+    const cust = client(base);
+    await cust.call('POST', '/api/auth/login', { email: 'ravi@example.com', password: PW });
+    assert.equal((await cust.call('GET', '/api/admin/accounts/summary')).status, 403);
+  });
+
+  it('screens tolerate role codes this release does not know (a code-only rollback stays usable)', () => {
+    const parsed = AccountSchema.parse({ id: '00000000-0000-4000-8000-000000000000', email: 'x@example.com', displayName: 'X', status: 'active', roles: ['member', 'future_role'], createdAt: new Date().toISOString() });
+    assert.deepEqual(parsed.roles, ['member']);
+    assert.deepEqual(RoleCatalogSchema.parse([{ code: 'member', name: 'Member', privileged: false, description: '' }, { code: 'future_role', name: 'F', privileged: true, description: '' }]).map((r) => r.code), ['member']);
   });
 });

@@ -5,36 +5,35 @@
 import type { Account } from '@c369/contracts';
 import { AccountsManager } from './AccountsManager';
 import { LivePanel } from './Panels';
-import { adminAccounts, auditLog, roleCatalog } from '../lib/session';
+import { ACCOUNT_PAGE, accountSummary, adminAccounts, auditLog, roleCatalog } from '../lib/session';
 
 const ist = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
-export async function AdminConsole({ account }: { account: Account }) {
-  const [accounts, roles, events] = await Promise.all([adminAccounts(), roleCatalog(), auditLog(50)]);
+export async function AdminConsole({ account, search = '' }: { account: Account; search?: string }) {
+  const [accounts, summary, roles, events] = await Promise.all([adminAccounts(search), accountSummary(), roleCatalog(), auditLog(50)]);
   const isDeveloper = account.roles.includes('developer');
   const canManage = isDeveloper || account.roles.includes('admin');
-  const privileged = new Set(roles.filter((r) => r.privileged).map((r) => r.code));
   return (
     <>
-      {accounts && (
+      {summary && (
         <ul className="stats wide-row" aria-label="Summary">
           <li>
-            <strong>{accounts.length}</strong> accounts
+            <strong>{summary.total}</strong> accounts
           </li>
           <li>
-            <strong>{accounts.filter((a) => a.status === 'active').length}</strong> active
+            <strong>{summary.active}</strong> active
           </li>
           <li>
-            <strong>{accounts.filter((a) => a.roles.includes('member')).length}</strong> Members
+            <strong>{summary.members}</strong> Members
           </li>
           <li>
-            <strong>{accounts.filter((a) => a.roles.some((r) => privileged.has(r))).length}</strong> with staff roles
+            <strong>{summary.staff}</strong> with staff roles
           </li>
         </ul>
       )}
       <LivePanel title="Accounts and roles" wide>
         {accounts ? (
-          <AccountsManager accounts={accounts} roles={roles} me={account.id} canManage={canManage} isDeveloper={isDeveloper} />
+          <AccountsManager accounts={accounts} search={search} truncated={accounts.length >= ACCOUNT_PAGE} roles={roles} me={account.id} canManage={canManage} isDeveloper={isDeveloper} />
         ) : (
           <p className="empty">Your role does not include the account list.</p>
         )}

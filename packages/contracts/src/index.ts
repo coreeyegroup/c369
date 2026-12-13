@@ -49,6 +49,7 @@ export const ROLE_CODES = [
 export const TOP_ROLES = ['admin', 'developer'] as const;
 export const RoleCodeSchema = z.enum(ROLE_CODES);
 export type RoleCode = z.infer<typeof RoleCodeSchema>;
+export const isRoleCode = (code: string): code is RoleCode => (ROLE_CODES as readonly string[]).includes(code);
 
 const email = z.string().trim().toLowerCase().max(254).email();
 /** NIST SP 800-63B: length over composition rules; 12 characters minimum, long passphrases allowed. */
@@ -69,13 +70,22 @@ export const AccountSchema = z.object({
   email: z.string(),
   displayName: z.string(),
   status: z.enum(['active', 'disabled']),
-  roles: z.array(RoleCodeSchema),
+  /** Role codes this release does not know (e.g. after a code-only rollback) are dropped, not rejected. */
+  roles: z.array(z.string()).transform((codes) => codes.filter(isRoleCode)),
   createdAt: z.string(),
 });
 export type Account = z.infer<typeof AccountSchema>;
 
+export const AccountSummarySchema = z.object({ total: z.number().int(), active: z.number().int(), members: z.number().int(), staff: z.number().int() });
+export type AccountSummary = z.infer<typeof AccountSummarySchema>;
+
 export const RoleSchema = z.object({ code: RoleCodeSchema, name: z.string(), privileged: z.boolean(), description: z.string() });
 export type Role = z.infer<typeof RoleSchema>;
+/** The role list as read by a screen: entries with a role code this release does not know are skipped. */
+export const RoleCatalogSchema = z.array(z.unknown()).transform((items) => items.flatMap((i) => {
+  const r = RoleSchema.safeParse(i);
+  return r.success ? [r.data] : [];
+}));
 
 export const GrantRoleSchema = z.object({ role: RoleCodeSchema, reason: z.string().trim().min(3).max(500) });
 export const SetStatusSchema = z.object({ status: z.enum(['active', 'disabled']), reason: z.string().trim().min(3).max(500) });
