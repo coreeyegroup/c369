@@ -40,6 +40,20 @@ switches, restarts and checks health. If the check fails it switches back by its
 `deploy/systemd/*` or `deploy/Caddyfile` change in the repository, the deploy applies them too. When the release
 notes say a new install step was added, run `bash scripts/server-install.sh` before the deploy.
 
+## Accounts
+
+```
+bash scripts/server-admin.sh create you@example.com "Your Name" admin   # first administrator; password shown once
+bash scripts/server-admin.sh list
+bash scripts/server-admin.sh grant someone@example.com booking_operator
+bash scripts/server-admin.sh revoke someone@example.com booking_operator
+bash scripts/server-admin.sh reset-password someone@example.com          # new password shown once; sessions end
+bash scripts/server-admin.sh disable someone@example.com
+```
+
+Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
+finance_preparer, independent_approver, auditor, admin. Every change is recorded in `audit_event`.
+
 ## Check
 
 ```

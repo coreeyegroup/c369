@@ -86,7 +86,7 @@ describe('release check', () => {
 
   it('reads a base branch through git, and a base without VERSION counts as the first release', () => {
     const first = readBase(REPO, 'HEAD');
-    assert.equal(first.version, readFileSync(join(REPO, 'VERSION'), 'utf8').trim());
+    assert.match(first.version, /^\d+\.\d+\.\d+$/); // HEAD's committed VERSION (the working tree may be bumped)
     assert.ok(first.migrations['0001_foundation.sql']);
     assert.throws(() => readBase(REPO, 'no-such-ref-xyz'));
   });

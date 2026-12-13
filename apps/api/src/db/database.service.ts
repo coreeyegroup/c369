@@ -5,7 +5,7 @@
  * Dependencies: pg, Config. Consumers: health controller, future domain modules.
  */
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { CONFIG, Config } from '../config';
 
 @Injectable()
@@ -22,6 +22,22 @@ export class DatabaseService implements OnModuleDestroy {
     });
     // An idle client error (e.g. database restart) must not crash the process; the next query reconnects.
     this.pool.on('error', (err) => console.error(JSON.stringify({ level: 'error', msg: 'pg pool error', error: err.message })));
+  }
+
+  /** Run fn in one transaction: the change and its audit row commit together or not at all. */
+  async tx<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

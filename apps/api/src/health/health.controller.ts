@@ -10,8 +10,10 @@ import type { Response } from 'express';
 import type { Health, Readiness } from '@c369/contracts';
 import { CONFIG, Config } from '../config';
 import { DatabaseService } from '../db/database.service';
+import { Public } from '../identity/access.guard';
 import { status } from '../db/migrator';
 
+@Public()
 @Controller()
 export class HealthController {
   private readonly started = Date.now();

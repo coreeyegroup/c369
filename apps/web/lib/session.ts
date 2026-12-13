@@ -1,0 +1,33 @@
+/**
+ * Server-side calls to the API on behalf of the person viewing the page (their session cookie is forwarded).
+ * Must never: run in the browser, or log the cookie.
+ */
+import 'server-only';
+import { cookies } from 'next/headers';
+import { AccountSchema, RoleSchema, type Account, type Role } from '@c369/contracts';
+
+const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
+
+async function apiGet(path: string): Promise<Response> {
+  const cookie = (await cookies()).toString();
+  return fetch(`${API}${path}`, { cache: 'no-store', headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(5000) });
+}
+
+/** The signed-in account, or null when signed out (or the API is unreachable). */
+export async function currentAccount(): Promise<Account | null> {
+  try {
+    const res = await apiGet('/api/auth/me');
+    return res.ok ? AccountSchema.parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function roleCatalog(): Promise<Role[]> {
+  try {
+    const res = await apiGet('/api/roles');
+    return res.ok ? RoleSchema.array().parse(await res.json()) : [];
+  } catch {
+    return [];
+  }
+}
