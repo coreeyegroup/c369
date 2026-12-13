@@ -14,7 +14,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { toDataURL } from 'qrcode';
-import { TOP_ROLES, classifyLogin, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
+import { TOP_ROLES, classifyLogin, conflictsIn, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { CONFIG, Config } from '../config';
 import { DatabaseService } from '../db/database.service';
@@ -46,7 +46,28 @@ export interface Principal {
   sessionId: string;
   /** A temporary password is in use: only "me", sign-out and password change are allowed until it is changed. */
   mustChangePassword: boolean;
+  /** Effective permissions now (DEC-15). */
+  permissions: string[];
 }
+
+/**
+ * Effective permissions with where each comes from: the built-in set of each role held, plus each active, unexpired
+ * assignment of an active custom set (its published version). One query, used on every request.
+ */
+export const EFFECTIVE_SQL = `
+  SELECT g.permission_code AS code, s.name AS source
+    FROM user_role ur
+    JOIN permission_set s ON s.role_code = ur.role_code AND s.status = 'active'
+    JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
+    JOIN permission_set_grant g ON g.version_id = v.id
+   WHERE ur.user_id = $1
+  UNION ALL
+  SELECT g.permission_code, s.name
+    FROM access_assignment a
+    JOIN permission_set s ON s.id = a.set_id AND s.status = 'active'
+    JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
+    JOIN permission_set_grant g ON g.version_id = v.id
+   WHERE a.user_id = $1 AND a.status = 'active' AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`;
 
 export interface RequestMeta {
   requestId?: string;
@@ -80,6 +101,25 @@ function loginWhere(login: string, param = '$1'): { sql: string; value: string }
   if (!id) return null;
   const column = { email: 'email', mobile: 'mobile', memberId: 'member_code', username: 'username' }[id.kind];
   return { sql: `u.${column} = ${param}`, value: id.value };
+}
+
+/**
+ * Serialises every change to one person's permissions (role grants, account creation, access approvals, set
+ * publication) until the transaction ends, so two concurrent changes cannot each pass the conflict check alone.
+ */
+export async function lockPerson(c: PoolClient, userId: string): Promise<void> {
+  await c.query(`SELECT pg_advisory_xact_lock(hashtextextended('c369.access.' || $1::text, 0))`, [userId]);
+}
+
+/**
+ * Refuses (409) when the person's current permissions plus the ones from `extraSql` (bound to $2…) would hold a
+ * conflicting pair (separation of duties). Runs inside the caller's transaction.
+ */
+export async function checkNoConflict(c: PoolClient, userId: string, extraSql: string, params: unknown[]): Promise<void> {
+  await lockPerson(c, userId);
+  const { rows } = await c.query(`SELECT code FROM (${EFFECTIVE_SQL}) e UNION SELECT * FROM (${extraSql}) x`, [userId, ...params]);
+  const found = conflictsIn(rows.map((r) => r.code));
+  if (found.length) throw new ConflictException(`Separation of duties: this would let one person do both "${found[0].why}". Give it to someone else.`);
 }
 
 @Injectable()
@@ -173,6 +213,8 @@ export class IdentityService {
       );
       const newId: string = rows[0].id;
       for (const role of roles) await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3)', [newId, role, by]);
+      // The initial roles together must not give one person both sides of a duty (separation of duties).
+      await checkNoConflict(c, newId, 'SELECT permission_code FROM permission_set_grant WHERE false', []);
       if (roles.includes('member')) await IdentityService.giveMemberId(c, newId);
       await audit(c, { actorType: by ? 'user' : 'system', actorId: by ?? newId, action: 'account.created', entityType: 'app_user', entityId: newId, requestId: meta.requestId, reason, details: { roles, temporaryPassword: temporary } });
       return newId;
@@ -303,7 +345,9 @@ export class IdentityService {
     );
     if (!rows[0]) return null;
     const roles = await this.db.pool.query('SELECT role_code FROM user_role WHERE user_id = $1 ORDER BY role_code', [rows[0].user_id]);
+    const perms = await this.db.pool.query(`SELECT DISTINCT code FROM (${EFFECTIVE_SQL}) e ORDER BY code`, [rows[0].user_id]);
     return {
+      permissions: perms.rows.map((r) => r.code),
       id: rows[0].user_id, email: rows[0].email, displayName: rows[0].display_name, roles: roles.rows.map((r) => r.role_code),
       sessionId: String(rows[0].id), mustChangePassword: rows[0].must_change_password,
     };
@@ -337,6 +381,8 @@ export class IdentityService {
     IdentityService.requireDeveloperFor(by, [role]);
     await this.db.tx(async (c) => {
       await this.target(c, userId, by);
+      await checkNoConflict(c, userId, `SELECT g.permission_code FROM permission_set s JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
+                                           JOIN permission_set_grant g ON g.version_id = v.id WHERE s.role_code = $2`, [role]);
       const res = await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [userId, role, by?.id ?? null]);
       if (role === 'member') await IdentityService.giveMemberId(c, userId);
       if (res.rowCount) await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'role.granted', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason, details: { role } });

@@ -20,7 +20,7 @@ export async function requireAccount(here: string, signIn = '/sign-in'): Promise
 export async function openWorkspace(id: WorkspaceId): Promise<{ account: Account; ws: Workspace; preview: boolean }> {
   const ws = workspace(id);
   const account = await requireAccount(ws.path, ws.signIn);
-  if (canOpen(ws, account.roles)) return { account, ws, preview: false };
+  if (canOpen(ws, account.roles, account.permissions)) return { account, ws, preview: false };
   if (canPreview(ws, account.roles)) return { account, ws, preview: true };
   notFound();
 }

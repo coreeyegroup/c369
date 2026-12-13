@@ -4,6 +4,50 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.5.0] · 2026-12-13 · Agent: Claude
+- **Granular admin permissions (owner point 7, DEC-15).** Built from the structure the owner reviewed:
+  - **Permission catalogue:** 72 permissions named `module.resource.action` across 18 modules (accounts and access,
+    audit, system, members, KYC, customers, catalog, bookings, payments, refunds, suppliers, attribution, plans,
+    earnings, adjustments, payouts, ledger, freelancers, work orders, cases, compliance). Later-phase modules are listed
+    now so sets and conflict rules can be planned; their screens arrive with their phase. No permission exists for
+    enrolment, recruitment or placement money (AGENTS.md §4.2; checked by a test).
+  - **Built-in sets** for the 11 staff roles (Developer, Office administrator, Booking desk, Supplier desk, Support,
+    Compliance, Plan author, Finance preparer, Independent approver, Auditor). Giving a role gives its set, as before.
+  - **Custom sets:** drafted and sent for approval by one person, published only after someone else approves; changes
+    are new versions and the old version stays in force until the change is approved.
+  - **Access requests:** a custom set is given to a person (by Member ID, mobile, email or user ID) only after a
+    second person approves; an optional last day ends access automatically (India time). Removal is immediate.
+  - **Rules:** nobody approves their own set, request or access for themselves (also database CHECKs); power over
+    accounts, access or settings, and changes to Admin/Developer accounts, need a Developer; eight separation-of-duties
+    pairs (prepare/approve payouts, approve/release payouts, draft/approve plans, request/approve refunds,
+    collect/approve KYC, request/approve adjustments, prepare/post journals, change bank details/release payouts) can
+    never be held by one person through any mix of roles and sets. Every step is in the audit log.
+  - **API:** every route now declares `@Public`, `@SignedIn` or `@Can(permission)`; a route without a rule answers
+    403. `/api/auth/me` returns the person's permissions. New `/api/access/*` (catalogue, sets, versions, decisions,
+    assignments, revoke, effective access).
+  - **Admin dashboard:** new panel "Permission sets and access": waiting approvals (your own shown as "someone else
+    must approve"), current access with Remove, request form with last day, all sets with their permissions, new or
+    changed set with permissions grouped by module and an instant conflict warning, and "effective access" showing
+    each permission a person holds and where it comes from. Account controls follow their own permissions. A person
+    with a custom set that includes account, access or audit reading opens the Admin dashboard without an admin role.
+- Migration `0005_permission_sets` (additive): `permission`, `permission_set`, `permission_set_version`,
+  `permission_set_grant`, `access_assignment`. Rolling back to 0.4.0 is safe: 0.4.0 ignores the new tables and keeps
+  checking roles (custom sets then give nothing until 0.5.0 is back).
+- Tests: 49 API tests before review (7 new: catalogue equals the database, permissions on routes, the full custom-set flow,
+  office-admin vs Developer approvals and the self-approval CHECK, separation of duties across sets, roles and
+  requests, versioning and conflict on publish, end dates); 14 browser tests on desktop and mobile (new: Admin drafts a
+  set, Developer approves, Admin requests it for a clerk with a last day, Developer approves, the clerk opens the Admin
+  dashboard and reads the audit log only, effective access, removal closes it again).
+- Not done, waiting for the owner's answers (structure doc): an Owner set above Office admin, region/branch scopes,
+  amount limits, eligible (just-in-time) mode for payout release, required two-step sign-in for approve/release/reveal
+  holders. Also later: periodic access reviews and masked fields with audited reveal (with the Member/KYC screens).
+- Review fixes (Codex): creating an account with conflicting roles is refused; approving a new version of a set
+  follows the same rules as giving it (not if you hold it, a Developer when an Admin/Developer holds it); access past
+  its last day is closed as `expired`, so a new period can be requested; changes to one person's permissions are
+  serialised (advisory lock per person, set row lock), so two concurrent approvals cannot together give both sides of
+  a duty. Tests: 52 API tests (3 new). Also fixed a 30-second-boundary flake in the 0.4.0 two-step sign-in test.
+- Not verified: the real server deploy (owner runs it).
+
 ## [0.4.0] · 2026-12-13 · Agent: Claude
 - **Owner's sign-in decisions (13 Dec, DEC-14):**
   - **Open website.** Browsing never needs an account; the top bar shows "Member login", the footer links Customer

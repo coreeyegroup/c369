@@ -19,8 +19,8 @@ const STAFF_LATER: Record<string, string> = {
 
 export default async function Dashboards() {
   const account = await requireAccount('/dashboard');
-  const mine = WORKSPACES.filter((w) => canOpen(w, account.roles));
-  const others = WORKSPACES.filter((w) => !canOpen(w, account.roles) && canPreview(w, account.roles));
+  const mine = WORKSPACES.filter((w) => canOpen(w, account.roles, account.permissions));
+  const others = WORKSPACES.filter((w) => !canOpen(w, account.roles, account.permissions) && canPreview(w, account.roles));
   const later = [...new Set(account.roles.map((r) => STAFF_LATER[r]).filter(Boolean))];
   return (
     <main>

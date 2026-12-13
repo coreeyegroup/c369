@@ -83,7 +83,7 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(admin.locator('form.create').getByLabel('Administrator', { exact: true })).toHaveCount(0);
   await expect(admin.locator('form.create').getByLabel('Developer', { exact: true })).toHaveCount(0);
   // Search runs on the server across every account.
-  await admin.getByLabel('Find').fill(memberMobile);
+  await admin.getByRole('searchbox', { name: 'Find' }).fill(memberMobile);
   await admin.getByRole('button', { name: 'Search' }).click();
   await expect(admin).toHaveURL(/\?q=/);
   await expect(admin.locator('table.accounts tbody tr')).toHaveCount(1);

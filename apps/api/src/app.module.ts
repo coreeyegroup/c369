@@ -10,7 +10,9 @@ import { OriginCheckMiddleware } from './common/origin.middleware';
 import { RequestContextMiddleware } from './common/request-context.middleware';
 import { DatabaseService } from './db/database.service';
 import { HealthController } from './health/health.controller';
+import { AccessController } from './identity/access.controller';
 import { AccessGuard } from './identity/access.guard';
+import { AccessService } from './identity/access.service';
 import { AccountsController } from './identity/accounts.controller';
 import { AuthController } from './identity/auth.controller';
 import { IdentityService } from './identity/identity.service';
@@ -20,8 +22,8 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController],
-      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService, IdentityService, { provide: APP_GUARD, useClass: AccessGuard }],
+      controllers: [HealthController, AuthController, AccountsController, AccessController],
+      providers: [{ provide: CONFIG, useValue: cfg }, DatabaseService, IdentityService, AccessService, { provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
 

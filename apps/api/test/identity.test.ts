@@ -8,39 +8,9 @@ import { migrate } from '../src/db/migrator';
 import { DatabaseService } from '../src/db/database.service';
 import { IdentityService } from '../src/identity/identity.service';
 import { currentStep, fromBase32, matchTotp, totpAt } from '../src/identity/mfa';
-import { MIGRATIONS, resetDb, skipNoDb, testConfig } from './helpers';
+import { MIGRATIONS, client, resetDb, skipNoDb, testConfig } from './helpers';
 
 const PW = 'a long enough passphrase';
-
-/** A tiny cookie-keeping client for one browser. */
-function client(base: string) {
-  const jar = new Map<string, string>();
-  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
-  return {
-    get cookie() {
-      return cookie();
-    },
-    async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-      const c = cookie();
-      const res = await fetch(`${base}${path}`, {
-        method,
-        headers: { 'content-type': 'application/json', ...(c ? { cookie: c } : {}), ...headers },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      const all = res.headers.getSetCookie();
-      for (const sc of all) {
-        const [pair] = sc.split(';');
-        const i = pair.indexOf('=');
-        const name = pair.slice(0, i);
-        const value = pair.slice(i + 1);
-        if (value) jar.set(name, value);
-        else jar.delete(name);
-      }
-      const text = await res.text();
-      return { status: res.status, body: text ? JSON.parse(text) : null, setCookie: all.join(', ') || null };
-    },
-  };
-}
 
 describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
   let app: INestApplication;
@@ -401,7 +371,8 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const { rows } = await pool.query('SELECT totp_secret FROM app_user WHERE id = $1', [acc.id]);
     assert.ok(!rows[0].totp_secret.includes(setup.body.secret), 'stored encrypted');
     assert.equal((await c.call('POST', '/api/auth/mfa/confirm', { code: '000000' === totpAt(setup.body.secret, currentStep()) ? '111111' : '000000' })).status, 400);
-    const confirm = await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, currentStep()) });
+    const confirmStep = currentStep(); // reused below, so a 30-second boundary between the two calls cannot flip the result
+    const confirm = await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, confirmStep) });
     assert.equal(confirm.status, 200);
     assert.equal(confirm.body.recoveryCodes.length, 10);
     assert.equal((await c.call('GET', '/api/auth/me')).body.mfaEnabled, true);
@@ -413,7 +384,7 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.match(step1.setCookie!, /c369_mfa=.+; Max-Age=300; Path=\/api\/auth; .*HttpOnly; SameSite=Strict/);
     assert.ok(!/c369_session=/.test(step1.setCookie!));
     assert.equal((await d.call('GET', '/api/auth/me')).status, 401);
-    const sameStep = totpAt(setup.body.secret, currentStep());
+    const sameStep = totpAt(setup.body.secret, confirmStep);
     assert.equal((await d.call('POST', '/api/auth/login/code', { code: sameStep })).status, 401, 'the code used to confirm cannot be used again');
     const recovery = confirm.body.recoveryCodes[0];
     const ok = await d.call('POST', '/api/auth/login/code', { code: recovery.toUpperCase() });

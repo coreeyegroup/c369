@@ -4,7 +4,7 @@
  */
 import 'server-only';
 import { cookies } from 'next/headers';
-import { AccountSchema, AccountSummarySchema, AuditEventSchema, RoleCatalogSchema, type Account, type AccountSummary, type AuditEvent, type Role } from '@c369/contracts';
+import { AccountSchema, AccountSummarySchema, AssignmentSchema, AuditEventSchema, PermissionSetSchema, RoleCatalogSchema, type Account, type AccountSummary, type Assignment, type AuditEvent, type PermissionSet, type Role } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
 
@@ -59,6 +59,26 @@ export async function auditLog(limit = 50): Promise<AuditEvent[] | null> {
   try {
     const res = await apiGet(`/api/admin/audit?limit=${limit}`);
     return res.ok ? AuditEventSchema.array().parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Permission sets (built-in and custom); null when this person may not read them or the API failed. */
+export async function permissionSets(): Promise<PermissionSet[] | null> {
+  try {
+    const res = await apiGet('/api/access/sets');
+    return res.ok ? PermissionSetSchema.array().parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Access requests and assignments, newest first; null when not allowed or the API failed. */
+export async function accessAssignments(): Promise<Assignment[] | null> {
+  try {
+    const res = await apiGet('/api/access/assignments');
+    return res.ok ? AssignmentSchema.array().parse(await res.json()) : null;
   } catch {
     return null;
   }

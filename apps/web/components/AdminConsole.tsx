@@ -1,18 +1,19 @@
 /**
  * Accounts, audit log and role catalogue, shared by the Admin and Developer dashboards.
- * What each person may do is decided by the API; the console only hides controls they cannot use.
+ * What each person may do is decided by the API (by permission, DEC-15); the console only hides controls they cannot use.
  */
 import type { Account } from '@c369/contracts';
+import { AccessManager } from './AccessManager';
 import { AccountsManager } from './AccountsManager';
 import { LivePanel } from './Panels';
-import { ACCOUNT_PAGE, accountSummary, adminAccounts, auditLog, roleCatalog } from '../lib/session';
+import { ACCOUNT_PAGE, accessAssignments, accountSummary, adminAccounts, auditLog, permissionSets, roleCatalog } from '../lib/session';
 
 const ist = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 export async function AdminConsole({ account, search = '' }: { account: Account; search?: string }) {
-  const [accounts, summary, roles, events] = await Promise.all([adminAccounts(search), accountSummary(), roleCatalog(), auditLog(50)]);
+  const [accounts, summary, roles, events, sets, assignments] = await Promise.all([adminAccounts(search), accountSummary(), roleCatalog(), auditLog(50), permissionSets(), accessAssignments()]);
   const isDeveloper = account.roles.includes('developer');
-  const canManage = isDeveloper || account.roles.includes('admin');
+  const can = account.permissions ?? [];
   return (
     <>
       {summary && (
@@ -33,11 +34,16 @@ export async function AdminConsole({ account, search = '' }: { account: Account;
       )}
       <LivePanel title="Accounts and roles" wide>
         {accounts ? (
-          <AccountsManager accounts={accounts} search={search} truncated={accounts.length >= ACCOUNT_PAGE} roles={roles} me={account.id} canManage={canManage} isDeveloper={isDeveloper} />
+          <AccountsManager accounts={accounts} search={search} truncated={accounts.length >= ACCOUNT_PAGE} roles={roles} me={account.id} can={can} isDeveloper={isDeveloper} />
         ) : (
           <p className="empty">Your role does not include the account list.</p>
         )}
       </LivePanel>
+      {sets && (
+        <LivePanel title="Permission sets and access" wide>
+          <AccessManager sets={sets} assignments={assignments} accounts={accounts ?? []} me={account.id} can={can} />
+        </LivePanel>
+      )}
       <LivePanel title="Audit log (latest 50)" wide>
         {events === null ? (
           <p className="empty">The audit log could not be loaded, or your role does not include it.</p>
