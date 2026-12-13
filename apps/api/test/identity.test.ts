@@ -135,6 +135,7 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
 
   it('administrators grant and revoke roles with a reason and an audit row, never to themselves', async () => {
     const { account: me, c } = await admin('root@example.com');
+    await ids.createAccount({ email: 'dev0@example.com', displayName: 'Dev zero', password: PW }, ['developer'], null, {}, 'test');
     const target = (await ids.accountByEmail('meera@example.com'))!;
     const g = await c.call('POST', `/api/admin/accounts/${target.id}/roles`, { role: 'booking_operator', reason: 'runs bookings' });
     assert.equal(g.status, 201);
@@ -188,7 +189,69 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const c = client(base);
     await c.call('POST', '/api/auth/login', { email: 'ravi@example.com', password: PW });
     const r = await c.call('GET', '/api/roles');
-    assert.equal(r.body.length, 12);
+    assert.equal(r.body.length, 13);
     assert.deepEqual(r.body.filter((x: { privileged: boolean }) => !x.privileged).map((x: { code: string }) => x.code).sort(), ['customer', 'freelancer', 'member']);
+  });
+
+  it('administrators create staff accounts with a one-time password that works once handed over', async () => {
+    const { c } = await admin('root3@example.com');
+    const r = await c.call('POST', '/api/admin/accounts', { email: 'Ops@Example.com', displayName: 'Ops', roles: ['booking_operator', 'booking_operator'], reason: 'new hire' });
+    assert.equal(r.status, 201);
+    assert.deepEqual(r.body.account.roles, ['booking_operator']);
+    assert.equal(r.body.oneTimePassword.length, 20);
+    const ops = client(base);
+    assert.equal((await ops.call('POST', '/api/auth/login', { email: 'ops@example.com', password: r.body.oneTimePassword })).status, 200);
+    assert.equal((await c.call('POST', '/api/admin/accounts', { email: 'ops@example.com', displayName: 'Again', roles: ['support'], reason: 'dup' })).status, 409);
+    assert.equal((await c.call('POST', '/api/admin/accounts', { email: 'x@example.com', displayName: 'X', roles: [], reason: 'none' })).status, 400);
+    assert.equal((await ops.call('POST', '/api/admin/accounts', { email: 'y@example.com', displayName: 'Y', roles: ['admin'], reason: 'sneaky' })).status, 403);
+  });
+
+  it('the audit log is readable by admin, auditor and compliance only, newest first, with readable names', async () => {
+    const { c } = await admin('root4@example.com');
+    const log = await c.call('GET', '/api/admin/audit?limit=5');
+    assert.equal(log.status, 200);
+    assert.equal(log.body.length, 5);
+    assert.ok(Number(log.body[0].id) > Number(log.body[4].id));
+    const created = (await c.call('GET', '/api/admin/audit?limit=500')).body.find((e: { action: string; entityLabel: string }) => e.action === 'account.created' && e.entityLabel === 'ops@example.com');
+    assert.equal(created.actorEmail, 'root3@example.com');
+    assert.equal(created.reason, 'new hire');
+    const older = await c.call('GET', `/api/admin/audit?limit=2&before=${log.body[4].id}`);
+    assert.ok(older.body.every((e: { id: string }) => Number(e.id) < Number(log.body[4].id)));
+    assert.equal((await c.call('GET', '/api/admin/audit?limit=0')).status, 400);
+    assert.equal((await c.call('GET', '/api/admin/audit?before=1;drop')).status, 400);
+    const cust = client(base);
+    await cust.call('POST', '/api/auth/login', { email: 'ravi@example.com', password: PW });
+    assert.equal((await cust.call('GET', '/api/admin/audit')).status, 403);
+  });
+
+  it('only a Developer manages Admin and Developer roles and accounts; office admins manage everyone else', async () => {
+    const { account: officeAdmin, c: office } = await admin('office@example.com');
+    const dev = await ids.createAccount({ email: 'dev@example.com', displayName: 'Dev', password: PW }, ['developer'], null, {}, 'test');
+    const d = client(base);
+    assert.equal((await d.call('POST', '/api/auth/login', { email: 'dev@example.com', password: PW })).status, 200);
+    const staff = (await ids.accountByEmail('meera@example.com'))!;
+
+    assert.equal((await office.call('POST', `/api/admin/accounts/${staff.id}/roles`, { role: 'admin', reason: 'promote' })).status, 403);
+    assert.equal((await office.call('POST', `/api/admin/accounts/${staff.id}/roles`, { role: 'developer', reason: 'promote' })).status, 403);
+    assert.equal((await office.call('POST', '/api/admin/accounts', { email: 'a2@example.com', displayName: 'A2', roles: ['admin'], reason: 'needs admin' })).status, 403);
+    assert.equal((await office.call('POST', `/api/admin/accounts/${dev.id}/status`, { status: 'disabled', reason: 'left team' })).status, 403);
+    assert.equal((await office.call('POST', `/api/admin/accounts/${staff.id}/roles`, { role: 'support', reason: 'helps customers' })).status, 201);
+
+    const promoted = await d.call('POST', `/api/admin/accounts/${staff.id}/roles`, { role: 'admin', reason: 'office lead' });
+    assert.equal(promoted.status, 201);
+    assert.ok(promoted.body.roles.includes('admin'));
+    assert.equal((await office.call('DELETE', `/api/admin/accounts/${staff.id}/roles/support`, { reason: 'now an admin' })).status, 403, 'an Admin account is the Developer\'s to change');
+    assert.equal((await d.call('POST', `/api/admin/accounts/${officeAdmin.id}/status`, { status: 'disabled', reason: 'left' })).status, 201);
+    assert.equal((await d.call('POST', `/api/admin/accounts/${dev.id}/roles`, { role: 'auditor', reason: 'myself please' })).status, 403, 'no self-grant for developers either');
+    const accounts = await d.call('GET', '/api/admin/accounts');
+    assert.ok(accounts.body.some((a: { email: string }) => a.email === 'dev@example.com'));
+  });
+
+  it('the last active developer cannot be removed or disabled', async () => {
+    const devs = await pool.query(`SELECT r.user_id FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = 'developer' AND u.status = 'active'`);
+    for (const row of devs.rows.slice(1)) await ids.setStatus(null, row.user_id, 'disabled', 'test', {});
+    const last = devs.rows[0].user_id;
+    await assert.rejects(ids.revokeRole(null, last, 'developer', 'test', {}), /last active developer/);
+    await assert.rejects(ids.setStatus(null, last, 'disabled', 'test', {}), /last active developer/);
   });
 });

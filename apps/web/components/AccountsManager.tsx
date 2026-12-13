@@ -1,0 +1,207 @@
+'use client';
+/**
+ * Administration: create accounts, grant and revoke roles, disable and enable accounts.
+ * Every change needs a reason (it goes into the audit log). The API refuses changes to your own account; the screen
+ * hides those controls too, and hides Admin/Developer controls from office admins (only Developers may use them). A new account's one-time password is shown once, to hand over.
+ * Must never: keep the one-time password after it is dismissed, or allow a change without a reason.
+ */
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { TOP_ROLES, type Account, type Role } from '@c369/contracts';
+
+const isTop = (code: string) => (TOP_ROLES as readonly string[]).includes(code);
+
+async function send(method: string, url: string, body: unknown): Promise<{ ok: boolean; data: any }> {
+  try {
+    const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, data };
+  } catch {
+    return { ok: false, data: { message: 'Cannot reach the server. Try again.' } };
+  }
+}
+
+export function AccountsManager({ accounts, roles, me, canManage, isDeveloper }: { accounts: Account[]; roles: Role[]; me: string; canManage: boolean; isDeveloper: boolean }) {
+  const router = useRouter();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const name = (code: string) => roles.find((r) => r.code === code)?.name ?? code;
+
+  async function act(method: string, url: string, body: Record<string, unknown> = {}) {
+    if (reason.trim().length < 3) {
+      setError('Write a reason first (at least 3 characters). It is saved in the audit log.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    const r = await send(method, url, { ...body, reason: reason.trim() });
+    setBusy(false);
+    if (!r.ok) setError(r.data?.message ?? 'The change was refused.');
+    else router.refresh();
+  }
+
+  async function create(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (reason.trim().length < 3) {
+      setError('Write a reason first (at least 3 characters). It is saved in the audit log.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    const r = await send('POST', '/api/admin/accounts', {
+      email: f.get('email'),
+      displayName: f.get('displayName'),
+      roles: f.getAll('roles'),
+      reason: reason.trim(),
+    });
+    setBusy(false);
+    if (!r.ok) return setError(r.data?.message ?? 'The account was not created.');
+    setCreated({ email: r.data.account.email, password: r.data.oneTimePassword });
+    (e.target as HTMLFormElement).reset();
+    router.refresh();
+  }
+
+  const shown = accounts.filter((a) => !filter || `${a.email} ${a.displayName} ${a.roles.join(' ')}`.toLowerCase().includes(filter.toLowerCase()));
+
+  return (
+    <div className="manager">
+      {canManage && (
+        <label className="reason">
+          Reason for changes (saved in the audit log)
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. new booking operator, approved by owner" maxLength={500} />
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {created && (
+        <div className="banner" role="status" data-testid="one-time-password">
+          Account {created.email} created. One-time password, shown only now: <code>{created.password}</code>
+          <button type="button" className="secondary small" onClick={() => setCreated(null)}>
+            I have handed it over
+          </button>
+        </div>
+      )}
+      <label className="filter">
+        Find
+        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="email, name or role" />
+      </label>
+      <table className="accounts">
+        <thead>
+          <tr>
+            <th scope="col">Account</th>
+            <th scope="col">Roles</th>
+            <th scope="col">Status</th>
+            {canManage && <th scope="col">Change</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={4}>No accounts match.</td>
+            </tr>
+          )}
+          {shown.map((a) => {
+            const self = a.id === me;
+            const locked = self || (!isDeveloper && a.roles.some(isTop)); // the API refuses these too
+            const grantable = roles.filter((r) => isDeveloper || !isTop(r.code));
+            const missing = grantable.filter((r) => !a.roles.includes(r.code));
+            return (
+              <tr key={a.id} data-email={a.email}>
+                <td>
+                  {a.displayName}
+                  <br />
+                  <small>{a.email}</small>
+                </td>
+                <td>
+                  {a.roles.length === 0 && <small>none</small>}
+                  {a.roles.map((r) => (
+                    <span key={r} className="chip">
+                      {name(r)}
+                      {canManage && !locked && (
+                        <button type="button" aria-label={`Remove ${name(r)} from ${a.email}`} disabled={busy} onClick={() => act('DELETE', `/api/admin/accounts/${a.id}/roles/${r}`)}>
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </td>
+                <td>{a.status}</td>
+                {canManage && (
+                  <td>
+                    {locked ? (
+                      <small>{self ? 'Your own account: another administrator must change it.' : 'Admin or Developer account: only a Developer can change it.'}</small>
+                    ) : (
+                      <div className="row-actions">
+                        <select aria-label={`Role to give ${a.email}`} defaultValue="" id={`grant-${a.id}`} disabled={busy || missing.length === 0}>
+                          <option value="" disabled>
+                            Give role…
+                          </option>
+                          {missing.map((r) => (
+                            <option key={r.code} value={r.code}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="small"
+                          disabled={busy || missing.length === 0}
+                          onClick={() => {
+                            const el = document.getElementById(`grant-${a.id}`) as HTMLSelectElement;
+                            if (!el.value) return setError('Choose a role to give.');
+                            act('POST', `/api/admin/accounts/${a.id}/roles`, { role: el.value });
+                          }}
+                        >
+                          Give
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary small"
+                          disabled={busy}
+                          onClick={() => act('POST', `/api/admin/accounts/${a.id}/status`, { status: a.status === 'active' ? 'disabled' : 'active' })}
+                        >
+                          {a.status === 'active' ? 'Disable' : 'Enable'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {canManage && (
+        <form onSubmit={create} className="form create">
+          <h3>Create an account</h3>
+          <label>
+            Name
+            <input name="displayName" required maxLength={120} />
+          </label>
+          <label>
+            Email
+            <input name="email" type="email" required maxLength={254} />
+          </label>
+          <fieldset>
+            <legend>Roles</legend>
+            {roles.filter((r) => isDeveloper || !isTop(r.code)).map((r) => (
+              <label key={r.code} className="check">
+                <input type="checkbox" name="roles" value={r.code} /> {r.name}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" disabled={busy}>
+            Create account
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

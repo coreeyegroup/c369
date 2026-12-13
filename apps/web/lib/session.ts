@@ -4,7 +4,7 @@
  */
 import 'server-only';
 import { cookies } from 'next/headers';
-import { AccountSchema, RoleSchema, type Account, type Role } from '@c369/contracts';
+import { AccountSchema, AuditEventSchema, RoleSchema, type Account, type AuditEvent, type Role } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
 
@@ -29,5 +29,25 @@ export async function roleCatalog(): Promise<Role[]> {
     return res.ok ? RoleSchema.array().parse(await res.json()) : [];
   } catch {
     return [];
+  }
+}
+
+/** Accounts for the administration dashboard; null when this person may not list them. */
+export async function adminAccounts(): Promise<Account[] | null> {
+  try {
+    const res = await apiGet('/api/admin/accounts');
+    return res.ok ? AccountSchema.array().parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Latest audit events; null when this person may not read them or the API failed. */
+export async function auditLog(limit = 50): Promise<AuditEvent[] | null> {
+  try {
+    const res = await apiGet(`/api/admin/audit?limit=${limit}`);
+    return res.ok ? AuditEventSchema.array().parse(await res.json()) : null;
+  } catch {
+    return null;
   }
 }

@@ -44,6 +44,9 @@ export default async function Home() {
           </tbody>
         </table>
       </section>
+      <p className="links">
+        <a href="/sign-in">Sign in</a> · <a href="/register">Create an account</a> · <a href="/member/sign-in">Member sign-in</a>
+      </p>
       <footer>Times are stored in UTC and shown in Asia/Kolkata.</footer>
     </main>
   );

@@ -1,6 +1,8 @@
 /**
  * Accounts, sign-in, sessions and role grants (build plan Phase 1).
  * Rules: self-registration creates a Customer only; staff roles are granted by an administrator, never to themselves;
+ * only a Developer (or the server command line) grants or removes Admin/Developer or changes an Admin's or Developer's
+ * account (office-staff admins manage everyone else);
  * five wrong passwords lock the account for 15 minutes; every grant, revoke, status change and sign-in is audited in the
  * same transaction; sessions are random 256-bit tokens of which only a SHA-256 is stored.
  * Must never: reveal whether an email exists, return password hashes, or let anyone raise their own access.
@@ -9,7 +11,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import type { Account, RegisterInput, Role, RoleCode } from '@c369/contracts';
+import { TOP_ROLES, type Account, type AuditEvent, type RegisterInput, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
 import { DUMMY_HASH, hashPassword, needsRehash, verifyPassword } from './password';
@@ -68,7 +70,8 @@ export class IdentityService {
   }
 
   /** Creates an account. `by` null = self-registration or the server command line. */
-  async createAccount(input: RegisterInput, roles: RoleCode[], by: string | null, meta: RequestMeta, reason?: string): Promise<Account> {
+  async createAccount(input: RegisterInput, roles: RoleCode[], by: string | null, meta: RequestMeta, reason?: string, actor?: Principal): Promise<Account> {
+    if (actor) IdentityService.requireDeveloperFor(actor, roles);
     const hash = await hashPassword(input.password);
     const id = await this.db.tx(async (c) => {
       const exists = await c.query('SELECT 1 FROM app_user WHERE email = $1', [input.email]);
@@ -143,15 +146,27 @@ export class IdentityService {
     });
   }
 
-  private async target(c: PoolClient, userId: string): Promise<void> {
+  /** Locks the target account and enforces the Developer-above-Admin rule for the actor (null = command line). */
+  private async target(c: PoolClient, userId: string, by: Principal | null): Promise<void> {
     const { rowCount } = await c.query('SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
     if (!rowCount) throw new NotFoundException('Account not found.');
+    if (by && !by.roles.includes('developer')) {
+      const top = await c.query('SELECT 1 FROM user_role WHERE user_id = $1 AND role_code = ANY($2)', [userId, TOP_ROLES]);
+      if (top.rowCount) throw new ForbiddenException('Only a Developer can change an Admin or Developer account.');
+    }
+  }
+
+  private static requireDeveloperFor(by: Principal | null, roles: RoleCode[]): void {
+    if (by && !by.roles.includes('developer') && roles.some((r) => (TOP_ROLES as readonly string[]).includes(r))) {
+      throw new ForbiddenException('Only a Developer can grant or remove the Admin and Developer roles.');
+    }
   }
 
   async grantRole(by: Principal | null, userId: string, role: RoleCode, reason: string, meta: RequestMeta): Promise<Account> {
     if (by && by.id === userId) throw new ForbiddenException('Nobody can grant a role to themselves. Ask another administrator.');
+    IdentityService.requireDeveloperFor(by, [role]);
     await this.db.tx(async (c) => {
-      await this.target(c, userId);
+      await this.target(c, userId, by);
       const res = await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [userId, role, by?.id ?? null]);
       if (res.rowCount) await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'role.granted', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason, details: { role } });
     });
@@ -160,11 +175,12 @@ export class IdentityService {
 
   async revokeRole(by: Principal | null, userId: string, role: RoleCode, reason: string, meta: RequestMeta): Promise<Account> {
     if (by && by.id === userId) throw new ForbiddenException('Nobody can change their own roles. Ask another administrator.');
+    IdentityService.requireDeveloperFor(by, [role]);
     await this.db.tx(async (c) => {
-      await this.target(c, userId);
-      if (role === 'admin') {
-        const { rows } = await c.query(`SELECT count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = 'admin' AND u.status = 'active' AND r.user_id <> $1`, [userId]);
-        if (rows[0].n === 0) throw new ConflictException('This is the last active administrator.');
+      await this.target(c, userId, by);
+      if (role === 'admin' || role === 'developer') {
+        const { rows } = await c.query(`SELECT count(*)::int AS n FROM user_role r JOIN app_user u ON u.id = r.user_id WHERE r.role_code = $2 AND u.status = 'active' AND r.user_id <> $1`, [userId, role]);
+        if (rows[0].n === 0) throw new ConflictException(role === 'admin' ? 'This is the last active administrator.' : 'This is the last active developer.');
       }
       const res = await c.query('DELETE FROM user_role WHERE user_id = $1 AND role_code = $2', [userId, role]);
       if (res.rowCount) await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'role.revoked', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason, details: { role } });
@@ -176,7 +192,16 @@ export class IdentityService {
   async setStatus(by: Principal | null, userId: string, status: 'active' | 'disabled', reason: string, meta: RequestMeta): Promise<Account> {
     if (by && by.id === userId) throw new ForbiddenException('Nobody can change the status of their own account.');
     await this.db.tx(async (c) => {
-      await this.target(c, userId);
+      await this.target(c, userId, by);
+      if (status === 'disabled') {
+        const { rows } = await c.query(
+          `SELECT r.role_code FROM user_role r WHERE r.user_id = $1 AND r.role_code = ANY($2)
+             AND NOT EXISTS (SELECT 1 FROM user_role o JOIN app_user u ON u.id = o.user_id
+                              WHERE o.role_code = r.role_code AND u.status = 'active' AND o.user_id <> $1)`,
+          [userId, TOP_ROLES],
+        );
+        if (rows.length) throw new ConflictException(`This is the last active ${rows[0].role_code === 'admin' ? 'administrator' : 'developer'}.`);
+      }
       await c.query('UPDATE app_user SET status = $2, updated_at = now() WHERE id = $1', [userId, status]);
       if (status === 'disabled') await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
       await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: `account.${status}`, entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason });
@@ -184,11 +209,29 @@ export class IdentityService {
     return (await this.account(userId))!;
   }
 
+  /** Recent audit events, newest first, with the acting and affected account's email for reading. */
+  async auditLog(limit: number, before?: string): Promise<AuditEvent[]> {
+    const { rows } = await this.db.pool.query(
+      `SELECT e.id::text, e.occurred_at, e.actor_type, a.email AS actor_email, e.action, e.entity_type, e.entity_id,
+              t.email AS entity_label, e.reason, e.details
+         FROM audit_event e
+         LEFT JOIN app_user a ON a.id::text = e.actor_id
+         LEFT JOIN app_user t ON e.entity_type = 'app_user' AND t.id::text = e.entity_id
+        WHERE ($2::bigint IS NULL OR e.id < $2::bigint)
+        ORDER BY e.id DESC LIMIT $1`,
+      [limit, before ?? null],
+    );
+    return rows.map((r) => ({
+      id: r.id, occurredAt: r.occurred_at.toISOString(), actorType: r.actor_type, actorEmail: r.actor_email, action: r.action,
+      entityType: r.entity_type, entityId: r.entity_id, entityLabel: r.entity_label, reason: r.reason, details: r.details,
+    }));
+  }
+
   /** Server command line only: set a new password, clear the lock and end every session. */
   async resetPassword(userId: string, password: string, reason: string): Promise<void> {
     const hash = await hashPassword(password);
     await this.db.tx(async (c) => {
-      await this.target(c, userId);
+      await this.target(c, userId, null);
       await c.query('UPDATE app_user SET password_hash = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [userId, hash]);
       await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
       await audit(c, { actorType: 'system', action: 'account.password_reset', entityType: 'app_user', entityId: userId, reason });

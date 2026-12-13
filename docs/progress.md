@@ -3,7 +3,7 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
-## Current: v0.2.0 · Phase 1 (engineering foundation), second slice
+## Current: v0.3.0 · Phase 1 (engineering foundation), third slice
 
 | Build-plan item (Phase 1) | Status | Evidence |
 |---|---|---|
@@ -11,6 +11,7 @@ Never report a higher step than the evidence shows.
 | Health/readiness, PostgreSQL connection, migrations, logs with request ids | implemented, verified locally | `apps/api/test/*.test.ts` (12 tests, real PostgreSQL 16) |
 | Seeded demo roles | implemented | `server-admin.sh seed-demo` / `npm run users -- seed-demo` (refused in production) |
 | Sign-in, sessions, roles, record authorization | implemented, verified locally | `apps/api/test/identity.test.ts`, `e2e/account.spec.ts` |
+| Dashboards: Developer, Admin, Member (+ Customer, Freelancer) with separate sign-in pages | implemented, verified locally | `e2e/dashboards.spec.ts` |
 | MFA for privileged roles (required before production use of staff roles) | not started | next task |
 | CI: type checks, unit + PostgreSQL integration tests, build, smoke, browser smoke | implemented | `.github/workflows/ci.yml` |
 | Separate local / test / staging / production data and credentials | partly: local + test databases; production on server | staging not set up |
@@ -28,6 +29,8 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 4. Phase 1 exit review, then Phase 2 (tour catalog, departures, quote and hold).
 
 ## Hand-over notes
+- 0.3.0 (Claude): dashboards per the owner's definition. Later-phase panels list their phase; give the owner's own account
+  the Developer role with `server-admin.sh grant <email> developer`.
 - 0.2.0 (Claude): identity and access. Staff roles can be granted, but MFA is not built yet: grant staff roles only to
   people who need them until 0.3.0.
 - 0.1.0 (Claude): foundation and deploy workflow. Not verified on core-node yet; first run commands are in `docs/DEPLOY.md`.

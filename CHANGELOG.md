@@ -4,6 +4,35 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.3.0] · 2026-12-13 · Agent: Claude
+- **Three dashboards as the owner defined them** (owner, 13 Dec: "1. developer login: super admin … 2. admin login:
+  with control login (office staff) 3. member login: website login page, member login page"):
+  - **Developer** (`/developer`, sign-in `/developer/sign-in`): system status (web, API, database, schema), links to every
+    dashboard and sign-in page, every account and role including Admin and Developer, the audit log, and planned panels
+    (staff MFA, background jobs, backups).
+  - **Admin** (`/admin`, sign-in `/admin/sign-in`): office staff controls. Create accounts (one-time password shown once to
+    hand over), give and remove roles, disable and enable accounts, find accounts, audit log (latest 50, IST times),
+    role catalogue; planned panels for travel operations (Phase 2–3), Commission Control Center (5), approval queue
+    (5–6), finance (6) and grievance cases (4–6).
+  - **Member** (`/member`, sign-in `/member/sign-in`, separate from the website sign-in `/sign-in`): status plus every
+    Member workspace panel from the blueprint (enrolment and agreement, approved offers, link and code, attributed
+    bookings, earnings, adjustments, payout statements, disputes) with the phase that brings each; the retail-only
+    earnings rule is stated on the page.
+  - Customer and Freelancer dashboards are kept (`/customer`, `/freelancer`) with their blueprint panels; `/dashboard`
+    lists the dashboards an account can open. Each sign-in page refuses accounts without that dashboard's role.
+- **Developer role above Admin** (migration `0003_developer_role`, DEC-13): only a Developer, or the server command line,
+  grants or removes Admin and Developer and changes an Admin's or Developer's account. Office admins manage everyone
+  else. Nobody changes their own roles; the last active Admin and the last active Developer cannot be removed or
+  disabled. Developers may open every dashboard (as a preview when they lack the role); Admins every one but Developer.
+- **API:** `POST /api/admin/accounts` (create with roles and a reason; returns the one-time password once),
+  `GET /api/admin/audit?limit=&before=` (Developer, Admin, Auditor, Compliance).
+- **Tests:** 31 API tests (4 new: create with one-time password, audit log access and paging, the Developer/Admin
+  hierarchy, last Developer), 8 browser tests on desktop and mobile (new: Developer creates an Admin and a Member from the
+  website, each signs in on their own page and lands on their dashboard, Admin cannot change the Developer or grant
+  Admin, Member and Customer get 404 on staff pages, a Customer is refused on the Member sign-in page).
+- Not done yet: MFA for staff roles (next), "view as" another account (proposal below), live data in later-phase panels.
+- Proposal (not built): read-only, audited "view as" for Developers to see exactly what one account sees; Phase 1 or 2.
+
 ## [0.2.0] · 2026-12-13 · Agent: Claude
 - **Sign-in, sessions and roles** (build plan Phase 1). Migration `0002_identity`: `role` (12 roles: the Phase 1 list
   plus supplier operator, compliance and administrator from the original brief), `app_user`, `user_role`,

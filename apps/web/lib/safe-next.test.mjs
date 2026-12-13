@@ -7,6 +7,6 @@ test('safeNext keeps same-site paths and refuses everything else', () => {
   assert.equal(safeNext('/account?tab=roles#x'), '/account?tab=roles#x');
   assert.equal(safeNext('/'), '/');
   for (const bad of [null, '', 'account', 'https://evil.example', '//evil.example', '/\\evil.example', '\\\\evil.example', 'javascript:alert(1)', '/\t/evil.example']) {
-    assert.equal(safeNext(bad), '/account', String(bad));
+    assert.equal(safeNext(bad), '/dashboard', String(bad));
   }
 });

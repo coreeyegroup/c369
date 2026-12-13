@@ -58,7 +58,10 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           (cd apps/web && npx next start -H 127.0.0.1 -p 3100 > ../../web.log 2>&1 &)
           node scripts/smoke.mjs --web http://127.0.0.1:3100 --api http://127.0.0.1:4100 --wait 60 || { cat api.log web.log; exit 1; }
-      - name: Browser smoke test (Playwright, desktop and mobile)
+      - name: Browser tests (Playwright, desktop and mobile)
+        env:
+          DATABASE_URL: postgresql://c369:c369@127.0.0.1:5432/c369_test
+          APP_ENV: ci
         run: |
           npx playwright install --with-deps chromium
           npx playwright test || { cat api.log web.log; exit 1; }

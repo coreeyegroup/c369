@@ -52,7 +52,10 @@ bash scripts/server-admin.sh disable someone@example.com
 ```
 
 Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
-finance_preparer, independent_approver, auditor, admin. Every change is recorded in `audit_event`.
+finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
+or remove admin and developer from the website.
+
+Sign-in pages: website `/sign-in`, Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`. Every change is recorded in `audit_event`.
 
 ## Check
 
