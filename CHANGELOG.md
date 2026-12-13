@@ -23,14 +23,16 @@ Rules: `AGENTS.md`.
     --set-password` (the password is typed at the prompt, so it is never in the repository or shell history).
 - Migration `0004_sign_in_options` (additive): username, mobile, member_code, must_change_password, TOTP columns,
   `mfa_recovery_code`, `login_challenge`; email becomes optional.
-- Tests: 41 API tests (7 new: identifier parsing, sign-in by every identifier and 6-character minimum, Member IDs,
+- Tests: 42 API tests (8 new: stale code step after password change, identifier parsing, sign-in by every identifier and 6-character minimum, Member IDs,
   temporary passwords, RFC 6238 test vectors, two-step sign-in end to end, code failures lock); 12 browser tests on
   desktop and mobile (new: open website, two-step sign-in, forced password change, Member sign-in by mobile and by
   Member ID). Verified on the simulated server: see docs/progress.md.
 - Not done: SMS codes (needs a paid SMS provider; ask first), guest checkout (Phase 2), granular admin permissions
   (structure proposed separately, build next).
-- Rollback to 0.3.0: accounts without an email (user ID or mobile only) cannot use 0.3.0's screens; email-based
-  accounts keep working.
+- Rollback to 0.3.0: 0.3.0's account list fails when any account has no email; docs/DEPLOY.md ("Roll back") gives the
+  steps to run first. Existing Members get Member IDs in the migration (oldest first).
+- Review fixes (Codex): a code step started before a password change or reset can no longer finish; Member ID
+  backfill; rollback steps documented.
 
 ## [0.3.0] · 2026-12-13 · Agent: Claude
 - **Three dashboards as the owner defined them** (owner, 13 Dec: "1. developer login: super admin … 2. admin login:

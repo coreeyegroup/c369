@@ -23,6 +23,12 @@ CREATE UNIQUE INDEX app_user_member_code_key ON app_user (member_code);
 -- Member IDs are never reused, even when the Member role is removed.
 CREATE SEQUENCE member_code_seq START 1;
 
+-- Existing Members get their IDs now, oldest first.
+UPDATE app_user u SET member_code = 'M' || lpad(nextval('member_code_seq')::text, 6, '0')
+  FROM (SELECT x.id FROM app_user x WHERE EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = x.id AND r.role_code = 'member')
+         ORDER BY x.created_at, x.id) m
+ WHERE u.id = m.id;
+
 -- Recovery codes for two-step sign-in: only a SHA-256 is stored; each works once.
 CREATE TABLE mfa_recovery_code (
   user_id    uuid NOT NULL REFERENCES app_user (id),

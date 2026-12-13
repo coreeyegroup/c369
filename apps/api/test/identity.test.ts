@@ -441,6 +441,24 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.deepEqual(audit.rows.map((r) => r.action), ['mfa.setup_started', 'mfa.enabled', 'mfa.disabled', 'mfa.setup_started', 'mfa.reset']);
   });
 
+  it('a code step started before a password change or reset cannot finish afterwards', async () => {
+    const acc = await ids.createAccount({ email: 'stale@example.com', displayName: 'S', password: PW }, ['customer'], null, {}, 'test');
+    const c = client(base);
+    await c.call('POST', '/api/auth/login', { login: 'stale@example.com', password: PW });
+    const setup = await c.call('POST', '/api/auth/mfa/setup');
+    await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, currentStep()) });
+    const confirmCodes = await pool.query('SELECT count(*)::int AS n FROM mfa_recovery_code WHERE user_id = $1', [acc.id]);
+    assert.equal(confirmCodes.rows[0].n, 10);
+    const attacker = client(base);
+    assert.deepEqual((await attacker.call('POST', '/api/auth/login', { login: 'stale@example.com', password: PW })).body, { mfaRequired: true });
+    assert.equal((await c.call('POST', '/api/auth/password', { currentPassword: PW, newPassword: 'brand new pw' })).status, 200);
+    assert.equal((await attacker.call('POST', '/api/auth/login/code', { code: totpAt(setup.body.secret, currentStep() + 1) })).status, 401);
+    const again = client(base);
+    await again.call('POST', '/api/auth/login', { login: 'stale@example.com', password: 'brand new pw' });
+    await ids.resetPassword(acc.id, 'temporary1', 'test');
+    assert.equal((await again.call('POST', '/api/auth/login/code', { code: totpAt(setup.body.secret, currentStep() + 1) })).status, 401);
+  });
+
   it('wrong authenticator codes count towards the account lock', async () => {
     const acc = await ids.createAccount({ email: 'codelock@example.com', displayName: 'CL', password: PW }, ['customer'], null, {}, 'test');
     const c = client(base);

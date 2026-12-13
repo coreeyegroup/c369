@@ -411,6 +411,7 @@ export class IdentityService {
       await this.target(c, userId, by);
       await c.query('UPDATE app_user SET password_hash = $2, must_change_password = true, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [userId, hash]);
       await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await c.query('UPDATE login_challenge SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
       await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'account.password_reset', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason });
     });
   }
@@ -431,6 +432,7 @@ export class IdentityService {
       );
       if (!res.rowCount) throw new ConflictException('Your password was changed somewhere else just now. Sign in again.');
       await c.query('UPDATE user_session SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND id <> $2', [p.id, p.sessionId]);
+      await c.query('UPDATE login_challenge SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [p.id]); // a code step started with the old password ends
       await audit(c, { actorType: 'user', actorId: p.id, action: 'account.password_changed', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
     });
     return (await this.account(p.id))!;

@@ -92,6 +92,11 @@ remove the Developer role from every account (`bash scripts/server-admin.sh list
 `bash scripts/server-admin.sh revoke <email> developer`; keep at least one Admin), then roll back. Under 0.2.0 the role
 list on the account page is empty because of the new Developer row; that is cosmetic and goes away on the next deploy.
 
+**Rolling back below 0.4.0** (to 0.3.0): 0.3.0 expects every account to have an email. While 0.4.0 is still live, check
+`bash scripts/server-admin.sh list` for accounts shown by user ID or mobile only (such as `admin.c369`); give each an
+email or disable them first, and keep an email-based Developer or Admin to sign in with. Otherwise 0.3.0's account list
+fails to load. From 0.4.0 on, screens accept accounts without an email.
+
 ## Restore the database (only when data itself must go back)
 
 ```
