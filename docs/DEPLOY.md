@@ -42,20 +42,31 @@ notes say a new install step was added, run `bash scripts/server-install.sh` bef
 
 ## Accounts
 
+`<login>` is an email, mobile number, user ID (like `admin.c369`) or Member ID.
+
 ```
-bash scripts/server-admin.sh create you@example.com "Your Name" admin   # first administrator; password shown once
+bash scripts/server-admin.sh create admin.c369 "Developer" developer --set-password   # asks for the password (not shown)
+bash scripts/server-admin.sh create you@example.com "Your Name" admin                 # generated password shown once
 bash scripts/server-admin.sh list
-bash scripts/server-admin.sh grant someone@example.com booking_operator
-bash scripts/server-admin.sh revoke someone@example.com booking_operator
-bash scripts/server-admin.sh reset-password someone@example.com          # new password shown once; sessions end
-bash scripts/server-admin.sh disable someone@example.com
+bash scripts/server-admin.sh grant <login> booking_operator
+bash scripts/server-admin.sh revoke <login> booking_operator
+bash scripts/server-admin.sh reset-password <login> [--set-password]                  # temporary password; sessions end
+bash scripts/server-admin.sh reset-2fa <login>                                        # lost phone: two-step sign-in off
+bash scripts/server-admin.sh disable <login>
 ```
+
+Passwords set here are temporary: they must be changed at the first sign-in (add `--no-forced-change` after
+`--set-password` to skip that). Minimum length 6.
 
 Roles: customer, member, freelancer, booking_operator, supplier_operator, support, compliance, plan_author,
 finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
 or remove admin and developer from the website.
 
-Sign-in pages: website `/sign-in`, Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`. Every change is recorded in `audit_event`.
+Sign-in pages: Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`, optional
+customer account `/sign-in`. The website itself needs no sign-in. Every change is recorded in `audit_event`.
+
+`/etc/c369/secrets.env` holds the database password and `DATA_KEY` (encrypts two-step sign-in secrets). Back it up;
+if `DATA_KEY` is lost, run `reset-2fa` for accounts that used two-step sign-in.
 
 ## Check
 

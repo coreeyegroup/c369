@@ -85,3 +85,7 @@ table.audit td:first-child { white-space: nowrap; }
 table.accounts th, table.accounts td { padding: 6px 8px; }
 .manager form.filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .manager .hint { margin: 0; font-size: 13px; color: var(--muted); }
+footer.site { max-width: 960px; margin: 32px auto 16px; padding: 0 16px; }
+.panel { margin-top: 24px; }
+ul.codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 16px; }
+.member-id { color: var(--muted); }

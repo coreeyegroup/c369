@@ -2,8 +2,7 @@
  * Dashboard home: the dashboards this account can open. Everyone signed in has the Customer dashboard.
  */
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { currentAccount } from '../../lib/session';
+import { requireAccount } from '../../lib/guard';
 import { WORKSPACES, canOpen, canPreview } from '../../lib/workspaces';
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +18,7 @@ const STAFF_LATER: Record<string, string> = {
 };
 
 export default async function Dashboards() {
-  const account = await currentAccount();
-  if (!account) redirect('/sign-in?next=/dashboard');
+  const account = await requireAccount('/dashboard');
   const mine = WORKSPACES.filter((w) => canOpen(w, account.roles));
   const others = WORKSPACES.filter((w) => !canOpen(w, account.roles) && canPreview(w, account.roles));
   const later = [...new Set(account.roles.map((r) => STAFF_LATER[r]).filter(Boolean))];

@@ -2,32 +2,42 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
-import { AccountSchema, RoleCatalogSchema } from '@c369/contracts';
+import { AccountSchema, RoleCatalogSchema, classifyLogin, normaliseMobile } from '@c369/contracts';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { DatabaseService } from '../src/db/database.service';
 import { IdentityService } from '../src/identity/identity.service';
+import { currentStep, fromBase32, matchTotp, totpAt } from '../src/identity/mfa';
 import { MIGRATIONS, resetDb, skipNoDb, testConfig } from './helpers';
 
 const PW = 'a long enough passphrase';
 
 /** A tiny cookie-keeping client for one browser. */
 function client(base: string) {
-  let cookie = '';
+  const jar = new Map<string, string>();
+  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
   return {
     get cookie() {
-      return cookie;
+      return cookie();
     },
     async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+      const c = cookie();
       const res = await fetch(`${base}${path}`, {
         method,
-        headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+        headers: { 'content-type': 'application/json', ...(c ? { cookie: c } : {}), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const set = res.headers.get('set-cookie');
-      if (set) cookie = set.split(';')[0].endsWith('=') ? '' : set.split(';')[0];
+      const all = res.headers.getSetCookie();
+      for (const sc of all) {
+        const [pair] = sc.split(';');
+        const i = pair.indexOf('=');
+        const name = pair.slice(0, i);
+        const value = pair.slice(i + 1);
+        if (value) jar.set(name, value);
+        else jar.delete(name);
+      }
       const text = await res.text();
-      return { status: res.status, body: text ? JSON.parse(text) : null, setCookie: set };
+      return { status: res.status, body: text ? JSON.parse(text) : null, setCookie: all.join(', ') || null };
     },
   };
 }
@@ -292,6 +302,159 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const cust = client(base);
     await cust.call('POST', '/api/auth/login', { email: 'ravi@example.com', password: PW });
     assert.equal((await cust.call('GET', '/api/admin/accounts/summary')).status, 403);
+  });
+
+  it('recognises Member IDs, mobile numbers, emails and user IDs typed in one box', () => {
+    assert.equal(normaliseMobile('98765 43210'), '+919876543210');
+    assert.equal(normaliseMobile('098765-43210'), '+919876543210');
+    assert.equal(normaliseMobile('+91 98765 43210'), '+919876543210');
+    assert.equal(normaliseMobile('919876543210'), '+919876543210');
+    assert.equal(normaliseMobile('+1 (415) 555-0100'), '+14155550100');
+    assert.equal(normaliseMobile('12345'), null);
+    assert.deepEqual(classifyLogin(' m000012 '), { kind: 'memberId', value: 'M000012' });
+    assert.deepEqual(classifyLogin('Admin.C369'), { kind: 'username', value: 'admin.c369' });
+    assert.deepEqual(classifyLogin('A@B.in'), { kind: 'email', value: 'a@b.in' });
+    assert.equal(classifyLogin('no spaces allowed')?.kind, undefined);
+  });
+
+  it('signs in with user ID, mobile number, Member ID or email; 6 characters is the shortest password', async () => {
+    const c = client(base);
+    assert.equal((await c.call('POST', '/api/auth/register', { mobile: '98450 12345', displayName: 'Short', password: '12345' })).status, 400);
+    const reg = await c.call('POST', '/api/auth/register', { mobile: '98450 12345', displayName: 'Mobile only', password: '123456' });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.body.mobile, '+919845012345');
+    assert.equal(reg.body.email, null);
+    assert.equal((await c.call('POST', '/api/auth/register', { mobile: '+91 98450-12345', displayName: 'Again', password: '123456' })).status, 409);
+    assert.equal((await c.call('POST', '/api/auth/register', { displayName: 'Nothing', password: '123456' })).status, 400);
+
+    const u = await ids.createAccount({ username: 'ops.desk', email: 'desk@example.com', mobile: '+919000000001', displayName: 'Desk', password: 'coreeye' }, ['member'], null, {}, 'test');
+    assert.match(u.memberId!, /^M\d{6}$/);
+    for (const login of ['ops.desk', 'OPS.DESK', '90000 00001', '+919000000001', 'desk@example.com', u.memberId!.toLowerCase()]) {
+      const r = await client(base).call('POST', '/api/auth/login', { login, password: 'coreeye' });
+      assert.equal(r.status, 200, login);
+      assert.equal(r.body.id, u.id);
+    }
+    const unknown = await client(base).call('POST', '/api/auth/login', { login: 'M999999', password: 'coreeye' });
+    const nonsense = await client(base).call('POST', '/api/auth/login', { login: 'not an id!', password: 'coreeye' });
+    assert.equal(unknown.status, 401);
+    assert.deepEqual(nonsense.body, unknown.body);
+  });
+
+  it('Member IDs are given with the Member role, once, and never reused', async () => {
+    const a = await ids.createAccount({ email: 'later.member@example.com', displayName: 'Later', password: PW }, ['customer'], null, {}, 'test');
+    assert.equal(a.memberId, null);
+    const granted = await ids.grantRole(null, a.id, 'member', 'joins', {});
+    assert.match(granted.memberId!, /^M\d{6}$/);
+    await ids.revokeRole(null, a.id, 'member', 'leaves', {});
+    const again = await ids.grantRole(null, a.id, 'member', 'rejoins', {});
+    assert.equal(again.memberId, granted.memberId);
+    const other = await ids.createAccount({ email: 'next.member@example.com', displayName: 'Next', password: PW }, ['member'], null, {}, 'test');
+    assert.ok(Number(other.memberId!.slice(1)) > Number(granted.memberId!.slice(1)));
+  });
+
+  it('a temporary password allows only "me" and a password change; the change ends other sessions', async () => {
+    const { c } = await admin('root6@example.com');
+    const made = await c.call('POST', '/api/admin/accounts', { username: 'temp.staff', displayName: 'Temp', roles: ['support'], reason: 'new hire' });
+    assert.equal(made.status, 201);
+    assert.equal(made.body.account.mustChangePassword, true);
+    const t = client(base);
+    const other = client(base);
+    assert.equal((await t.call('POST', '/api/auth/login', { login: 'temp.staff', password: made.body.oneTimePassword })).body.mustChangePassword, true);
+    await other.call('POST', '/api/auth/login', { login: 'temp.staff', password: made.body.oneTimePassword });
+    assert.equal((await t.call('GET', '/api/auth/me')).status, 200);
+    const blocked = await t.call('GET', `/api/accounts/${made.body.account.id}`);
+    assert.equal(blocked.status, 403);
+    assert.match(blocked.body.message, /temporary password/);
+    assert.equal((await t.call('POST', '/api/auth/password', { currentPassword: 'wrong', newPassword: 'newpass1' })).status, 403);
+    assert.equal((await t.call('POST', '/api/auth/password', { currentPassword: made.body.oneTimePassword, newPassword: '12345' })).status, 400);
+    const changed = await t.call('POST', '/api/auth/password', { currentPassword: made.body.oneTimePassword, newPassword: 'newpass1' });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.body.mustChangePassword, false);
+    assert.equal((await t.call('GET', `/api/accounts/${made.body.account.id}`)).status, 200);
+    assert.equal((await other.call('GET', '/api/auth/me')).status, 401, 'the other session ended');
+
+    const reset = await c.call('POST', `/api/admin/accounts/${made.body.account.id}/password-reset`, { reason: 'forgot it' });
+    assert.equal(reset.status, 201);
+    assert.equal((await t.call('GET', '/api/auth/me')).status, 401, 'reset ends sessions');
+    const again = await client(base).call('POST', '/api/auth/login', { login: 'temp.staff', password: reset.body.oneTimePassword });
+    assert.equal(again.body.mustChangePassword, true);
+  });
+
+  it('TOTP matches RFC 6238 test vectors', () => {
+    // RFC 6238 Appendix B, SHA-1 secret "12345678901234567890"; 8-digit values there, last 6 digits here.
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    assert.equal(fromBase32(secret).toString(), '12345678901234567890');
+    assert.equal(totpAt(secret, Math.floor(59 / 30)), '287082');
+    assert.equal(totpAt(secret, Math.floor(1111111109 / 30)), '081804');
+    assert.equal(totpAt(secret, Math.floor(1234567890 / 30)), '005924');
+    assert.equal(matchTotp(secret, totpAt(secret, currentStep() + 2)), null, 'two steps away is refused');
+  });
+
+  it('optional two-step sign-in: setup, code at sign-in, no reuse, recovery codes once, turn off, staff reset', async () => {
+    const acc = await ids.createAccount({ email: 'twostep@example.com', displayName: 'Two', password: PW }, ['customer'], null, {}, 'test');
+    const c = client(base);
+    await c.call('POST', '/api/auth/login', { login: 'twostep@example.com', password: PW });
+    const setup = await c.call('POST', '/api/auth/mfa/setup');
+    assert.equal(setup.status, 200);
+    assert.match(setup.body.otpauthUrl, /^otpauth:\/\/totp\/Connect369%3Atwostep%40example\.com\?secret=[A-Z2-7]{32}&issuer=Connect369/);
+    assert.match(setup.body.qrDataUrl, /^data:image\/png;base64,/);
+    const { rows } = await pool.query('SELECT totp_secret FROM app_user WHERE id = $1', [acc.id]);
+    assert.ok(!rows[0].totp_secret.includes(setup.body.secret), 'stored encrypted');
+    assert.equal((await c.call('POST', '/api/auth/mfa/confirm', { code: '000000' === totpAt(setup.body.secret, currentStep()) ? '111111' : '000000' })).status, 400);
+    const confirm = await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, currentStep()) });
+    assert.equal(confirm.status, 200);
+    assert.equal(confirm.body.recoveryCodes.length, 10);
+    assert.equal((await c.call('GET', '/api/auth/me')).body.mfaEnabled, true);
+
+    // Sign-in now needs the code; the password alone gives no session.
+    const d = client(base);
+    const step1 = await d.call('POST', '/api/auth/login', { login: 'twostep@example.com', password: PW });
+    assert.deepEqual(step1.body, { mfaRequired: true });
+    assert.match(step1.setCookie!, /c369_mfa=.+; Max-Age=300; Path=\/api\/auth; .*HttpOnly; SameSite=Strict/);
+    assert.ok(!/c369_session=/.test(step1.setCookie!));
+    assert.equal((await d.call('GET', '/api/auth/me')).status, 401);
+    const sameStep = totpAt(setup.body.secret, currentStep());
+    assert.equal((await d.call('POST', '/api/auth/login/code', { code: sameStep })).status, 401, 'the code used to confirm cannot be used again');
+    const recovery = confirm.body.recoveryCodes[0];
+    const ok = await d.call('POST', '/api/auth/login/code', { code: recovery.toUpperCase() });
+    assert.equal(ok.status, 200);
+    assert.equal((await d.call('GET', '/api/auth/me')).status, 200);
+    const e = client(base);
+    await e.call('POST', '/api/auth/login', { login: 'twostep@example.com', password: PW });
+    assert.equal((await e.call('POST', '/api/auth/login/code', { code: recovery })).status, 401, 'a recovery code works once');
+    assert.equal((await client(base).call('POST', '/api/auth/login/code', { code: '123456' })).status, 401, 'no challenge, no session');
+
+    // Turning it off needs the password and a code.
+    assert.equal((await d.call('POST', '/api/auth/mfa/disable', { password: 'wrong', code: confirm.body.recoveryCodes[1] })).status, 403);
+    const off = await d.call('POST', '/api/auth/mfa/disable', { password: PW, code: confirm.body.recoveryCodes[1] });
+    assert.equal(off.status, 200);
+    assert.equal(off.body.mfaEnabled, false);
+    assert.equal((await client(base).call('POST', '/api/auth/login', { login: 'twostep@example.com', password: PW })).body.id, acc.id);
+
+    // Staff reset for a lost phone.
+    await d.call('POST', '/api/auth/mfa/setup');
+    const s2 = (await pool.query('SELECT totp_secret FROM app_user WHERE id = $1', [acc.id])).rows[0].totp_secret;
+    assert.ok(s2);
+    await ids.mfaReset(null, acc.id, 'lost phone', {});
+    assert.equal((await ids.account(acc.id))!.mfaEnabled, false);
+    const audit = await pool.query(`SELECT action FROM audit_event WHERE entity_id = $1 AND action LIKE 'mfa.%' ORDER BY id`, [acc.id]);
+    assert.deepEqual(audit.rows.map((r) => r.action), ['mfa.setup_started', 'mfa.enabled', 'mfa.disabled', 'mfa.setup_started', 'mfa.reset']);
+  });
+
+  it('wrong authenticator codes count towards the account lock', async () => {
+    const acc = await ids.createAccount({ email: 'codelock@example.com', displayName: 'CL', password: PW }, ['customer'], null, {}, 'test');
+    const c = client(base);
+    await c.call('POST', '/api/auth/login', { login: 'codelock@example.com', password: PW });
+    const setup = await c.call('POST', '/api/auth/mfa/setup');
+    await c.call('POST', '/api/auth/mfa/confirm', { code: totpAt(setup.body.secret, currentStep()) });
+    for (let i = 0; i < 5; i++) {
+      const d = client(base);
+      await d.call('POST', '/api/auth/login', { login: 'codelock@example.com', password: PW });
+      await d.call('POST', '/api/auth/login/code', { code: 'aaaa-bbbb-cccc' });
+    }
+    const after = await client(base).call('POST', '/api/auth/login', { login: 'codelock@example.com', password: PW });
+    assert.equal(after.status, 401, 'locked');
+    assert.ok((await pool.query('SELECT locked_until FROM app_user WHERE id = $1', [acc.id])).rows[0].locked_until);
   });
 
   it('screens tolerate role codes this release does not know (a code-only rollback stays usable)', () => {

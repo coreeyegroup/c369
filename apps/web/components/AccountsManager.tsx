@@ -7,7 +7,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { TOP_ROLES, type Account, type Role } from '@c369/contracts';
+import { TOP_ROLES, loginLabel, type Account, type Role } from '@c369/contracts';
 
 const isTop = (code: string) => (TOP_ROLES as readonly string[]).includes(code);
 
@@ -26,7 +26,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ login: string; password: string; what: string } | null>(null);
   const name = (code: string) => roles.find((r) => r.code === code)?.name ?? code;
 
   async function act(method: string, url: string, body: Record<string, unknown> = {}) {
@@ -39,7 +39,10 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
     const r = await send(method, url, { ...body, reason: reason.trim() });
     setBusy(false);
     if (!r.ok) setError(r.data?.message ?? 'The change was refused.');
-    else router.refresh();
+    else {
+      if (r.data?.oneTimePassword) setCreated({ login: loginLabel(r.data.account), password: r.data.oneTimePassword, what: 'Password reset for' });
+      router.refresh();
+    }
   }
 
   async function create(e: FormEvent<HTMLFormElement>) {
@@ -53,13 +56,15 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
     setError('');
     const r = await send('POST', '/api/admin/accounts', {
       email: f.get('email'),
+      username: f.get('username'),
+      mobile: f.get('mobile'),
       displayName: f.get('displayName'),
       roles: f.getAll('roles'),
       reason: reason.trim(),
     });
     setBusy(false);
     if (!r.ok) return setError(r.data?.message ?? 'The account was not created.');
-    setCreated({ email: r.data.account.email, password: r.data.oneTimePassword });
+    setCreated({ login: `${loginLabel(r.data.account)}${r.data.account.memberId ? ` (Member ID ${r.data.account.memberId})` : ''}`, password: r.data.oneTimePassword, what: 'Account created:' });
     (e.target as HTMLFormElement).reset();
     router.refresh();
   }
@@ -81,7 +86,8 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
       )}
       {created && (
         <div className="banner" role="status" data-testid="one-time-password">
-          Account {created.email} created. One-time password, shown only now: <code>{created.password}</code>
+          {created.what} {created.login}. Temporary password, shown only now (it must be changed at the first sign-in):{' '}
+          <code>{created.password}</code>
           <button type="button" className="secondary small" onClick={() => setCreated(null)}>
             I have handed it over
           </button>
@@ -124,11 +130,18 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
             const grantable = roles.filter((r) => isDeveloper || !isTop(r.code));
             const missing = grantable.filter((r) => !a.roles.includes(r.code));
             return (
-              <tr key={a.id} data-email={a.email}>
+              <tr key={a.id} data-email={loginLabel(a)}>
                 <td>
                   {a.displayName}
+                  {a.memberId && <small className="member-id"> · {a.memberId}</small>}
                   <br />
-                  <small>{a.email}</small>
+                  <small>{[a.email, a.username, a.mobile].filter(Boolean).join(' · ')}</small>
+                  {(a.mfaEnabled || a.mustChangePassword) && (
+                    <>
+                      <br />
+                      <small>{[a.mfaEnabled && 'two-step on', a.mustChangePassword && 'temporary password'].filter(Boolean).join(' · ')}</small>
+                    </>
+                  )}
                 </td>
                 <td>
                   {a.roles.length === 0 && <small>none</small>}
@@ -136,7 +149,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
                     <span key={r} className="chip">
                       {name(r)}
                       {canManage && !locked && (
-                        <button type="button" aria-label={`Remove ${name(r)} from ${a.email}`} disabled={busy} onClick={() => act('DELETE', `/api/admin/accounts/${a.id}/roles/${r}`)}>
+                        <button type="button" aria-label={`Remove ${name(r)} from ${loginLabel(a)}`} disabled={busy} onClick={() => act('DELETE', `/api/admin/accounts/${a.id}/roles/${r}`)}>
                           ×
                         </button>
                       )}
@@ -150,7 +163,7 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
                       <small>{self ? 'Your own account: another administrator must change it.' : 'Admin or Developer account: only a Developer can change it.'}</small>
                     ) : (
                       <div className="row-actions">
-                        <select aria-label={`Role to give ${a.email}`} defaultValue="" id={`grant-${a.id}`} disabled={busy || missing.length === 0}>
+                        <select aria-label={`Role to give ${loginLabel(a)}`} defaultValue="" id={`grant-${a.id}`} disabled={busy || missing.length === 0}>
                           <option value="" disabled>
                             Give role…
                           </option>
@@ -180,6 +193,14 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
                         >
                           {a.status === 'active' ? 'Disable' : 'Enable'}
                         </button>
+                        <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/password-reset`)}>
+                          Reset password
+                        </button>
+                        {a.mfaEnabled && (
+                          <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/mfa-reset`)}>
+                            Turn off two-step
+                          </button>
+                        )}
                       </div>
                     )}
                   </td>
@@ -198,7 +219,16 @@ export function AccountsManager({ accounts, search, truncated, roles, me, canMan
           </label>
           <label>
             Email
-            <input name="email" type="email" required maxLength={254} />
+            <input name="email" type="email" maxLength={254} />
+          </label>
+          <label>
+            Mobile number
+            <input name="mobile" type="tel" maxLength={22} placeholder="98765 43210" />
+          </label>
+          <label>
+            User ID
+            <input name="username" maxLength={40} autoCapitalize="none" spellCheck={false} placeholder="e.g. ravi.ops" />
+            <small>Give at least one of email, mobile or user ID. Members also get a Member ID (M000123) automatically.</small>
           </label>
           <fieldset>
             <legend>Roles</legend>

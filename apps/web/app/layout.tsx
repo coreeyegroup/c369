@@ -27,10 +27,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/account">{account.displayName}</Link>
             </>
           ) : (
-            <Link href="/sign-in">Sign in</Link>
+            <Link href="/member/sign-in">Member login</Link>
           )}
         </nav>
         {children}
+        {!account && (
+          <footer className="site">
+            <Link href="/sign-in">Customer account</Link> · <Link href="/member/sign-in">Member login</Link> · <Link href="/admin/sign-in">Staff sign-in</Link>
+          </footer>
+        )}
       </body>
     </html>
   );

@@ -67,6 +67,16 @@ ensure_node() {
 }
 
 # Copy a rendered file into place only when it changed. Returns 0 when it changed, 1 when already current.
+# DATA_KEY encrypts stored authenticator secrets (two-step sign-in). Generated once, kept in secrets.env, never printed.
+# Losing it only means accounts with two-step sign-in must have it reset (users.js reset-2fa); keep secrets.env backed up.
+ensure_data_key() {
+  sudo test -f "$C369_ETC/secrets.env" || die "$C369_ETC/secrets.env is missing; run scripts/server-install.sh first."
+  if ! sudo grep -q '^DATA_KEY=' "$C369_ETC/secrets.env"; then
+    printf 'DATA_KEY=%s\n' "$(head -c 32 /dev/urandom | base64 -w0)" | sudo tee -a "$C369_ETC/secrets.env" >/dev/null
+    ok "Generated DATA_KEY in $C369_ETC/secrets.env (back this file up)"
+  fi
+}
+
 install_if_changed() { # <source> <target> <mode>
   if sudo test -f "$2" && sudo cmp -s "$1" "$2"; then return 1; fi
   sudo install -m "$3" "$1" "$2"

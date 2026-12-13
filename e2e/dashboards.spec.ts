@@ -1,21 +1,33 @@
 /**
- * The three dashboards: a Developer creates an office Admin and a Member from the website; each signs in on their own
- * sign-in page and lands on their dashboard; the Admin cannot touch the Developer; a Customer is refused staff pages.
+ * The three dashboards: a Developer (user ID login) creates an office Admin (user ID) and a Member (mobile number) from
+ * the website; each signs in on their own sign-in page with a temporary password, must set their own first, and lands
+ * on their dashboard; the Member then signs in with the Member ID; the Admin cannot touch the Developer; a Customer is
+ * refused staff pages.
  */
 import { expect, test, type Page } from '@playwright/test';
 
-async function signIn(page: Page, path: string, email: string, password: string) {
+async function signIn(page: Page, path: string, login: string, password: string) {
   await page.goto(path);
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Member ID, mobile, email or user ID').fill(login);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-async function createAccount(page: Page, name: string, email: string, roles: string[]): Promise<string> {
+/** First sign-in with a temporary password: the change-password page comes first, then the original destination. */
+async function setOwnPassword(page: Page, temporary: string, own: string) {
+  await expect(page).toHaveURL(/\/account\/password\?next=/);
+  await expect(page.getByTestId('temporary-password')).toBeVisible();
+  await page.getByLabel('Current password').fill(temporary);
+  await page.locator('input[name="newPassword"]').fill(own);
+  await page.getByLabel('New password again').fill(own);
+  await page.getByRole('button', { name: 'Change password' }).click();
+}
+
+async function createAccount(page: Page, name: string, field: 'User ID' | 'Mobile number', login: string, roles: string[]): Promise<string> {
   await page.getByPlaceholder(/new booking operator/).fill('e2e test account');
   const form = page.locator('form.create');
   await form.getByLabel('Name').fill(name);
-  await form.getByLabel('Email').fill(email);
+  await form.getByLabel(field).fill(login);
   for (const r of roles) await form.getByLabel(r, { exact: true }).check();
   await form.getByRole('button', { name: 'Create account' }).click();
   const banner = page.getByTestId('one-time-password');
@@ -28,22 +40,25 @@ async function createAccount(page: Page, name: string, email: string, roles: str
 test('developer → admin and member accounts → each on their own sign-in page and dashboard', async ({ browser }, info) => {
   const tag = `${info.project.name}.${Date.now()}`;
   const dev = await browser.newPage();
-  await signIn(dev, '/developer/sign-in', process.env.E2E_DEV_EMAIL!, process.env.E2E_DEV_PASSWORD!);
+  await signIn(dev, '/developer/sign-in', process.env.E2E_DEV_LOGIN!, process.env.E2E_DEV_PASSWORD!);
   await expect(dev).toHaveURL(/\/developer$/);
   await expect(dev.getByRole('heading', { name: 'Developer dashboard' })).toBeVisible();
   await expect(dev.getByRole('region', { name: 'System status' })).toContainText('connected');
   await expect(dev.getByRole('region', { name: 'Every dashboard' })).toContainText('/member/sign-in');
 
-  const adminEmail = `e2e.admin.${tag}@example.test`;
-  const memberEmail = `e2e.member.${tag}@example.test`;
-  const adminPw = await createAccount(dev, 'E2E Office Admin', adminEmail, ['Administrator']);
-  const memberPw = await createAccount(dev, 'E2E Member', memberEmail, ['Member']);
-  await expect(dev.locator(`tr[data-email="${memberEmail}"]`)).toContainText('Member');
-  await expect(dev.getByRole('region', { name: 'Audit log (latest 50)' })).toContainText(memberEmail);
+  const adminLogin = `e2e.admin.${tag}`.toLowerCase();
+  const memberMobile = `+9179${String(Date.now()).slice(-7)}${info.project.name === 'mobile' ? 1 : 0}`;
+  const adminPw = await createAccount(dev, 'E2E Office Admin', 'User ID', adminLogin, ['Administrator']);
+  const memberPw = await createAccount(dev, 'E2E Member', 'Mobile number', memberMobile, ['Member']);
+  await expect(dev.locator(`tr[data-email="${memberMobile}"]`)).toContainText('Member');
+  const memberId = (await dev.locator(`tr[data-email="${memberMobile}"] .member-id`).textContent())!.replace(/[·\s]/g, '');
+  expect(memberId).toMatch(/^M\d{6}$/);
+  await expect(dev.getByRole('region', { name: 'Audit log (latest 50)' })).toContainText(memberMobile);
 
-  // Member on the member sign-in page → member dashboard with every planned panel.
+  // Member on the member sign-in page with the mobile number → sets own password → member dashboard.
   const member = await browser.newPage();
-  await signIn(member, '/member/sign-in', memberEmail, memberPw);
+  await signIn(member, '/member/sign-in', memberMobile.replace('+91', ''), memberPw);
+  await setOwnPassword(member, memberPw, 'mine123');
   await expect(member).toHaveURL(/\/member$/);
   await expect(member.getByRole('heading', { name: 'Member dashboard' })).toBeVisible();
   await expect(member.getByTestId('member-status')).toContainText('Member role active');
@@ -53,21 +68,26 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(member.getByText('Joining, recruiting or placement earns nothing.')).toBeVisible();
   await member.goto('/admin');
   await expect(member.getByText('404')).toBeVisible();
+  // …and later with the Member ID and the new 6-character password.
+  await member.request.post('/api/auth/logout');
+  await signIn(member, '/member/sign-in', memberId.toLowerCase(), 'mine123');
+  await expect(member).toHaveURL(/\/member$/);
 
   // Office admin on the staff sign-in page: manages accounts, but not the Developer, and cannot grant Admin.
   const admin = await browser.newPage();
-  await signIn(admin, '/admin/sign-in', adminEmail, adminPw);
+  await signIn(admin, '/admin/sign-in', adminLogin, adminPw);
+  await setOwnPassword(admin, adminPw, 'office-pass');
   await expect(admin).toHaveURL(/\/admin$/);
   await expect(admin.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
-  await expect(admin.locator(`tr[data-email="${process.env.E2E_DEV_EMAIL}"]`)).toContainText('only a Developer can change it');
+  await expect(admin.locator(`tr[data-email="${process.env.E2E_DEV_LOGIN}"]`)).toContainText('only a Developer can change it');
   await expect(admin.locator('form.create').getByLabel('Administrator', { exact: true })).toHaveCount(0);
   await expect(admin.locator('form.create').getByLabel('Developer', { exact: true })).toHaveCount(0);
   // Search runs on the server across every account.
-  await admin.getByLabel('Find').fill(memberEmail);
+  await admin.getByLabel('Find').fill(memberMobile);
   await admin.getByRole('button', { name: 'Search' }).click();
   await expect(admin).toHaveURL(/\?q=/);
   await expect(admin.locator('table.accounts tbody tr')).toHaveCount(1);
-  await expect(admin.locator(`tr[data-email="${memberEmail}"]`)).toBeVisible();
+  await expect(admin.locator(`tr[data-email="${memberMobile}"]`)).toBeVisible();
   await admin.goto('/developer');
   await expect(admin.getByText('404')).toBeVisible();
 });

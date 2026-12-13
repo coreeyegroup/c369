@@ -23,5 +23,5 @@ export function tempMigrations(files: Record<string, string>): string {
 }
 
 export function testConfig(overrides: Partial<Config> = {}): Config {
-  return { env: 'test', host: '127.0.0.1', port: 0, databaseUrl: TEST_DB, migrationsDir: MIGRATIONS, version: '0.0.0-test', commit: 'test', secureCookies: false, ...overrides };
+  return { env: 'test', host: '127.0.0.1', port: 0, databaseUrl: TEST_DB, migrationsDir: MIGRATIONS, version: '0.0.0-test', commit: 'test', secureCookies: false, dataKey: Buffer.alloc(32, 7), ...overrides };
 }

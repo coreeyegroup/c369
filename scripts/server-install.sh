@@ -96,6 +96,7 @@ else
 fi
 sudo chown root:"$APP_USER" "$C369_ETC/secrets.env" && sudo chmod 640 "$C369_ETC/secrets.env"
 [[ $DB_PASS =~ ^[A-Za-z0-9]+$ ]] || die "Unexpected password format in secrets.env; fix DATABASE_URL by hand."
+ensure_data_key
 pg_admin psql -v ON_ERROR_STOP=1 -q -d postgres >/dev/null <<SQL
 DO \$\$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN

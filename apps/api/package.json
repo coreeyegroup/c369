@@ -1,6 +1,6 @@
 {
   "name": "@c369/api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Connect369 business API and worker entry points (NestJS).",
   "main": "dist/main.js",
@@ -12,11 +12,12 @@
     "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 dist-test/test/"
   },
   "dependencies": {
-    "@c369/contracts": "0.3.0",
+    "@c369/contracts": "0.4.0",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -24,6 +25,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.0",
+    "@types/qrcode": "^1.5.6",
     "typescript": "~5.9.3"
   }
 }
