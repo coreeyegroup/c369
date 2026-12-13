@@ -82,7 +82,7 @@ export const EFFECTIVE_SQL = `
     JOIN permission_set s ON s.id = a.set_id AND s.status = 'active'
     JOIN permission_set_version v ON v.set_id = s.id AND v.status = 'published'
     JOIN permission_set_grant g ON g.version_id = v.id
-   WHERE a.user_id = $1 AND a.status = 'active' AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`;
+   WHERE a.user_id = $1 AND a.status IN ('active', 'conditional') AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())`;
 
 export interface RequestMeta {
   requestId?: string;
@@ -388,8 +388,9 @@ export class IdentityService {
    */
   async verifySecondFactor(userId: string, code: string, meta: RequestMeta): Promise<boolean> {
     return this.db.tx(async (c) => {
-      const { rows } = await c.query('SELECT totp_secret, totp_last_step FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
-      if (!rows[0]?.totp_secret) return false;
+      const { rows } = await c.query('SELECT totp_secret, totp_last_step, status, (locked_until > now()) AS locked FROM app_user WHERE id = $1 FOR UPDATE', [userId]);
+      // The sign-in lock applies here too, so a signed-in session cannot keep guessing codes.
+      if (!rows[0]?.totp_secret || rows[0].locked || rows[0].status !== 'active') return false;
       const how = await this.checkSecondFactor(c, userId, rows[0].totp_secret, rows[0].totp_last_step, code);
       if (!how) {
         await IdentityService.countFailure(c, userId);

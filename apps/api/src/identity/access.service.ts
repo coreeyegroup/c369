@@ -130,7 +130,7 @@ export class AccessService {
         await c.query('SELECT 1 FROM permission_set WHERE id = $1 FOR UPDATE', [setId]);
         const holders = await c.query(
           `SELECT a.user_id::text, EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = a.user_id AND r.role_code = ANY($2)) AS top
-             FROM access_assignment a WHERE a.set_id = $1 AND a.status = 'active' AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY a.user_id`,
+             FROM access_assignment a WHERE a.set_id = $1 AND a.status IN ('active', 'conditional') AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY a.user_id`,
           [setId, TOP_ROLES],
         );
         for (const h of holders.rows) {
@@ -164,7 +164,7 @@ export class AccessService {
     const { rows } = await this.db.pool.query(
       `SELECT a.id, a.user_id, coalesce(u.email, u.username, u.mobile) AS user_label, a.set_id, s.name AS set_name, a.scope, a.scope_ref, a.mode,
               a.valid_from, a.valid_to, a.reason, a.requested_by::text, a.decided_by::text,
-              CASE WHEN a.status = 'active' AND a.valid_to IS NOT NULL AND a.valid_to <= now() THEN 'expired' ELSE a.status END AS status
+              CASE WHEN a.status IN ('active', 'conditional') AND a.valid_to IS NOT NULL AND a.valid_to <= now() THEN 'expired' WHEN a.status = 'conditional' THEN 'active' ELSE a.status END AS status
          FROM access_assignment a JOIN app_user u ON u.id = a.user_id JOIN permission_set s ON s.id = a.set_id
         ORDER BY a.requested_at DESC LIMIT 500`,
     );
@@ -197,8 +197,8 @@ export class AccessService {
       if (input.validTo && new Date(`${input.validTo}T23:59:59+05:30`).getTime() <= Date.now()) throw new BadRequestException('The last day must be today or later.');
       await checkNoConflict(c, target.id, 'SELECT permission_code FROM permission_set_grant WHERE version_id = $2', [s.rows[0].published]);
       // Close requests and access whose last day has passed, so a new period of cover can be requested.
-      await c.query(`UPDATE access_assignment SET status = 'expired' WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active') AND valid_to <= now()`, [target.id, input.setId]);
-      const dup = await c.query(`SELECT 1 FROM access_assignment WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active')`, [target.id, input.setId]);
+      await c.query(`UPDATE access_assignment SET status = 'expired' WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active', 'conditional') AND valid_to <= now()`, [target.id, input.setId]);
+      const dup = await c.query(`SELECT 1 FROM access_assignment WHERE user_id = $1 AND set_id = $2 AND status IN ('pending', 'active', 'conditional')`, [target.id, input.setId]);
       if (dup.rowCount) throw new ConflictException('This person already has, or is waiting for, this set.');
       const { rows } = await c.query(
         `INSERT INTO access_assignment (user_id, set_id, valid_to, status, reason, requested_by, scope, scope_ref, mode)
@@ -236,8 +236,10 @@ export class AccessService {
         await checkNoConflict(c, a.user_id, `SELECT g.permission_code FROM permission_set_version v JOIN permission_set_grant g ON g.version_id = v.id WHERE v.set_id = $2 AND v.status = 'published'`, [a.set_id]);
       }
       await c.query(
-        `UPDATE access_assignment SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4, valid_from = CASE WHEN $2 = 'active' THEN now() ELSE valid_from END WHERE id = $1`,
-        [id, approve ? 'active' : 'rejected', by.id, note],
+        // Eligible or narrower-than-all access is stored as 'conditional' so an older release never reads it as active.
+        `UPDATE access_assignment SET status = CASE WHEN $2 AND (mode <> 'always' OR scope <> 'all') THEN 'conditional' WHEN $2 THEN 'active' ELSE 'rejected' END,
+                decided_by = $3, decided_at = now(), decision_note = $4, valid_from = CASE WHEN $2 THEN now() ELSE valid_from END WHERE id = $1`,
+        [id, approve, by.id, note],
       );
       await audit(c, { actorType: 'user', actorId: by.id, action: approve ? 'access.assignment_approved' : 'access.assignment_rejected', entityType: 'app_user', entityId: a.user_id, requestId: meta.requestId, reason: note, details: { assignmentId: id, setId: a.set_id } });
     });
@@ -247,7 +249,7 @@ export class AccessService {
   async revoke(by: Principal, id: string, reason: string, meta: RequestMeta): Promise<Assignment> {
     await this.db.tx(async (c) => {
       const { rows } = await c.query(`SELECT user_id::text, status FROM access_assignment WHERE id = $1 FOR UPDATE`, [id]);
-      if (!rows[0] || !['active', 'pending'].includes(rows[0].status)) throw new NotFoundException('Nothing active to remove.');
+      if (!rows[0] || !['active', 'conditional', 'pending'].includes(rows[0].status)) throw new NotFoundException('Nothing active to remove.');
       const top = await c.query('SELECT 1 FROM user_role WHERE user_id = $1 AND role_code = ANY($2)', [rows[0].user_id, TOP_ROLES]);
       if (top.rowCount && !isAccessApprover(by)) throw new ForbiddenException('Only a Developer or the Owner can change access of an Admin, Developer or Owner.');
       await c.query(`UPDATE access_assignment SET status = 'revoked', revoked_by = $2, revoked_at = now() WHERE id = $1`, [id, by.id]);

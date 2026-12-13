@@ -38,8 +38,10 @@ Rules: `AGENTS.md`.
   sign-in). The browser tests' Developer now signs in with two-step sign-in.
 - Not built yet (proposals, all options stay open): approval for activations, periodic access reviews, masked fields
   with audited reveal, Owner-approved separation-of-duties exceptions.
-- Rolling back to 0.5.0: remove assignments given as "only when activated" or with a region/branch scope first
-  (0.5.0 would treat them as always on, and its screens expect scope "all"); see docs/DEPLOY.md.
+- Review fixes (Codex): amount limits count only sources usable now (an unactivated eligible set cannot raise the
+  allowance); activation codes respect the sign-in lock; eligible or narrower-than-all access is stored as
+  `conditional`, so a code rollback to 0.5.0 fails closed instead of turning it into always-on access. 64 API tests.
+- Rolling back to 0.5.0 needs no manual step (fails closed); see docs/DEPLOY.md.
 - Not verified: the real server deploy (owner runs it).
 
 ## [0.5.0] · 2026-12-13 · Agent: Claude

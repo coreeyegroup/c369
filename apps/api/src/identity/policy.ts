@@ -48,6 +48,8 @@ export interface Resolved {
   withheld: { code: string; why: 'two_step' | 'activation' }[];
   /** For each usable permission, the scopes it covers ("all" alone when any source covers all). */
   scopes: Record<string, string[]>;
+  /** The rows usable now (an eligible source that is not activated is left out). */
+  live: HeldRow[];
 }
 
 const scopeLabel = (r: HeldRow) => (r.scope === 'region' || r.scope === 'branch' ? `${r.scope}:${r.scope_ref}` : r.scope);
@@ -60,6 +62,7 @@ export function resolve(rows: HeldRow[], s: AccessSettings, ctx: { mfaEnabled: b
   const usable: string[] = [];
   const withheld: Resolved['withheld'] = [];
   const scopes: Record<string, string[]> = {};
+  const liveRows: HeldRow[] = [];
   for (const [code, held] of [...byCode].sort(([a], [b]) => a.localeCompare(b))) {
     if (s.two_step_required.includes(code) && !ctx.mfaEnabled) {
       withheld.push({ code, why: 'two_step' });
@@ -71,10 +74,11 @@ export function resolve(rows: HeldRow[], s: AccessSettings, ctx: { mfaEnabled: b
       continue;
     }
     usable.push(code);
+    liveRows.push(...live);
     const labels = [...new Set(live.map(scopeLabel))].sort();
     scopes[code] = labels.includes('all') ? ['all'] : labels;
   }
-  return { usable, withheld, scopes };
+  return { usable, withheld, scopes, live: liveRows };
 }
 
 /** Whether a scope list covers a record. Records without a region/branch/owner are covered only by "all". */
@@ -89,15 +93,15 @@ export function inScope(scopes: string[] | undefined, userId: string, record: { 
 }
 
 /**
- * Whether a person may act on an amount with a permission. Allowed when the permission is usable, some usable source
- * has no limit or a limit at or above the amount, and, for the Owner-threshold permissions above the threshold, the
+ * Whether a person may act on an amount with a permission. Allowed when the permission is usable, some source usable
+ * now (never an eligible source that is not activated) has no limit or a limit at or above the amount, and, for the Owner-threshold permissions above the threshold, the
  * person holds the Owner role.
  */
 export function amountAllowed(
   code: string, amountPaise: number, rows: HeldRow[], resolved: Resolved, s: AccessSettings, isOwner: boolean,
 ): { allowed: true } | { allowed: false; reason: string } {
   if (!resolved.usable.includes(code)) return { allowed: false, reason: 'You do not hold this permission now.' };
-  const limits = rows.filter((r) => r.code === code).map((r) => (r.limit_paise === null ? Infinity : Number(r.limit_paise)));
+  const limits = resolved.live.filter((r) => r.code === code).map((r) => (r.limit_paise === null ? Infinity : Number(r.limit_paise)));
   if (Math.max(...limits) < amountPaise) return { allowed: false, reason: 'The amount is above the limit of your permission set.' };
   if (s.owner_approval_permissions.includes(code) && amountPaise > s.owner_approval_above_paise && !isOwner) {
     return { allowed: false, reason: 'Above this amount the Owner must approve.' };

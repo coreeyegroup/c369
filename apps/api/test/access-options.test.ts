@@ -54,6 +54,12 @@ describe('access policy (pure)', () => {
     assert.match((amountAllowed('refunds.approve', 5_000_001, open, ro, t, false) as { reason: string }).reason, /Owner/);
     assert.deepEqual(amountAllowed('refunds.approve', 5_000_001, open, ro, t, true), { allowed: true });
     assert.equal(amountAllowed('payouts.batch.approve', 1, open, ro, t, true).allowed, false, 'not held');
+    // An eligible source that is not activated cannot raise the current allowance.
+    const mixed = [row('refunds.approve', { limit_paise: '100' }), row('refunds.approve', { source: 'E', mode: 'eligible' })];
+    const rm = resolve(mixed, t, { mfaEnabled: true, activeUntil: null });
+    assert.equal(amountAllowed('refunds.approve', 1000, mixed, rm, t, false).allowed, false);
+    const rmOn = resolve(mixed, t, { mfaEnabled: true, activeUntil: new Date(Date.now() + 60_000) });
+    assert.deepEqual(amountAllowed('refunds.approve', 1000, mixed, rmOn, t, false), { allowed: true });
   });
 });
 
@@ -237,7 +243,19 @@ describe('permission options (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.equal(req.body.mode, 'eligible');
     await dev.call('POST', `/api/access/assignments/${req.body.id}/decision`, { approve: true, note: 'approved' });
     assert.equal((await user.call('GET', '/api/admin/audit')).status, 403);
+    const stored = await pool.query('SELECT status FROM access_assignment WHERE id = $1', [req.body.id]);
+    assert.equal(stored.rows[0].status, 'conditional', 'an older release (reads only "active") never treats it as always on');
+    assert.equal((await dev.call('GET', '/api/access/assignments?status=active')).body.some((x: { id: string }) => x.id === req.body.id), true);
     await user.call('POST', '/api/access/activation', { hours: 1, reason: 'monthly audit', code: codes[0] });
     assert.equal((await user.call('GET', '/api/admin/audit')).status, 200);
+  });
+
+  it('activation codes respect the sign-in lock', async () => {
+    const { account, c } = await person('rel.lock', ['payout_releaser']);
+    const codes = await twoStep(c);
+    await pool.query(`UPDATE app_user SET locked_until = now() + interval '15 minutes' WHERE id = $1`, [account.id]);
+    assert.equal((await c.call('POST', '/api/access/activation', { hours: 1, reason: 'try while locked', code: codes[0] })).status, 403);
+    await pool.query('UPDATE app_user SET locked_until = NULL WHERE id = $1', [account.id]);
+    assert.equal((await c.call('POST', '/api/access/activation', { hours: 1, reason: 'after the lock', code: codes[0] })).status, 200, 'the code was not used up while locked');
   });
 });

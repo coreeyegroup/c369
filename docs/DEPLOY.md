@@ -101,10 +101,10 @@ fails to load. From 0.4.0 on, screens accept accounts without an email.
 **Rolling back below 0.5.0** (to 0.4.0) needs no step first: 0.4.0 ignores the permission-set tables and checks roles
 again, so people with only a custom permission set lose that access until 0.5.0 is back; roles keep working.
 
-**Rolling back below 0.6.0** (to 0.5.0): 0.5.0 ignores eligible mode, scopes and the two-step rule. While 0.6.0 is
-still live, remove (Admin dashboard, "Current access", Remove) every assignment shown as "when activated" or covering
-a region, branch or own records only; otherwise they act as always-on, all-records access under 0.5.0. Owner and
-Payout releaser role holders keep their built-in sets.
+**Rolling back below 0.6.0** (to 0.5.0) needs no step first and fails closed: access given as "only when activated"
+or covering less than all records is stored as `conditional`, which 0.5.0 does not read, so it gives nothing until
+0.6.0 is back (it never turns into always-on, all-records access). 0.5.0 does not apply the two-step rule, so approvals
+work again without two-step sign-in. Owner and Payout releaser role holders keep their built-in sets.
 
 ## Restore the database (only when data itself must go back)
 

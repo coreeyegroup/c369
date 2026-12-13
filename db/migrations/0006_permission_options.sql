@@ -43,6 +43,15 @@ ALTER TABLE access_assignment ADD CONSTRAINT access_assignment_scope_ref_needed
 -- 4. Eligible mode per assignment (the eligible_permissions setting covers permissions from roles too).
 ALTER TABLE access_assignment ADD COLUMN mode text NOT NULL DEFAULT 'always' CHECK (mode IN ('always', 'eligible'));
 
+-- Fail closed on a code rollback: an approved assignment that is eligible or narrower than "all" is stored as
+-- 'conditional', never 'active'. 0.5.0 reads only 'active', so after a rollback such access gives nothing (it never
+-- widens to always-on, all-records access). 0.6.0 reads both and applies mode and scope.
+ALTER TABLE access_assignment DROP CONSTRAINT access_assignment_status_check;
+ALTER TABLE access_assignment ADD CONSTRAINT access_assignment_status_check CHECK (status IN ('pending', 'active', 'conditional', 'rejected', 'revoked', 'expired'));
+ALTER TABLE access_assignment ADD CONSTRAINT access_assignment_conditional_check CHECK (status <> 'active' OR (mode = 'always' AND scope = 'all'));
+CREATE UNIQUE INDEX access_assignment_open_any_ux ON access_assignment (user_id, set_id) WHERE status IN ('pending', 'active', 'conditional');
+CREATE INDEX access_assignment_conditional_ix ON access_assignment (user_id) WHERE status = 'conditional';
+
 -- 3. Amount limit per permission in a set version, in paise. NULL: no limit of its own.
 ALTER TABLE permission_set_grant ADD COLUMN max_amount_paise bigint CHECK (max_amount_paise IS NULL OR max_amount_paise > 0);
 
