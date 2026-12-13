@@ -63,6 +63,11 @@ Roles: customer, member, freelancer, booking_operator, supplier_operator, suppor
 finance_preparer, independent_approver, auditor, admin, developer. Only a Developer (or this command line) can give
 or remove admin and developer from the website.
 
+Tours and bookings (0.7.0, DEC-17): a person with `booking_operator` drafts tours and departures and works the
+booking desk (`/admin/tours`, `/admin/bookings`); someone else with `catalog.publish` (`independent_approver` or
+`owner`) publishes each version. One person cannot publish a version they submitted, so the pilot needs two staff
+accounts. Booking options (hold time, cut-off, guest checkout, waitlist…) are on the booking desk page.
+
 Sign-in pages: Member `/member/sign-in`, office staff `/admin/sign-in`, Developer `/developer/sign-in`, optional
 customer account `/sign-in`. The website itself needs no sign-in. Every change is recorded in `audit_event`.
 
@@ -105,6 +110,10 @@ again, so people with only a custom permission set lose that access until 0.5.0 
 or covering less than all records is stored as `conditional`, which 0.5.0 does not read, so it gives nothing until
 0.6.0 is back (it never turns into always-on, all-records access). 0.5.0 does not apply the two-step rule, so approvals
 work again without two-step sign-in. Owner and Payout releaser role holders keep their built-in sets.
+
+**Rolling back below 0.7.0** (to 0.6.0) needs no step first: 0.6.0 does not read the tour and booking tables, so the
+website stops showing tours and bookings until 0.7.0 is back; nothing is lost. Holds that expire meanwhile are
+released by 0.7.0's sweep within a minute of its return.
 
 ## Restore the database (only when data itself must go back)
 

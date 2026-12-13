@@ -631,6 +631,8 @@ export const BookingSchema = z.object({
   endDate: z.string(),
   seats: z.number(),
   rooms: z.number(),
+  /** The traveller mix from the quote; checkout names exactly these travellers. */
+  party: z.object({ adults: z.number(), childrenBed: z.number(), childrenNoBed: z.number(), infants: z.number() }),
   lines: z.array(QuoteLineSchema),
   total: z.number(),
   policy: z.object({ cancellation: z.array(CancellationTierSchema), policyText: z.string() }),

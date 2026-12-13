@@ -18,6 +18,7 @@ import type { PoolClient } from 'pg';
 import { normaliseMobile, type Booking, type BookingStatus, type Quote, type QuoteRequest } from '@c369/contracts';
 import { DatabaseService } from '../db/database.service';
 import type { Principal } from '../identity/identity.service';
+import { inScope } from '../identity/policy';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
@@ -221,6 +222,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   /** The tour desk: confirm or reject a pending booking, or cancel one not yet confirmed. */
   async decide(by: Principal, id: string, action: 'confirm' | 'reject' | 'cancel', reason: string): Promise<Booking> {
+    const own = await this.db.pool.query('SELECT customer_id::text FROM booking WHERE id = $1', [id]);
+    if (!own.rows[0] || !inScope(by.scopes['bookings.update'], by.id, { ownerId: own.rows[0].customer_id })) throw new NotFoundException('Booking not found.');
     if (action === 'confirm') await this.transition(id, ['pending_confirmation'], 'confirmed', by.id, reason);
     else if (action === 'reject') await this.transition(id, ['pending_confirmation'], 'rejected', by.id, reason);
     else {
@@ -262,7 +265,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (!b) throw hidden;
     const own = access.user && b.customer_id === access.user.id;
     const guest = !b.customer_id && access.token && b.guest_token_hash && b.guest_token_hash.length === 32 && timingSafeEqual(b.guest_token_hash, sha(access.token));
-    const staff = staffOk && access.user?.permissions.includes('bookings.read');
+    const staff = staffOk && access.user?.permissions.includes('bookings.read') && inScope(access.user.scopes['bookings.read'], access.user.id, { ownerId: b.customer_id });
     if (!own && !guest && !staff) throw hidden;
     return b;
   }
@@ -286,19 +289,31 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     return Promise.all(rows.map((r) => this.load(r.id)));
   }
 
-  async queue(status?: string): Promise<Booking[]> {
+  /** The desk queue: pending confirmations first. Staff see only bookings within their bookings.read scope (DEC-16). */
+  async queue(by: Principal, status?: string): Promise<Booking[]> {
     await this.releaseExpired();
+    const scopes = by.scopes['bookings.read'] ?? [];
+    const all = scopes.includes('all');
     const { rows } = await this.db.pool.query(
-      `SELECT id FROM booking WHERE ($1::text IS NULL OR status = $1) ORDER BY CASE status WHEN 'pending_confirmation' THEN 0 WHEN 'held' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`,
-      [status ?? null],
+      `SELECT id, customer_id::text FROM booking WHERE ($1::text IS NULL OR status = $1) AND ($2 OR customer_id = $3)
+        ORDER BY CASE status WHEN 'pending_confirmation' THEN 0 WHEN 'held' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`,
+      [status ?? null, all, by.id],
     );
-    return Promise.all(rows.map((r) => this.load(r.id)));
+    return Promise.all(rows.filter((r) => inScope(scopes, by.id, { ownerId: r.customer_id })).map((r) => this.load(r.id)));
+  }
+
+  /** One booking for staff, within their bookings.read scope; otherwise 404. */
+  async staffOne(by: Principal, id: string): Promise<Booking> {
+    const { rows } = await this.db.pool.query('SELECT customer_id::text FROM booking WHERE id = $1', [id]);
+    if (!rows[0] || !inScope(by.scopes['bookings.read'], by.id, { ownerId: rows[0].customer_id })) throw new NotFoundException('Booking not found.');
+    return this.load(id);
   }
 
   async load(id: string): Promise<Booking> {
     const { rows } = await this.db.pool.query(
-      `SELECT b.*, p.code, v.title, v.version_no, to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, d.allotment
+      `SELECT b.*, q.request, p.code, v.title, v.version_no, to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, d.allotment
          FROM booking b JOIN departure d ON d.id = b.departure_id JOIN tour_version v ON v.id = b.version_id JOIN tour_package p ON p.id = v.package_id
+         JOIN quote q ON q.id = b.quote_id
         WHERE b.id = $1`,
       [id],
     );
@@ -308,7 +323,9 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     const ev = await this.db.pool.query('SELECT from_status, to_status, reason, at FROM booking_event WHERE booking_id = $1 ORDER BY id', [id]);
     return {
       id: b.id, reference: b.reference, status: b.status, tourCode: b.code, tourTitle: b.title, versionNo: b.version_no, startDate: b.start_date, endDate: b.end_date,
-      seats: b.seats, rooms: b.rooms, lines: b.lines, total: Number(b.total), policy: b.policy, holdExpiresAt: b.status === 'held' ? b.hold_expires_at.toISOString() : null,
+      seats: b.seats, rooms: b.rooms,
+      party: { adults: b.request.adults, childrenBed: b.request.childrenBed ?? 0, childrenNoBed: b.request.childrenNoBed ?? 0, infants: b.request.infants ?? 0 },
+      lines: b.lines, total: Number(b.total), policy: b.policy, holdExpiresAt: b.status === 'held' ? b.hold_expires_at.toISOString() : null,
       contactName: b.contact_name, contactEmail: b.contact_email, contactMobile: b.contact_mobile,
       travellers: tr.rows.map((t) => ({ fullName: t.full_name, kind: t.kind, age: t.age })), operatorNote: b.operator_note, allotment: b.allotment,
       createdAt: b.created_at.toISOString(), events: ev.rows.map((e) => ({ from: e.from_status, to: e.to_status, reason: e.reason, at: e.at.toISOString() })),

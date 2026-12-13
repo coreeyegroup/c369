@@ -3,7 +3,26 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
-## Current: v0.6.0 · Phase 1 (engineering foundation), sixth slice
+## Current: v0.7.0 · Phase 2 (tour catalogue and first booking journey), first slice
+
+| Build-plan item (Phase 2) | Status | Evidence |
+|---|---|---|
+| Staff draft/review/publish tours: itinerary, domestic/international, occupancy and child prices, add-ons, cancellation policy (versioned) | implemented, verified locally | `apps/api/test/booking.test.ts`, `e2e/booking.spec.ts` |
+| Departures: seats, rooms, supplement, allotment, open/closed | implemented, verified locally | same |
+| Public catalogue and tour detail | implemented, verified locally | `e2e/booking.spec.ts` (desktop and phone) |
+| Quote (server-priced, itemised) → hold with expiry → checkout without enrollment | implemented, verified locally | same |
+| No double-booking under concurrency; expired holds release once | implemented, verified locally | `booking.test.ts` (concurrent holds; three concurrent sweeps) |
+| Booking keeps agreed price and policy snapshot | implemented, verified locally | `booking.test.ts` (reprice and republish) |
+| Booking desk queue, customer booking status, sold-out, expired, waitlist | implemented, verified locally | both |
+| Booking options with defaults (DEC-17) | implemented, verified locally | `booking.test.ts` |
+| Automatic waitlist offers, staff-created bookings, region/branch on bookings | designed, not built | DEC-17 proposals |
+| Payments, invoices, vouchers, refunds, cancelling confirmed bookings | Phase 3 | |
+
+Phase 2 exit evidence (build plan): operator publishes a departure and a Customer reserves it through the UI (browser
+test); two concurrent attempts at the last seat give one reservation (API test); expired holds release capacity once
+(API test); the booking keeps the agreed price and policy (API test). Owner's review of the screens is still open.
+
+## Phase 1 (engineering foundation) at v0.6.0
 
 | Build-plan item (Phase 1) | Status | Evidence |
 |---|---|---|
@@ -30,9 +49,15 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
-4. Phase 1 exit review, then Phase 2 (tour catalog, departures, quote and hold).
+4. Phase 3: payments (adapter, sandbox), invoices, supplier confirmation evidence, refunds and cancellations.
+5. Phase 2 follow-ups: waitlist offers, staff-created bookings, email/SMS booking notices (adapter).
 
 ## Hand-over notes
+- 0.7.0 (Claude): Phase 2, DEC-17. `apps/api/src/catalog/`: `CatalogService` (versions, departures, public view),
+  `BookingService` (quote, hold, releaseExpired, checkout, desk). Capacity only changes through conditional updates on
+  `departure` counters inside the transaction that changes the booking status; keep it that way. Guest access is the
+  link token (`?t=`), hashed in `booking.guest_token_hash`. Booking options are in `booking_setting`
+  (`loadBookingSettings`). Staff reads use `inScope`. The e2e creates its staff through `apps/api/dist/cli/users.js`.
 - 0.6.0 (Claude): DEC-16. Owner's standing rule: ship a standard default, keep every option built and switchable.
   `apps/api/src/identity/policy.ts` holds the pure rules (`resolve`, `inScope`, `amountAllowed`); settings come from
   `access_setting` (`loadSettings`). Use `inScope(principal.scopes[code], …)` in every Phase 2 list/read and

@@ -74,15 +74,15 @@ export class BookingController {
 
   @Get('admin/bookings')
   @Can('bookings.read')
-  queue(@Query('status') status?: string): Promise<Booking[]> {
+  queue(@CurrentUser() p: Principal, @Query('status') status?: string): Promise<Booking[]> {
     const s = (BOOKING_STATUSES as readonly string[]).includes(status ?? '') ? status : undefined;
-    return this.bookings.queue(s);
+    return this.bookings.queue(p, s);
   }
 
   @Get('admin/bookings/:id')
   @Can('bookings.read')
-  one(@Param('id', ParseUUIDPipe) id: string): Promise<Booking> {
-    return this.bookings.load(id);
+  one(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: Principal): Promise<Booking> {
+    return this.bookings.staffOne(p, id);
   }
 
   @Post('admin/bookings/:id/decision')

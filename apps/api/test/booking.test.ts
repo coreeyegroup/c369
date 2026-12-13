@@ -203,6 +203,16 @@ describe('tour catalogue and booking (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.equal((await reg.call('POST', `/api/bookings/${ref}/cancel`, {})).status, 409);
   });
 
+  it('staff see bookings only within their bookings.read scope (DEC-16)', async () => {
+    const anyId = (await pool.query('SELECT id FROM booking LIMIT 1')).rows[0].id;
+    const ownOnly = { id: '00000000-0000-4000-8000-000000000001', scopes: { 'bookings.read': ['own'], 'bookings.update': ['own'] } } as never;
+    assert.equal((await bookings.queue(ownOnly)).length, 0);
+    await assert.rejects(bookings.staffOne(ownOnly, anyId), /not found/i);
+    await assert.rejects(bookings.decide(ownOnly, anyId, 'confirm', 'out of scope'), /not found/i);
+    const everyone = { id: '00000000-0000-4000-8000-000000000002', scopes: { 'bookings.read': ['all'] } } as never;
+    assert.ok((await bookings.queue(everyone)).length > 0);
+  });
+
   it('options: departures inside the cut-off are closed; guest checkout can be switched off; settings are validated', async () => {
     const near = await desk.call('POST', `/api/admin/tours/${tourId}/departures`, { startDate: inDays(1), endDate: inDays(4), seatsTotal: 10, roomsTotal: 5 });
     const nearId = near.body.departures.find((d: { startDate: string }) => d.startDate === inDays(1)).id;

@@ -1,0 +1,426 @@
+'use client';
+/**
+ * Staff tour catalogue (Phase 2, DEC-17): create a tour, edit its draft, submit it for review, publish or reject
+ * (a different person with catalog.publish), and manage departures with their seats, rooms and status.
+ * Prices are typed in rupees and sent in paise. Lists use one line per item so the editor works on any screen.
+ * Each control follows its own permission; the API checks the same permissions.
+ * Must never: publish a version its submitter is reviewing (the API refuses), or send a floating-point amount.
+ */
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import type { TourAdmin, TourVersion } from '@c369/contracts';
+import { api, message } from './api';
+import { day, nightsText, rupees } from '../lib/format';
+
+/** "12,500.50" → 1250050 paise; '' → null. Throws on anything else. */
+function paise(s: FormDataEntryValue | null): number | null {
+  const t = String(s ?? '').replace(/[₹,\s]/g, '');
+  if (t === '') return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`"${s}" is not an amount in rupees.`);
+  const [r, p = ''] = t.split('.');
+  return Number(r) * 100 + Number(p.padEnd(2, '0'));
+}
+const toRupees = (p: number | null) => (p === null ? '' : String(p / 100));
+const lines = (s: FormDataEntryValue | null) =>
+  String(s ?? '')
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
+const parts = (l: string) => l.split('|').map((x) => x.trim());
+
+function readDraft(f: FormData) {
+  return {
+    title: String(f.get('title') ?? ''),
+    summary: String(f.get('summary') ?? ''),
+    category: String(f.get('category') ?? 'domestic'),
+    destination: String(f.get('destination') ?? ''),
+    nights: Number(f.get('nights') ?? 0),
+    itinerary: lines(f.get('itinerary')).map((l, i) => {
+      const [title, details = ''] = parts(l);
+      return { day: i + 1, title, details };
+    }),
+    inclusions: lines(f.get('inclusions')),
+    exclusions: lines(f.get('exclusions')),
+    supplierName: String(f.get('supplierName') ?? ''),
+    contractingModel: String(f.get('contractingModel') ?? 'principal'),
+    priceSingle: paise(f.get('priceSingle')),
+    priceDouble: paise(f.get('priceDouble')),
+    priceTriple: paise(f.get('priceTriple')),
+    priceChildBed: paise(f.get('priceChildBed')),
+    priceChildNoBed: paise(f.get('priceChildNoBed')),
+    priceInfant: paise(f.get('priceInfant')),
+    childMaxAge: Number(f.get('childMaxAge') ?? 11),
+    infantMaxAge: Number(f.get('infantMaxAge') ?? 1),
+    addons: lines(f.get('addons')).map((l) => {
+      const [code, name, price, per] = parts(l);
+      return { code: (code ?? '').toLowerCase(), name: name ?? '', price: paise(price ?? '') ?? 0, per: per === 'booking' ? 'booking' : 'person' };
+    }),
+    cancellation: lines(f.get('cancellation')).map((l) => {
+      const [days, pct] = parts(l);
+      return { daysBefore: Number(days), refundPercent: Number(String(pct ?? '').replace('%', '')) };
+    }),
+    policyText: String(f.get('policyText') ?? ''),
+  };
+}
+
+function DraftFields({ v }: { v: TourVersion | null }) {
+  return (
+    <>
+      <label>
+        Title
+        <input name="title" required minLength={3} defaultValue={v?.title} />
+      </label>
+      <div className="row3">
+        <label>
+          Type
+          <select name="category" defaultValue={v?.category ?? 'domestic'}>
+            <option value="domestic">Domestic</option>
+            <option value="international">International</option>
+          </select>
+        </label>
+        <label>
+          Destination
+          <input name="destination" required defaultValue={v?.destination} />
+        </label>
+        <label>
+          Nights (0 = day tour)
+          <input name="nights" type="number" min={0} max={60} required defaultValue={v?.nights ?? 3} />
+        </label>
+      </div>
+      <label>
+        Summary
+        <textarea name="summary" rows={2} defaultValue={v?.summary} />
+      </label>
+      <label>
+        Itinerary <small>One day per line: title | details</small>
+        <textarea name="itinerary" rows={4} defaultValue={v?.itinerary.map((d) => `${d.title}${d.details ? ` | ${d.details}` : ''}`).join('\n')} />
+      </label>
+      <div className="row2">
+        <label>
+          Included <small>one per line</small>
+          <textarea name="inclusions" rows={3} defaultValue={v?.inclusions.join('\n')} />
+        </label>
+        <label>
+          Not included <small>one per line</small>
+          <textarea name="exclusions" rows={3} defaultValue={v?.exclusions.join('\n')} />
+        </label>
+      </div>
+      <fieldset className="prices">
+        <legend>Prices per person in ₹ (leave empty if not offered)</legend>
+        {(
+          [
+            ['priceSingle', 'Adult, single room'],
+            ['priceDouble', 'Adult, double room'],
+            ['priceTriple', 'Adult, triple room'],
+            ['priceChildBed', 'Child with bed'],
+            ['priceChildNoBed', 'Child without bed'],
+            ['priceInfant', 'Infant (0 = free)'],
+          ] as const
+        ).map(([k, label]) => (
+          <label key={k}>
+            {label}
+            <input name={k} inputMode="decimal" defaultValue={toRupees(v ? v[k] : null)} />
+          </label>
+        ))}
+        <label>
+          Children up to age
+          <input name="childMaxAge" type="number" min={2} max={17} defaultValue={v?.childMaxAge ?? 11} />
+        </label>
+        <label>
+          Infants up to age
+          <input name="infantMaxAge" type="number" min={0} max={4} defaultValue={v?.infantMaxAge ?? 1} />
+        </label>
+      </fieldset>
+      <label>
+        Optional extras <small>One per line: code | name | price ₹ | person or booking</small>
+        <textarea name="addons" rows={2} defaultValue={v?.addons.map((a) => `${a.code} | ${a.name} | ${a.price / 100} | ${a.per}`).join('\n')} />
+      </label>
+      <label>
+        Cancellation refunds <small>One tier per line: days before departure | refund %</small>
+        <textarea name="cancellation" rows={2} defaultValue={v?.cancellation.map((c) => `${c.daysBefore} | ${c.refundPercent}`).join('\n')} />
+      </label>
+      <label>
+        Policy text shown to customers
+        <textarea name="policyText" rows={2} defaultValue={v?.policyText} />
+      </label>
+      <div className="row2">
+        <label>
+          Supplier (internal)
+          <input name="supplierName" defaultValue={v?.supplierName} />
+        </label>
+        <label>
+          We sell as
+          <select name="contractingModel" defaultValue={v?.contractingModel ?? 'principal'}>
+            <option value="principal">Principal (we sell our own package)</option>
+            <option value="agent">Agent (we sell for the supplier)</option>
+          </select>
+        </label>
+      </div>
+    </>
+  );
+}
+
+export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: string[]; me: string }) {
+  const router = useRouter();
+  const canEdit = can.includes('catalog.tours.update');
+  const canPublish = can.includes('catalog.publish');
+  const canDepart = can.includes('catalog.departures.update');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function run(method: string, url: string, body: unknown, ok: string) {
+    setBusy(true);
+    setError('');
+    setDone('');
+    const r = await api(method, url, body);
+    setBusy(false);
+    if (!r.ok) return (setError(message(r)), false);
+    setDone(ok);
+    router.refresh();
+    return true;
+  }
+  const guard = (fn: (f: FormData, form: HTMLFormElement, action: string) => Promise<unknown>) => async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const action = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? '';
+    try {
+      await fn(new FormData(e.currentTarget), e.currentTarget, action);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <div className="manager">
+      <div aria-live="polite">
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {done && <p role="status">{done}</p>}
+      </div>
+      {tours.length === 0 && <p className="empty">No tours yet.{canEdit ? ' Create the first one below.' : ''}</p>}
+      {tours.map((t) => {
+        const pub = t.published;
+        const open = t.open;
+        const name = (open ?? pub)?.title ?? t.code;
+        return (
+          <details key={t.id} className="tour">
+            <summary>
+              <strong>{name}</strong> <span className="muted">/tours/{t.code}</span> <span className={`tag${pub ? ' live' : ''}`}>{pub ? `On sale · v${pub.versionNo}` : 'Not on sale'}</span>{' '}
+              {open && <span className="tag">{open.status === 'submitted' ? `v${open.versionNo} waiting for review` : `v${open.versionNo} draft`}</span>}
+            </summary>
+            {pub && (
+              <p className="note">
+                On sale: {pub.title} · {nightsText(pub.nights)} · from {rupees(Math.min(...[pub.priceTriple, pub.priceDouble, pub.priceSingle].filter((x): x is number => x !== null)))}
+              </p>
+            )}
+            {open?.status === 'submitted' && (
+              <form
+                className="form review"
+                onSubmit={guard(async (f, _form, action) => {
+                  const approve = action !== 'reject';
+                  await run(
+                    'POST',
+                    `/api/admin/tours/${t.id}/versions/${open.id}/decision`,
+                    { approve, note: f.get('note') },
+                    approve ? `Published v${open.versionNo}.` : `Sent v${open.versionNo} back.`,
+                  );
+                })}
+              >
+                <p>
+                  Version {open.versionNo} is waiting for review{open.note ? `: “${open.note}”` : ''}.{open.submittedBy === me ? ' You submitted it, so someone else must publish it.' : ''}
+                </p>
+                {canPublish && open.submittedBy !== me && (
+                  <>
+                    <label>
+                      Review note
+                      <input name="note" required minLength={3} placeholder="Checked prices and itinerary" />
+                    </label>
+                    <div className="row-actions">
+                      <button type="submit" value="publish" disabled={busy}>
+                        Publish v{open.versionNo}
+                      </button>
+                      <button type="submit" value="reject" className="secondary" disabled={busy}>
+                        Send back
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            )}
+            {canEdit && open?.status !== 'submitted' && (
+              <form className="form" onSubmit={guard(async (f) => void (await run('PUT', `/api/admin/tours/${t.id}/draft`, readDraft(f), 'Draft saved.')))}>
+                <h3>{open ? `Edit draft v${open.versionNo}` : `Start v${(pub?.versionNo ?? 0) + 1} (copy of what is on sale)`}</h3>
+                <DraftFields v={open ?? pub} />
+                <button type="submit" disabled={busy}>
+                  Save draft
+                </button>
+              </form>
+            )}
+            {canEdit && open?.status === 'draft' && (
+              <form className="form inline" onSubmit={guard(async (f) => void (await run('POST', `/api/admin/tours/${t.id}/submit`, { note: f.get('note') }, 'Sent for review.')))}>
+                <label>
+                  Note for the reviewer
+                  <input name="note" placeholder="What changed" />
+                </label>
+                <button type="submit" disabled={busy}>
+                  Submit v{open.versionNo} for review
+                </button>
+              </form>
+            )}
+            <h3>Departures</h3>
+            {t.departures.length === 0 ? (
+              <p className="empty">No departures yet.</p>
+            ) : (
+              <div className="table-scroll">
+                <table className="accounts">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dates</th>
+                      <th scope="col">Seats left / total</th>
+                      <th scope="col">Held · booked</th>
+                      <th scope="col">Rooms left / total</th>
+                      <th scope="col">Supplement</th>
+                      <th scope="col">Status</th>
+                      {canDepart && <th scope="col">Change</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.departures.map((d) => (
+                      <tr key={d.id}>
+                        <td>
+                          {day(d.startDate)} – {day(d.endDate)}
+                        </td>
+                        <td>
+                          {d.seatsLeft} / {d.seatsTotal}
+                        </td>
+                        <td>
+                          {d.seatsHeld} · {d.seatsBooked}
+                        </td>
+                        <td>
+                          {d.roomsLeft} / {d.roomsTotal}
+                        </td>
+                        <td>{d.supplement ? rupees(d.supplement) : '–'}</td>
+                        <td>
+                          {d.status}
+                          {d.status === 'open' && d.availability !== 'available' ? ` (${d.availability.replace('_', ' ')})` : ''}
+                          {d.allotment === 'on_request' ? ' · on request' : ''}
+                        </td>
+                        {canDepart && (
+                          <td>
+                            <form
+                              className="row-actions"
+                              onSubmit={guard(async (f, _form, action) => {
+                                const body: Record<string, unknown> = { reason: f.get('reason') };
+                                if (action === 'seats') ((body.seatsTotal = Number(f.get('seats'))), (body.roomsTotal = Number(f.get('rooms'))));
+                                else body.status = action;
+                                await run('PATCH', `/api/admin/departures/${d.id}`, body, 'Departure updated.');
+                              })}
+                            >
+                              <input name="seats" type="number" min={0} aria-label="Seats total" defaultValue={d.seatsTotal} className="tiny" />
+                              <input name="rooms" type="number" min={0} aria-label="Rooms total" defaultValue={d.roomsTotal} className="tiny" />
+                              <input name="reason" required minLength={3} placeholder="Reason" aria-label="Reason" />
+                              <button type="submit" value="seats" className="small" disabled={busy}>
+                                Save
+                              </button>
+                              {d.status === 'open' ? (
+                                <button type="submit" value="closed" className="small secondary" disabled={busy}>
+                                  Close
+                                </button>
+                              ) : (
+                                <button type="submit" value="open" className="small secondary" disabled={busy}>
+                                  Reopen
+                                </button>
+                              )}
+                            </form>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {canDepart && (
+              <form
+                className="form inline"
+                onSubmit={guard(async (f, form) => {
+                  const ok = await run(
+                    'POST',
+                    `/api/admin/tours/${t.id}/departures`,
+                    {
+                      startDate: f.get('startDate'),
+                      endDate: f.get('endDate'),
+                      seatsTotal: Number(f.get('seatsTotal')),
+                      roomsTotal: Number(f.get('roomsTotal')),
+                      supplement: paise(f.get('supplement')) ?? 0,
+                      allotment: f.get('allotment'),
+                    },
+                    'Departure added.',
+                  );
+                  if (ok) form.reset();
+                })}
+              >
+                <label>
+                  Start
+                  <input name="startDate" type="date" required />
+                </label>
+                <label>
+                  End
+                  <input name="endDate" type="date" required />
+                </label>
+                <label>
+                  Seats
+                  <input name="seatsTotal" type="number" min={1} required defaultValue={20} className="tiny" />
+                </label>
+                <label>
+                  Rooms
+                  <input name="roomsTotal" type="number" min={0} required defaultValue={10} className="tiny" />
+                </label>
+                <label>
+                  Supplement ₹ per person
+                  <input name="supplement" inputMode="decimal" placeholder="0" className="tiny" />
+                </label>
+                <label>
+                  Allotment
+                  <select name="allotment" defaultValue="confirmed">
+                    <option value="confirmed">Confirmed</option>
+                    <option value="on_request">On request</option>
+                  </select>
+                </label>
+                <button type="submit" disabled={busy}>
+                  Add departure
+                </button>
+              </form>
+            )}
+          </details>
+        );
+      })}
+      {canEdit && (
+        <details className="tour new">
+          <summary>
+            <strong>New tour</strong>
+          </summary>
+          <form
+            className="form"
+            onSubmit={guard(async (f, form) => {
+              const ok = await run('POST', '/api/admin/tours', { code: f.get('code'), draft: readDraft(f) }, 'Tour created as a draft.');
+              if (ok) form.reset();
+            })}
+          >
+            <label>
+              Web address <small>/tours/… lower-case letters, digits and dashes, e.g. coorg-coffee-trails</small>
+              <input name="code" required pattern="[a-z0-9][a-z0-9-]{1,58}[a-z0-9]" />
+            </label>
+            <DraftFields v={null} />
+            <button type="submit" disabled={busy}>
+              Create draft
+            </button>
+          </form>
+        </details>
+      )}
+    </div>
+  );
+}

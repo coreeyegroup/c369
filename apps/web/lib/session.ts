@@ -4,7 +4,28 @@
  */
 import 'server-only';
 import { cookies } from 'next/headers';
-import { AccountSchema, AccountSummarySchema, AssignmentSchema, AuditEventSchema, PermissionSetSchema, RoleCatalogSchema, type Account, type AccountSummary, type Assignment, type AuditEvent, type PermissionSet, type Role, type AccessSettings } from '@c369/contracts';
+import {
+  BookingSchema,
+  TourAdminSchema,
+  TourPublicSchema,
+  type Booking,
+  type BookingSettings,
+  type TourAdmin,
+  type TourPublic,
+  AccountSchema,
+  AccountSummarySchema,
+  AssignmentSchema,
+  AuditEventSchema,
+  PermissionSetSchema,
+  RoleCatalogSchema,
+  type Account,
+  type AccountSummary,
+  type Assignment,
+  type AuditEvent,
+  type PermissionSet,
+  type Role,
+  type AccessSettings,
+} from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
 
@@ -93,3 +114,45 @@ export async function accessSettings(): Promise<AccessSettings | null> {
     return null;
   }
 }
+
+/* Tours and bookings (0.7.0, DEC-17). null = not allowed or the API failed; the page shows its error state. */
+
+async function getJson<T>(path: string, parse: (x: unknown) => T): Promise<T | null> {
+  try {
+    const res = await apiGet(path);
+    return res.ok ? parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const publicTours = (category?: string) => getJson(`/api/tours${category ? `?category=${encodeURIComponent(category)}` : ''}`, (x) => TourPublicSchema.array().parse(x));
+
+/** One published tour; 'missing' when there is no such tour on sale. */
+export async function publicTour(code: string): Promise<TourPublic | 'missing' | null> {
+  try {
+    const res = await apiGet(`/api/tours/${encodeURIComponent(code)}`);
+    if (res.status === 404) return 'missing';
+    return res.ok ? TourPublicSchema.parse(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const myBookings = () => getJson('/api/me/bookings', (x) => BookingSchema.array().parse(x) as Booking[]);
+export const adminTours = () => getJson('/api/admin/tours', (x) => TourAdminSchema.array().parse(x) as TourAdmin[]);
+export const bookingQueue = (status?: string) => getJson(`/api/admin/bookings${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => BookingSchema.array().parse(x) as Booking[]);
+export const bookingSettings = () => getJson('/api/admin/booking-settings', (x) => x as BookingSettings);
+export type WaitlistRow = {
+  id: string;
+  departureId: string;
+  tourTitle: string;
+  startDate: string;
+  seats: number;
+  contactName: string;
+  contactEmail: string | null;
+  contactMobile: string | null;
+  status: string;
+  createdAt: string;
+};
+export const waitlist = () => getJson('/api/admin/waitlist', (x) => x as WaitlistRow[]);
