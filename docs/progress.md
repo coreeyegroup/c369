@@ -12,7 +12,7 @@ Never report a higher step than the evidence shows.
 | Tour list search and filters (q, month, travellers, style, category) | implemented, verified locally | `tour-filter.test.mjs`, `e2e/home.spec.ts` |
 | Operator named on tour cards and pages (setting) | implemented, verified locally | `home.test.ts` |
 | Holiday styles on tour versions | implemented, verified locally | `home.test.ts` |
-| Selling model per tour: principal, agent, marketplace; default setting | implemented, verified locally; tax, contracts and payouts per model not built (counsel and CA) | `home.test.ts` |
+| Selling model per tour: principal, agent, marketplace (marketplace saved from the next release); default setting | implemented, verified locally; tax, contracts and payouts per model not built (counsel and CA) | `home.test.ts` |
 | Operator records (legal details, checks, contract, payouts), marketplace seller details | designed (DEC-21 proposals), not built | |
 
 ## v0.10.0 · trust and legal pages (DEC-20, website plan W1)

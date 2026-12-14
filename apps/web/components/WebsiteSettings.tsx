@@ -8,7 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { SELLING_MODEL_LABELS, SELLING_MODELS, SITE_SETTING_KEYS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { SELLING_MODEL_LABELS, SITE_SETTING_KEYS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 
 const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text'];
@@ -81,7 +81,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                 {SITE_SETTING_LABELS[k]}
                 {k === 'default_selling_model' ? (
                   <select name="value" defaultValue={String(site[k])}>
-                    {SELLING_MODELS.map((m) => (
+                    {WRITABLE_SELLING_MODELS.map((m) => (
                       <option key={m} value={m}>
                         {SELLING_MODEL_LABELS[m]}
                       </option>

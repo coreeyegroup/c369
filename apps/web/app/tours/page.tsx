@@ -27,7 +27,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
   const filtered = isFiltered(f);
   const keep = (over: Partial<Params>) => {
     const u = new URLSearchParams();
-    const merged = { category, q: f.q, month: f.month, travellers: f.travellers > 1 ? String(f.travellers) : '', style: f.style, ...over };
+    const merged = { category, q: f.q, month: f.month, travellers: f.travellers > 0 ? String(f.travellers) : '', style: f.style, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) u.set(k, v);
     const s = u.toString();
     return s ? `/tours?${s}` : '/tours';
@@ -36,7 +36,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
     f.q && `matching “${f.q}”`,
     f.style && `in ${f.style}`,
     f.month && `departing in ${new Date(`${f.month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`,
-    f.travellers > 1 && `with seats for ${f.travellers}`,
+    f.travellers > 0 && `with seats for ${f.travellers}`,
   ].filter(Boolean);
   return (
     <main className="wide tours-page">
@@ -50,7 +50,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           <input name="q" type="search" defaultValue={f.q} placeholder="Destination or tour" autoComplete="off" />
         </label>
         {f.month && <input type="hidden" name="month" value={f.month} />}
-        {f.travellers > 1 && <input type="hidden" name="travellers" value={f.travellers} />}
+        {f.travellers > 0 && <input type="hidden" name="travellers" value={f.travellers} />}
         <button type="submit">Search</button>
       </form>
       <nav className="tabs" aria-label="Tour type">

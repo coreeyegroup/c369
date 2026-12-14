@@ -12,9 +12,10 @@ const tour = (over = {}) => ({
 });
 
 test('readFilter bounds and checks every value from the address', () => {
-  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 1, style: '' });
+  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 0, style: '' });
   assert.deepEqual(readFilter({ q: ['  kerala  ', 'x'], month: '2027-13', travellers: '500', style: 'Honeymoon' }), { q: 'kerala', month: '', travellers: 100, style: 'Honeymoon' });
   assert.equal(readFilter({ travellers: 'abc' }).travellers, 1);
+  assert.equal(isFiltered(readFilter({ travellers: '1' })), true, 'one traveller asked is a filter');
   assert.equal(readFilter({ month: '2027-01' }).month, '2027-01');
   assert.equal(readFilter({ q: 'x'.repeat(200) }).q.length, 80);
   assert.equal(isFiltered(readFilter({})), false);
@@ -31,4 +32,6 @@ test('matches: words, style, month and seats; sold-out dates never match', () =>
   assert.ok(!matches(t, readFilter({ month: '2027-01', travellers: '7' })), 'not enough seats');
   assert.ok(!matches(t, readFilter({ month: '2027-02' })), 'the February date is sold out');
   assert.ok(!matches(tour({ departures: [dep('2027-01-03', 9, 'closed')] }), readFilter({ month: '2027-01' })));
+  assert.ok(!matches(tour({ departures: [dep('2027-01-03', 0, 'sold_out')] }), readFilter({ travellers: '1' })), 'one seat asked: sold out does not match');
+  assert.ok(matches(tour({ departures: [] }), readFilter({})), 'no filter: every tour on sale shows');
 });

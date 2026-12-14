@@ -8,7 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { mediaUrl, SELLING_MODEL_LABELS, SELLING_MODELS, type SellingModel, type TourAdmin, type TourVersion } from '@c369/contracts';
+import { mediaUrl, SELLING_MODEL_LABELS, SELLING_MODELS, WRITABLE_SELLING_MODELS, type SellingModel, type TourAdmin, type TourVersion } from '@c369/contracts';
 import { api, message } from './api';
 import { PhotoPicker } from './PhotoPicker';
 import { day, nightsText, rupees } from '../lib/format';
@@ -245,8 +245,9 @@ function DraftFields({ v, tourId, styles, defaultModel }: { v: TourVersion | nul
           How this tour is sold
           <select name="contractingModel" defaultValue={v?.contractingModel ?? defaultModel}>
             {SELLING_MODELS.map((m) => (
-              <option key={m} value={m}>
+              <option key={m} value={m} disabled={!(WRITABLE_SELLING_MODELS as readonly string[]).includes(m)}>
                 {SELLING_MODEL_LABELS[m]}
+                {(WRITABLE_SELLING_MODELS as readonly string[]).includes(m) ? '' : ' (from the next release)'}
               </option>
             ))}
           </select>

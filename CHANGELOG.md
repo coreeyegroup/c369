@@ -20,16 +20,20 @@ Rules: `AGENTS.md`.
   the version.
 - **Three selling models kept open** (owner: "Keep option Open for both"): each tour is sold as principal, agent or
   marketplace; new tours start with the Website setting `default_selling_model` (agent). The tour page names the seller
-  accordingly. Tax, contracts and payouts per model wait for the operator work and counsel and CA sign-off.
+  accordingly. Marketplace is read and shown everywhere from this release but can be saved only from the next one, so
+  rolling back to 0.10.x stays safe (expand, deploy, then use). Tax, contracts and payouts per model wait for the
+  operator work and counsel and CA sign-off.
 - Verified: `npm run typecheck`; `npm test` (API 92/92 on PostgreSQL 16 including the new `home.test.ts`: styles
-  stored once, operator shown and hidden by the setting, marketplace accepted, unknown models refused, setting
-  validation; web 3/3 including `tour-filter.test.mjs`; scripts 18/18); `npm run build`; Playwright desktop and phone
+  stored once, operator shown and hidden by the setting, marketplace read and shown but not yet saved, unknown models
+  refused, setting validation; web 3/3 including `tour-filter.test.mjs`; scripts 18/18); `npm run build`; Playwright desktop and phone
   on a fresh database, 26 passed, 2 skipped (new `e2e/home.spec.ts`: banner search to results with the search in the
   address, empty search offers a custom trip, holiday style filter, phone menu); no sideways scrolling at 390 and
   1440 px; screenshots with sample tours and pictures.
-- Not verified: the live server (owner deploys); the owner's own photos (the banner uses a tour's cover photo);
-  rolling back to 0.10.x after any tour is saved as marketplace (0.10.x does not know that value).
-- Next: owner adds photos and operator names to tours and checks the Website texts; operator records (legal details,
+- Not verified: the live server (owner deploys); the owner's own photos (the banner uses a tour's cover photo).
+- Review fixes: marketplace saving deferred a release (rollback safety); choosing "1 traveller" now also needs an open
+  departure with a seat.
+- Next: allow saving marketplace (next release); owner adds photos and operator names to tours and checks the
+  Website texts; operator records (legal details,
   checks, contracts, payouts) and marketplace seller details; website plan W2.
 
 ## [0.10.0] · 2026-12-14 · Agent: Claude

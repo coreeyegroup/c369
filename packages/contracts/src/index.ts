@@ -489,6 +489,12 @@ export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
  */
 export const SELLING_MODELS = ['principal', 'agent', 'marketplace'] as const;
 export type SellingModel = (typeof SELLING_MODELS)[number];
+/**
+ * Models staff may save now. Marketplace is read everywhere from 0.11.0 but saved only from the next release, so the
+ * release before (0.10.x, which knows principal and agent only) can still read every tour if the owner rolls back
+ * (AGENTS.md: expand, deploy, then use). The next release adds 'marketplace' here.
+ */
+export const WRITABLE_SELLING_MODELS = ['principal', 'agent'] as const satisfies readonly SellingModel[];
 export const SELLING_MODEL_LABELS: Record<SellingModel, string> = {
   principal: 'Principal: we sell our own package and answer for it as the seller',
   agent: 'Agent: we sell on behalf of the named operator, who supplies the trip',
@@ -506,7 +512,7 @@ export const TourDraftSchema = z
     inclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
     exclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
     supplierName: z.string().trim().max(120).default(''),
-    contractingModel: z.enum(SELLING_MODELS).default('principal'),
+    contractingModel: z.enum(WRITABLE_SELLING_MODELS).default('principal'),
     priceSingle: paise.positive().nullable().default(null),
     priceDouble: paise.positive().nullable().default(null),
     priceTriple: paise.positive().nullable().default(null),
@@ -827,7 +833,7 @@ export const SITE_SETTING_SCHEMAS = {
   /** Name the tour operator who runs each trip on tour cards and pages (the supplier name on the tour). */
   show_operator: z.boolean(),
   /** Selling model a new tour starts with (each tour can differ). */
-  default_selling_model: z.enum(SELLING_MODELS),
+  default_selling_model: z.enum(WRITABLE_SELLING_MODELS),
   /** "Who does what" section: what the company does and what the operator does, one point per line. Either empty = hidden. */
   role_company: z.array(z.string().trim().min(3).max(200)).max(8),
   role_operator: z.array(z.string().trim().min(3).max(200)).max(8),

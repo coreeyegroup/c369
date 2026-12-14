@@ -61,25 +61,33 @@ describe('0.11.0 home page redesign (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.deepEqual(site.holiday_styles, DEFAULT_SITE_SETTINGS.holiday_styles);
     assert.equal(site.hero_title, DEFAULT_SITE_SETTINGS.hero_title);
 
-    const d = { ...draft('Kerala backwaters'), supplierName: 'Backwater Trails LLP', contractingModel: 'marketplace', styles: ['Family holidays', 'Honeymoon', 'Family holidays'] };
+    // Marketplace is read from 0.11.0 but saved only from the next release (rollback to 0.10.x stays safe).
+    const early = await desk.call('POST', '/api/admin/tours', { code: 'home-early', draft: { ...draft('Early'), contractingModel: 'marketplace' } });
+    assert.equal(early.status, 400, 'marketplace is not saved yet');
+    assert.equal((await dev.call('PUT', '/api/admin/site-settings', { key: 'default_selling_model', value: 'marketplace', reason: 'too early' })).status, 400);
+    const d = { ...draft('Kerala backwaters'), supplierName: 'Backwater Trails LLP', contractingModel: 'agent', styles: ['Family holidays', 'Honeymoon', 'Family holidays'] };
     const t = await desk.call('POST', '/api/admin/tours', { code: 'home-kerala', draft: d });
     assert.equal(t.status, 201, JSON.stringify(t.body));
     await desk.call('POST', `/api/admin/tours/${t.body.id}/departures`, { startDate: istDay(40), endDate: istDay(41), seatsTotal: 20, roomsTotal: 10 });
     await desk.call('POST', `/api/admin/tours/${t.body.id}/submit`, { note: '' });
     const open = (await desk.call('GET', `/api/admin/tours/${t.body.id}`)).body.open;
     assert.deepEqual(open.styles, ['Family holidays', 'Honeymoon'], 'a style is stored once');
-    assert.equal(open.contractingModel, 'marketplace');
+    assert.equal(open.contractingModel, 'agent');
     assert.equal((await appr.call('POST', `/api/admin/tours/${t.body.id}/versions/${open.id}/decision`, { approve: true, note: 'checked' })).status, 201);
 
     const pub = (await guest.call('GET', '/api/tours/home-kerala')).body;
     assert.equal(pub.operator, 'Backwater Trails LLP');
-    assert.equal(pub.sellingModel, 'marketplace');
+    assert.equal(pub.sellingModel, 'agent');
+    // A marketplace row (as the next release will write) is read and shown as such.
+    await pool.query(`UPDATE tour_version SET contracting_model = 'marketplace' WHERE id = $1`, [open.id]);
+    assert.equal((await guest.call('GET', '/api/tours/home-kerala')).body.sellingModel, 'marketplace');
+    assert.equal((await desk.call('GET', `/api/admin/tours/${t.body.id}`)).body.published.contractingModel, 'marketplace');
     assert.deepEqual(pub.version.styles, ['Family holidays', 'Honeymoon']);
     assert.equal(pub.version.supplierName, undefined, 'internal fields stay out');
     assert.equal(pub.version.contractingModel, undefined);
 
     const bad = await desk.call('POST', '/api/admin/tours', { code: 'home-bad', draft: { ...d, contractingModel: 'franchise' } });
-    assert.equal(bad.status, 400, 'only the three selling models');
+    assert.equal(bad.status, 400, 'only the known selling models');
     assert.equal((await dev.call('PUT', '/api/admin/site-settings', { key: 'default_selling_model', value: 'franchise', reason: 'not a model' })).status, 400);
 
     assert.equal((await dev.call('PUT', '/api/admin/site-settings', { key: 'show_operator', value: false, reason: 'operators not ready to be named' })).status, 200);

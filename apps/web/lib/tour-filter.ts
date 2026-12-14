@@ -16,12 +16,13 @@ export function readFilter(p: Raw): TourFilter {
   return {
     q: one(p.q).trim().slice(0, 80),
     month: /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : '',
-    travellers: Math.min(Math.max(Number.parseInt(one(p.travellers), 10) || 1, 1), 100),
+    // 0 = not asked; any number asked (1 included) needs an open departure with that many seats.
+    travellers: one(p.travellers) === '' ? 0 : Math.min(Math.max(Number.parseInt(one(p.travellers), 10) || 1, 1), 100),
     style: one(p.style).trim().slice(0, 40),
   };
 }
 
-export const isFiltered = (f: TourFilter) => !!(f.q || f.month || f.travellers > 1 || f.style);
+export const isFiltered = (f: TourFilter) => !!(f.q || f.month || f.travellers > 0 || f.style);
 
 /** Every word of q in the title, destination or summary; the style ticked; an open departure that month with the seats. */
 export function matches(t: TourPublic, f: TourFilter): boolean {
@@ -30,7 +31,7 @@ export function matches(t: TourPublic, f: TourFilter): boolean {
     if (!f.q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w))) return false;
   }
   if (f.style && !t.version.styles.includes(f.style)) return false;
-  if (f.month || f.travellers > 1) {
+  if (f.month || f.travellers > 0) {
     return t.departures.some((d) => d.availability === 'available' && (!f.month || d.startDate.startsWith(f.month)) && d.seatsLeft >= f.travellers);
   }
   return true;

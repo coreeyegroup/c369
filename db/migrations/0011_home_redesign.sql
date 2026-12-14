@@ -11,7 +11,7 @@ ALTER TABLE tour_version ADD COLUMN styles text[] NOT NULL DEFAULT '{}';
 --   principal    we sell our own package and answer for it as the seller;
 --   agent        we sell on behalf of the named operator, who supplies the trip;
 --   marketplace  the operator sells through our site; we run the platform, take payment and handle complaints.
--- Widening the allowed values only: 0.10.x reads principal and agent as before. (Do not roll back to 0.10.x after a
--- marketplace version exists: 0.10.x does not know that value.)
+-- Widening the allowed values only: 0.10.x reads principal and agent as before. 0.11.0 reads marketplace but does not
+-- save it (expand first); the next release allows saving it, so a rollback to 0.10.x never meets an unknown value.
 ALTER TABLE tour_version DROP CONSTRAINT tour_version_contracting_model_check,
   ADD CONSTRAINT tour_version_contracting_model_check CHECK (contracting_model IN ('principal', 'agent', 'marketplace'));
