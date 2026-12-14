@@ -8,13 +8,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { BOOKING_SETTING_KEYS, BOOKING_SETTING_LABELS, BOOKING_STATUSES, BOOKING_STATUS_WORDS, type Booking, type BookingSettingKey, type BookingSettings } from '@c369/contracts';
+import { BOOKING_SETTING_KEYS, BOOKING_SETTING_LABELS, BOOKING_STATUSES, BOOKING_STATUS_SHORT, BOOKING_STATUS_WORDS, NOTICE_STATUS_WORDS, type Booking, type BookingSettingKey, type BookingSettings, type BookingStatus } from '@c369/contracts';
 import { api, message } from './api';
 import { day, ist, rupees } from '../lib/format';
 
 type WaitRow = { id: string; tourTitle: string; startDate: string; seats: number; contactName: string; contactEmail: string | null; contactMobile: string | null; status: string; createdAt: string };
 
-export function BookingDesk({ bookings, status, waitlist, settings, can }: { bookings: Booking[]; status: string; waitlist: WaitRow[] | null; settings: BookingSettings | null; can: string[] }) {
+export function BookingDesk({ bookings, status, waitlist, settings, can, counts = {} }: { bookings: Booking[]; status: string; waitlist: WaitRow[] | null; settings: BookingSettings | null; can: string[]; counts?: Record<string, number> }) {
   const router = useRouter();
   const canDecide = can.includes('bookings.update');
   const canConfigure = can.includes('system.settings.configure');
@@ -67,14 +67,17 @@ export function BookingDesk({ bookings, status, waitlist, settings, can }: { boo
         )}
       </div>
       <nav className="tabs" aria-label="Booking status">
-        {['', ...BOOKING_STATUSES].map((s) => (
-          <Link key={s} href={s ? `/admin/bookings?status=${s}` : '/admin/bookings'} aria-current={s === status ? 'page' : undefined}>
-            {s ? s.replace('_', ' ') : 'All'}
-          </Link>
-        ))}
+        {['', ...BOOKING_STATUSES].map((s) => {
+          const n = s ? (counts[s] ?? 0) : Object.values(counts).reduce((a, b) => a + b, 0);
+          return (
+            <Link key={s} href={s ? `/admin/bookings?status=${s}` : '/admin/bookings'} aria-current={s === status ? 'page' : undefined}>
+              {s ? BOOKING_STATUS_SHORT[s as BookingStatus] : 'All'} <span className="count">{n}</span>
+            </Link>
+          );
+        })}
       </nav>
       {bookings.length === 0 ? (
-        <p className="empty">No bookings{status ? ` with status “${status.replace('_', ' ')}”` : ''}.</p>
+        <p className="empty">No bookings{status ? ` with status “${BOOKING_STATUS_SHORT[status as BookingStatus]}”` : ''}.</p>
       ) : (
         <ul className="queue">
           {bookings.map((b) => (
@@ -83,7 +86,7 @@ export function BookingDesk({ bookings, status, waitlist, settings, can }: { boo
                 <h3>
                   {b.reference} · {b.tourTitle} (v{b.versionNo})
                 </h3>
-                <span className="tag">{b.status.replace('_', ' ')}</span>
+                <span className={`tag status-${b.status}`}>{BOOKING_STATUS_SHORT[b.status]}</span>
               </div>
               <p>
                 {day(b.startDate)} – {day(b.endDate)} · {b.seats} seat{b.seats === 1 ? '' : 's'}, {b.rooms} room{b.rooms === 1 ? '' : 's'} · <strong>{rupees(b.total)}</strong>
@@ -98,6 +101,30 @@ export function BookingDesk({ bookings, status, waitlist, settings, can }: { boo
               {b.travellers.length > 0 && <p className="note">Travellers: {b.travellers.map((t) => `${t.fullName} (${t.kind.replace(/_/g, ' ')}${t.age !== null ? `, ${t.age}` : ''})`).join('; ')}</p>}
               {b.operatorNote && <p className="note">Desk note: {b.operatorNote}</p>}
               <p className="note">{BOOKING_STATUS_WORDS[b.status]}</p>
+              {b.notices.length > 0 && (
+                <details className="notices">
+                  <summary>
+                    Emails to the customer ({b.notices.length}){b.notices.some((n) => n.status === 'failed') ? ' · one failed' : ''}
+                  </summary>
+                  <ul>
+                    {b.notices.map((n) => (
+                      <li key={n.id}>
+                        <strong>{n.subject}</strong> to {n.recipient} · {ist(n.createdAt)} · <span className={`notice-${n.status}`}>{NOTICE_STATUS_WORDS[n.status]}</span>
+                        {n.lastError ? ` (${n.lastError})` : ''}
+                        {canDecide && (n.status === 'failed' || n.status === 'sandboxed') && (
+                          <button type="button" className="small secondary" disabled={busy} onClick={() => void run('POST', `/api/admin/notices/${n.id}/retry`, undefined, 'The email is queued to send again.')}>
+                            Send again
+                          </button>
+                        )}
+                        <details>
+                          <summary>Show the text</summary>
+                          <pre className="mail">{n.bodyText}</pre>
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {canDecide && (b.status === 'pending_confirmation' || b.status === 'held') && (
                 <form className="row-actions" onSubmit={decide(b)}>
                   <input name="reason" required minLength={3} placeholder="Reason (saved with the booking)" aria-label={`Reason for ${b.reference}`} />

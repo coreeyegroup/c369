@@ -6,17 +6,22 @@
  * Consumers: the website's tour, booking and dashboard pages; the staff booking desk.
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
-import { BOOKING_STATUSES, BookingLookupSchema, BookingTokenSchema, BookingDecisionSchema, CheckoutSchema, HoldSchema, QuoteRequestSchema, WaitlistSchema, type Booking, type Quote } from '@c369/contracts';
+import { BOOKING_STATUSES, BookingLookupSchema, BookingTokenSchema, BookingDecisionSchema, CheckoutSchema, HoldSchema, QuoteRequestSchema, WaitlistSchema, type Booking, type Notice, type Quote } from '@c369/contracts';
 import { parseBody } from '../common/validate';
 import { AuthedRequest, Can, CurrentUser, Public, SignedIn } from '../identity/access.guard';
 import type { Principal } from '../identity/identity.service';
+import { meta } from '../identity/auth.controller';
+import { NotifyService } from '../notify/notify.service';
 import { BookingService } from './booking.service';
 
 const ref = (r: string) => String(r).trim().toUpperCase().slice(0, 20);
 
 @Controller()
 export class BookingController {
-  constructor(@Inject(BookingService) private readonly bookings: BookingService) {}
+  constructor(
+    @Inject(BookingService) private readonly bookings: BookingService,
+    @Inject(NotifyService) private readonly notify: NotifyService,
+  ) {}
 
   @Post('quotes')
   @Public()
@@ -79,6 +84,12 @@ export class BookingController {
     return this.bookings.queue(p, s);
   }
 
+  @Get('admin/booking-counts')
+  @Can('bookings.read')
+  counts(@CurrentUser() p: Principal): Promise<Record<string, number>> {
+    return this.bookings.counts(p);
+  }
+
   @Get('admin/bookings/:id')
   @Can('bookings.read')
   one(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: Principal): Promise<Booking> {
@@ -91,6 +102,14 @@ export class BookingController {
   decide(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal): Promise<Booking> {
     const input = parseBody(BookingDecisionSchema, body);
     return this.bookings.decide(p, id, input.action, input.reason);
+  }
+
+  /** Send a failed or sandboxed customer message again (0.9.0). */
+  @Post('admin/notices/:id/retry')
+  @Can('bookings.update')
+  @HttpCode(200)
+  retryNotice(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Notice> {
+    return this.notify.retry(p, id, meta(req));
   }
 
   @Get('admin/waitlist')

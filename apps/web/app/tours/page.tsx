@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { TOUR_CATEGORIES } from '@c369/contracts';
 import { publicTours } from '../../lib/session';
-import { day, nightsText, rupees } from '../../lib/format';
+import { TourCard } from '../../components/TourCard';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Tours · Connect369' };
@@ -36,24 +36,11 @@ export default async function Tours({ searchParams }: { searchParams: Promise<{ 
         <p className="empty">No {category ? LABEL[category].toLowerCase() + ' ' : ''}tours are on sale right now. Please check back soon.</p>
       ) : (
         <ul className="cards tours">
-          {tours.map((t) => {
-            const next = t.departures.filter((d) => d.availability !== 'closed').slice(0, 3);
-            return (
-              <li key={t.code}>
-                <Link className="card" href={`/tours/${t.code}`}>
-                  <span className="tag">{t.version.category === 'domestic' ? 'Domestic' : 'International'}</span>
-                  <strong>{t.version.title}</strong>
-                  <span>
-                    {t.version.destination} · {nightsText(t.version.nights)}
-                  </span>
-                  <span>
-                    From <strong className="price">{rupees(t.fromPrice)}</strong> per person
-                  </span>
-                  <span>{next.length ? `Next: ${next.map((d) => day(d.startDate) + (d.availability === 'sold_out' ? ' (sold out)' : '')).join(', ')}` : 'New dates coming soon'}</span>
-                </Link>
-              </li>
-            );
-          })}
+          {tours.map((t) => (
+            <li key={t.code}>
+              <TourCard t={t} />
+            </li>
+          ))}
         </ul>
       )}
     </main>

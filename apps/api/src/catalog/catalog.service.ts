@@ -15,10 +15,11 @@ import {
 } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
+import { checkTourImages } from '../media/media.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
 
 export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
-  quote_minutes: 30, hold_minutes: 30, booking_cutoff_days: 2, max_travellers: 20, guest_checkout: true, waitlist_enabled: true, infant_takes_seat: false,
+  quote_minutes: 30, hold_minutes: 30, booking_cutoff_days: 2, max_travellers: 20, guest_checkout: true, waitlist_enabled: true, infant_takes_seat: false, customer_emails: true,
 };
 
 export async function loadBookingSettings(q: Pool | PoolClient): Promise<BookingSettings> {
@@ -35,7 +36,7 @@ export async function loadBookingSettings(q: Pool | PoolClient): Promise<Booking
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export const VERSION_COLUMNS = `v.id, v.version_no, v.status, v.title, v.summary, v.category, v.destination, v.nights, v.itinerary, v.inclusions, v.exclusions,
   v.supplier_name, v.contracting_model, v.price_single, v.price_double, v.price_triple, v.price_child_bed, v.price_child_no_bed, v.price_infant,
-  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note`;
+  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note, v.images`;
 
 export function toVersion(r: Record<string, any>): TourVersion {
   return {
@@ -45,7 +46,7 @@ export function toVersion(r: Record<string, any>): TourVersion {
     priceChildBed: num(r.price_child_bed), priceChildNoBed: num(r.price_child_no_bed), priceInfant: num(r.price_infant),
     childMaxAge: r.child_max_age, infantMaxAge: r.infant_max_age, addons: r.addons.map((a: any) => ({ ...a, price: Number(a.price) })),
     cancellation: r.cancellation, policyText: r.policy_text, note: r.note, submittedBy: r.submitted_by, decidedBy: r.decided_by,
-    decisionNote: r.decision_note ?? null,
+    decisionNote: r.decision_note ?? null, images: r.images ?? [],
   };
 }
 
@@ -69,11 +70,11 @@ export function toDeparture(r: Record<string, any>): Departure {
 const draftParams = (d: TourDraft) => [
   d.title, d.summary, d.category, d.destination, d.nights, JSON.stringify(d.itinerary), d.inclusions, d.exclusions, d.supplierName, d.contractingModel,
   d.priceSingle, d.priceDouble, d.priceTriple, d.priceChildBed, d.priceChildNoBed, d.priceInfant, d.childMaxAge, d.infantMaxAge,
-  JSON.stringify(d.addons), JSON.stringify([...d.cancellation].sort((a, b) => b.daysBefore - a.daysBefore)), d.policyText,
+  JSON.stringify(d.addons), JSON.stringify([...d.cancellation].sort((a, b) => b.daysBefore - a.daysBefore)), d.policyText, JSON.stringify(d.images ?? []),
 ];
 const DRAFT_COLS = `title, summary, category, destination, nights, itinerary, inclusions, exclusions, supplier_name, contracting_model,
-  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text`;
-const DRAFT_VALS = Array.from({ length: 21 }, (_, i) => `$${i + 3}`).join(', ');
+  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text, images`;
+const DRAFT_VALS = Array.from({ length: 22 }, (_, i) => `$${i + 3}`).join(', ');
 
 @Injectable()
 export class CatalogService {
@@ -126,6 +127,7 @@ export class CatalogService {
       const taken = await c.query('SELECT 1 FROM tour_package WHERE code = $1', [code]);
       if (taken.rowCount) throw new ConflictException('A tour with this web address already exists.');
       const { rows } = await c.query('INSERT INTO tour_package (code, created_by) VALUES ($1, $2) RETURNING id', [code, by.id]);
+      await checkTourImages(c, rows[0].id, draft.images ?? []); // a new tour has no photos yet: add them after creating it
       await c.query(`INSERT INTO tour_version (package_id, version_no, status, created_by, ${DRAFT_COLS}) VALUES ($1, 1, 'draft', $2, ${DRAFT_VALS})`, [rows[0].id, by.id, ...draftParams(draft)]);
       await audit(c, { actorType: 'user', actorId: by.id, action: 'tour.created', entityType: 'tour_package', entityId: rows[0].id, requestId: meta.requestId, details: { code } });
       return rows[0].id as string;
@@ -140,6 +142,7 @@ export class CatalogService {
       if (!pk.rowCount) throw new NotFoundException('Tour not found.');
       const open = await c.query(`SELECT id, status FROM tour_version WHERE package_id = $1 AND status IN ('draft', 'submitted')`, [id]);
       if (open.rows[0]?.status === 'submitted') throw new ConflictException('A version is waiting for review. Ask the reviewer to publish or reject it first.');
+      await checkTourImages(c, id, draft.images ?? []);
       if (open.rows[0]) {
         const sets = DRAFT_COLS.split(',').map((col, i) => `${col.trim()} = $${i + 3}`).join(', ');
         await c.query(`UPDATE tour_version SET ${sets} WHERE id = $1 AND $2::uuid IS NOT NULL`, [open.rows[0].id, by.id, ...draftParams(draft)]);

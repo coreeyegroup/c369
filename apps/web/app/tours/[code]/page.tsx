@@ -1,9 +1,11 @@
 /**
  * Tour detail (Phase 2): itinerary, inclusions, policy, departures with live availability, and the quote/hold form.
+ * Photos (0.9.0) are those of the published version, in the order staff chose, each with its alt text.
  * Must never: show internal fields, or compute the price (the API quotes it).
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { mediaUrl } from '@c369/contracts';
 import { BookingForm } from '../../../components/BookingForm';
 import { publicTour } from '../../../lib/session';
 import { nightsText, rupees } from '../../../lib/format';
@@ -45,6 +47,18 @@ export default async function Tour({ params }: { params: Promise<{ code: string 
         {v.destination} · {nightsText(v.nights)} · {v.category === 'domestic' ? 'Domestic' : 'International'}
       </p>
       {v.summary && <p className="lead">{v.summary}</p>}
+      {v.images.length > 0 && (
+        <ul className={`gallery n${Math.min(v.images.length, 5)}`} aria-label="Photos">
+          {v.images.map((im, i) => (
+            <li key={im.id}>
+              <a href={mediaUrl(im.id)} target="_blank" rel="noopener">
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching */}
+                <img src={mediaUrl(im.id)} alt={im.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="split">
         <div>
           {v.itinerary.length > 0 && (

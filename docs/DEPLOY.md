@@ -14,7 +14,8 @@ Server: `coreeye@core-node`, checkout `~/c369`, site `https://c369.coreeye.in`. 
 | `/opt/c369/toolchain/node` | Node.js pinned by `.node-version` (separate from any other Node on the server) |
 | `/etc/c369/c369.env` | Settings: domain, ports, environment (readable) |
 | `/etc/c369/secrets.env` | `DATABASE_URL` with the generated password (`root:c369`, mode 640) |
-| `/var/backups/c369/` | Database backup taken before every deploy (newest 14 kept) |
+| `/var/backups/c369/` | Database backup (`.dump`) and photos backup (`-media.tar.gz`, 0.9.0) taken before every deploy (newest 14 of each kept) |
+| `/var/lib/c369/media/` | Uploaded tour photos (0.9.0); created by systemd (`StateDirectory`) for `c369-api` |
 | `/etc/caddy/Caddyfile` | Shared with other sites; c369's block sits between `# >>> c369 managed site` marker lines |
 | services | `c369-api` (127.0.0.1:4100), `c369-web` (127.0.0.1:3100), `caddy`, `postgresql` |
 
@@ -126,13 +127,20 @@ sudo -u c369 bash -c 'set -a; . /etc/c369/secrets.env; pg_restore --clean --if-e
 sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
 ```
 
-Restoring replaces the data written since that backup. Copy backups off the server as well (build plan Phase 6).
+Restoring replaces the data written since that backup. Restore the photos from the same time too:
+`sudo systemctl stop c369-api && sudo mv /var/lib/c369/media /var/lib/c369/media.old && sudo tar -xzf /var/backups/c369/<file>-media.tar.gz -C /var/lib/c369 && sudo systemctl start c369-api`.
+Copy backups off the server as well (build plan Phase 6).
 
 ## Change a setting
 
 Edit `/etc/c369/c369.env` (e.g. ports), then `bash scripts/server-deploy.sh --force` so the services and the Caddy
 site pick it up. To rotate the database password: delete the `DATABASE_URL` line from `/etc/c369/secrets.env`, run
 `bash scripts/server-install.sh`, then `sudo systemctl restart c369-api`.
+
+Customer email (0.9.0, DEC-19): `EMAIL_PROVIDER=sandbox` (default, nothing sent), `smtp` or `off`, plus `EMAIL_FROM`
+in `/etc/c369/c369.env`; `SMTP_URL=smtps://user:password@host:465` in `/etc/c369/secrets.env`. Then
+`sudo systemctl restart c369-api` and `bash scripts/server-email-test.sh you@example.com`. Step by step:
+`docs/OPERATOR-GUIDE.md` section 8.9.
 
 ## Troubleshooting
 

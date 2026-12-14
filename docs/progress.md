@@ -3,6 +3,17 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.9.0 · customer-ready storefront (DEC-19)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Tour photos: storage adapter (local disk), upload with type and size checks, library per tour, photos reviewed with the version, public only once published | implemented, verified locally | `apps/api/test/storefront.test.ts`, `e2e/storefront.spec.ts` |
+| Website texts as settings (name, tagline, intro, contact, hours, address, featured tours) with audit | implemented, verified locally | `storefront.test.ts`, `e2e/storefront.spec.ts` |
+| Home page: hero, featured tours with photos, how booking works, contact; status table moved to Developer | implemented, verified locally (desktop and phone screenshots) | `e2e/account.spec.ts`, `e2e/storefront.spec.ts` |
+| Booking emails through an outbox; sandbox default, SMTP adapter, retries, desk list and "Send again" | implemented, verified locally (sandbox; SMTP against a local mail server); real provider not chosen yet (owner) | `storefront.test.ts`; `server-email-test.sh` against `smtp-server` |
+| Desk status words with counts (gap 22); departure table and phone-width overflow (gap 20) | implemented, verified locally | `e2e/booking.spec.ts` (mobile) |
+| Photos backup with each deploy; `StateDirectory` for the API | implemented, verified by `bash -n`, shellcheck, unit test; server deploy pending (owner) | `scripts/tests/systemd-units.test.mjs` |
+
 ## v0.8.1 · fix: clean web restarts logged as failures
 
 | Item | Status | Evidence |
@@ -61,14 +72,21 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
-0. 0.9.0 "customer-ready storefront" from `docs/GAP-REVIEW-0.7.md` (items 9, 10, 20, 22, notification adapter for 4).
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
 4. Phase 3: payments (adapter, sandbox), invoices, supplier confirmation evidence, refunds and cancellations.
-5. Phase 2 follow-ups: waitlist offers, staff-created bookings, email/SMS booking notices (adapter).
+5. Phase 2 follow-ups: desk search and booking detail page (gap 11), staff-created bookings (gap 12), row editors for
+   the tour form (gap 14), forgot-password by email (gap 15), waitlist offers, SMS through the notification outbox.
+6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.9.0 (Claude): DEC-19. `apps/api/src/media/` (MediaStore adapter, upload, visibility), `apps/api/src/site/`
+  (website settings), `apps/api/src/notify/` (outbox: `enqueue` inside the booking transaction, `dispatch` worker,
+  SMTP/sandbox senders, templates). New booking events that should email the customer call `notify.enqueue` in the
+  same transaction with a new template name. `tour_version.images` is part of the draft schema and reviewed like any
+  field; `checkTourImages` keeps a version to its own tour's photos. Photo uploads are raw bytes read by the middleware
+  in `app.ts`. `Booking.notices` is filled only on staff reads (`load(id, true)`).
 - 0.8.1 (Claude): `next start` exits 143 on SIGTERM; `SuccessExitStatus=143 SIGTERM` in the web unit keeps restarts out
   of the error list. `server-status.sh` reads warnings since the live release's `ACTIVATED` time. Keep both if units change.
 - 0.8.0 (Claude): DEC-18. Staff pages share `components/StaffNav.tsx` (`STAFF_AREAS`: one entry per area with the

@@ -15,10 +15,11 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin dashboard · Connect369' };
 
 const ABOUT: Partial<Record<StaffArea, string>> = {
-  tours: 'Draft tours and departures, submit them, and publish what someone else submitted.',
-  bookings: 'Confirm booking requests, follow holds and the waitlist, and set booking options.',
+  tours: 'Draft tours with photos and departures, submit them, and publish what someone else submitted.',
+  bookings: 'Confirm booking requests, see the emails sent to customers, follow holds and the waitlist, and set booking options.',
   accounts: 'Create accounts, give and remove roles, reset passwords and two-step sign-in.',
   access: 'Custom permission sets, access requests waiting for approval, and access settings.',
+  website: 'Business name, introduction, contact details and featured tours on the public website.',
   audit: 'Every change with who, when and why, and the list of roles.',
   system: 'Versions, database and every dashboard (software team).',
 };

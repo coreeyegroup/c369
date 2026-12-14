@@ -19,6 +19,7 @@ import { normaliseMobile, type Booking, type BookingStatus, type Quote, type Quo
 import { DatabaseService } from '../db/database.service';
 import type { Principal } from '../identity/identity.service';
 import { inScope } from '../identity/policy';
+import { NotifyService } from '../notify/notify.service';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
@@ -35,7 +36,10 @@ export class SoldOutException extends ConflictException {
 @Injectable()
 export class BookingService implements OnModuleInit, OnModuleDestroy {
   private sweep?: NodeJS.Timeout;
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(NotifyService) private readonly notify: NotifyService,
+  ) {}
 
   onModuleInit(): void {
     // Expired holds also release on every hold attempt and booking read; the sweep covers quiet periods.
@@ -171,6 +175,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       for (const b of rows) {
         await c.query('UPDATE departure SET seats_held = seats_held - $2, rooms_held = rooms_held - $3 WHERE id = $1', [b.departure_id, b.seats, b.rooms]);
         await BookingService.event(c, b.id, 'held', 'hold_expired', null, 'Hold time ended; seats and rooms released');
+        await this.notify.enqueue(c, b.id, 'hold_expired');
       }
       return rows.length;
     });
@@ -212,6 +217,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       let i = 0;
       for (const t of input.travellers) await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age) VALUES ($1, $2, $3, $4, $5)', [b.id, ++i, t.fullName, t.kind, t.age]);
       await BookingService.event(c, b.id, 'held', 'pending_confirmation', access.user?.id ?? null, 'Checkout completed');
+      await this.notify.enqueue(c, b.id, 'received');
     });
     return this.load(b.id);
   }
@@ -251,6 +257,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       }
       await c.query('UPDATE booking SET status = $2, updated_at = now() WHERE id = $1', [id, to]);
       await BookingService.event(c, id, b.status, to, actor, reason);
+      // The customer hears about every outcome after checkout (a hold cancelled before checkout has no contact yet).
+      if (to === 'confirmed') await this.notify.enqueue(c, id, 'confirmed');
+      else if (to === 'rejected') await this.notify.enqueue(c, id, 'not_available');
+      else if (to === 'cancelled' && b.status === 'pending_confirmation') await this.notify.enqueue(c, id, 'cancelled');
     });
   }
 
@@ -302,17 +312,30 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         ORDER BY CASE status WHEN 'pending_confirmation' THEN 0 WHEN 'held' THEN 1 ELSE 2 END, created_at DESC LIMIT 200`,
       [status ?? null, all, by.id],
     );
-    return Promise.all(rows.filter((r) => inScope(scopes, by.id, { ownerId: r.customer_id })).map((r) => this.load(r.id)));
+    return Promise.all(rows.filter((r) => inScope(scopes, by.id, { ownerId: r.customer_id })).map((r) => this.load(r.id, true)));
+  }
+
+  /** How many bookings are in each status, within the person's bookings.read scope (desk filter counts, 0.9.0). */
+  async counts(by: Principal): Promise<Record<string, number>> {
+    const scopes = by.scopes['bookings.read'] ?? [];
+    const { rows } = await this.db.pool.query(
+      `SELECT status, customer_id::text, count(*)::int AS n FROM booking WHERE $1 OR customer_id = $2 GROUP BY status, customer_id`,
+      [scopes.includes('all'), by.id],
+    );
+    const out: Record<string, number> = {};
+    for (const r of rows) if (inScope(scopes, by.id, { ownerId: r.customer_id })) out[r.status] = (out[r.status] ?? 0) + r.n;
+    return out;
   }
 
   /** One booking for staff, within their bookings.read scope; otherwise 404. */
   async staffOne(by: Principal, id: string): Promise<Booking> {
     const { rows } = await this.db.pool.query('SELECT customer_id::text FROM booking WHERE id = $1', [id]);
     if (!rows[0] || !inScope(by.scopes['bookings.read'], by.id, { ownerId: rows[0].customer_id })) throw new NotFoundException('Booking not found.');
-    return this.load(id);
+    return this.load(id, true);
   }
 
-  async load(id: string): Promise<Booking> {
+  /** One booking. withNotices adds the customer messages: staff views only (their scope is checked by the caller). */
+  async load(id: string, withNotices = false): Promise<Booking> {
     const { rows } = await this.db.pool.query(
       `SELECT b.*, q.request, p.code, v.title, v.version_no, to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, d.allotment
          FROM booking b JOIN departure d ON d.id = b.departure_id JOIN tour_version v ON v.id = b.version_id JOIN tour_package p ON p.id = v.package_id
@@ -332,6 +355,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       contactName: b.contact_name, contactEmail: b.contact_email, contactMobile: b.contact_mobile,
       travellers: tr.rows.map((t) => ({ fullName: t.full_name, kind: t.kind, age: t.age })), operatorNote: b.operator_note, allotment: b.allotment,
       createdAt: b.created_at.toISOString(), events: ev.rows.map((e) => ({ from: e.from_status, to: e.to_status, reason: e.reason, at: e.at.toISOString() })),
+      notices: withNotices ? await this.notify.forBooking(id) : [],
     };
   }
 

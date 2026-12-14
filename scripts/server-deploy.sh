@@ -58,6 +58,15 @@ BACKUP="$C369_BACKUPS/$(date -u +%Y%m%d-%H%M%S)-before-v$VERSION.dump"
 as_app bash -c 'pg_dump --format=custom --file="$1" "$DATABASE_URL"' pg_dump "$BACKUP" \
   || { sudo rm -rf -- "$REL"; die "Database backup failed; nothing changed. Check: sudo systemctl status postgresql"; }
 ok "Database backup $BACKUP"
+# Uploaded photos (0.9.0) are files, not database rows: copy them next to the database backup.
+MEDIA_DIR=${MEDIA_DIR:-/var/lib/c369/media}
+if sudo test -d "$MEDIA_DIR"; then
+  if sudo tar -czf "${BACKUP%.dump}-media.tar.gz" -C "$(dirname "$MEDIA_DIR")" "$(basename "$MEDIA_DIR")"; then
+    ok "Photos backup ${BACKUP%.dump}-media.tar.gz"
+  else
+    warn "Photos backup failed; continuing (the photos themselves are untouched)."
+  fi
+fi
 if ! as_app "$NODE_BIN/node" "$REL/apps/api/dist/db/migrate.js"; then
   sudo rm -rf -- "$REL"
   die "Migration failed (it was rolled back). The live site still runs ${PREV:-nothing}. Backup: $BACKUP"
@@ -96,4 +105,5 @@ for old in $(ls -1t | tail -n +$((KEEP_RELEASES + 1))); do
   sudo rm -rf -- "${C369_HOME:?}/releases/$old"
 done
 sudo find "$C369_BACKUPS" -name '*.dump' -type f | sort -r | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r sudo rm -f --
+sudo find "$C369_BACKUPS" -name '*-media.tar.gz' -type f | sort -r | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r sudo rm -f --
 say "Done. Rollback if needed: bash scripts/server-rollback.sh"

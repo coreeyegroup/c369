@@ -1,12 +1,13 @@
-# Connect369 operator guide (v0.8.x)
+# Connect369 operator guide (v0.9.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.8.0 and walked through in a browser on a fresh copy of the app
-(14 Dec 2026): staff accounts were created, a tour was drafted, published by a second person, booked by a guest and
-confirmed at the booking desk. Where something is not built yet, the guide says so plainly (section 10).
+Everything here was checked against the code at v0.9.0 and walked through in a browser on a fresh copy of the app
+(14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
+home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
+and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
 
 Contents
 
@@ -17,7 +18,7 @@ Contents
 5. Creating staff accounts and giving roles
 6. Two-step sign-in (authenticator app)
 7. Permission sets, approvals, Owner and access settings
-8. Tours: from draft to on sale to confirmed booking
+8. Tours: from draft to on sale to confirmed booking (photos, emails, website texts)
 9. Members and Customers
 10. What is not built yet
 11. Troubleshooting
@@ -37,7 +38,9 @@ Contents
 | Releases | One folder per deployed version; `current` points to the live one | `/opt/c369/releases/`, `/opt/c369/current` |
 | Settings | Domain, ports, environment | `/etc/c369/c369.env` |
 | Secrets | Database password and `DATA_KEY` (encrypts two-step secrets) | `/etc/c369/secrets.env` |
-| Backups | A database backup before every deploy (newest 14 kept) | `/var/backups/c369/` |
+| Backups | A database backup and a photos backup before every deploy (newest 14 of each kept) | `/var/backups/c369/` |
+| Photos | Tour photos uploaded by staff (0.9.0) | `/var/lib/c369/media/` (created by systemd for `c369-api`) |
+| Email | Booking emails: written to an outbox in the database, then sent by the API (section 8.9) | provider set in `/etc/c369/c369.env`, password in `/etc/c369/secrets.env` |
 
 Three rules that explain most of what you will see:
 
@@ -162,7 +165,8 @@ What the deploy does, in order. The live site keeps running until step 5.
 2. If this exact version is already live and healthy it says `is already live` and stops.
 3. Builds a new release folder in `/opt/c369/releases/<date>-v<version>-<commit>` (`OK Built …`). If the build fails:
    `ERROR Build failed. Nothing changed on the live site.`
-4. Backs up the database (`OK Database backup /var/backups/c369/….dump`), then applies new database changes
+4. Backs up the database (`OK Database backup /var/backups/c369/….dump`) and the tour photos (`OK Photos backup
+   …-media.tar.gz`, from 0.9.0, once photos exist), then applies new database changes
    (`[migrate] applying 0007_…` lines). If a migration fails it is undone and the old version keeps running.
 5. Switches `/opt/c369/current` to the new release and restarts the two services.
 6. Health check on the server. If it fails, it **switches back to the previous release by itself** and prints the
@@ -185,17 +189,17 @@ bash scripts/server-status.sh
 It only reads; it changes nothing. What a healthy result looks like:
 
 ```
-==> Live release: /opt/c369/releases/20261214-…-v0.8.1-abc1234
+==> Live release: /opt/c369/releases/20261214-…-v0.9.0-abc1234
 ==> Services
     c369-api     active
     c369-web     active
     caddy        active
     postgresql   active
 ==> Health on this server
-    PASS  web /healthz     200 v0.8.1 production
+    PASS  web /healthz     200 v0.9.0 production
     PASS  web home page    200
-    PASS  api /api/health  200 v0.8.1 production
-    PASS  api /api/ready   200 db=true schema=0008_developer_full_controls
+    PASS  api /api/health  200 v0.9.0 production
+    PASS  api /api/ready   200 db=true schema=0009_storefront
 ==> Health through https://c369.coreeye.in
     PASS  … (the same four lines)
 ==> Latest backups
@@ -237,7 +241,18 @@ sudo -u c369 bash -c 'set -a; . /etc/c369/secrets.env; pg_restore --clean --if-e
 sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
 ```
 
-Backups are on the same server. Copying them to another place is planned (section 10).
+Photos are backed up next to each database backup (`…-media.tar.gz`). To put the photos back as they were at that
+backup (photos uploaded after it are removed):
+
+```
+sudo systemctl stop c369-api
+sudo mv /var/lib/c369/media /var/lib/c369/media.before-restore
+sudo tar -xzf /var/backups/c369/<file>-media.tar.gz -C /var/lib/c369
+sudo systemctl start c369-api
+```
+
+Restore the database and the photos from the same backup time, so every photo the database names exists. Backups are
+on the same server. Copying them to another place is planned (section 10).
 
 ---
 
@@ -298,10 +313,11 @@ Every staff page has the same menu under its title. It only shows the areas your
 | Menu item | Page | What is there |
 |---|---|---|
 | **Overview** | `/admin` | What needs your attention (for example "turn on two-step sign-in"), account counts, one card per area, and the panels planned for later phases |
-| **Tours** | `/admin/tours` | Tour catalogue: drafts, departures, review and publishing (section 8) |
-| **Bookings** | `/admin/bookings` | Booking desk, waitlist and booking options (section 8) |
+| **Tours** | `/admin/tours` | Tour catalogue: drafts with photos, departures, review and publishing (section 8) |
+| **Bookings** | `/admin/bookings` | Booking desk with counts per status, the emails sent to each customer, waitlist and booking options (section 8) |
 | **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
 | **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
+| **Website** | `/admin/website` | Business name, tagline, introduction, contact details, office hours, address and featured tours on the public site (section 8.10). Owner and Developer |
 | **Audit log** | `/admin/audit` | The latest 100 changes with who, when and why, and the list of roles |
 | **System** | `/developer` | Developer only: versions, database, every dashboard |
 
@@ -481,6 +497,8 @@ a different one who publishes (Owner or independent approver).
 | Browse, price, hold, book | Anyone (guest or signed in) | `/tours` |
 | Confirm, mark not available, cancel | Booking operator or Developer | `/admin/bookings` |
 | Change booking options | Owner or Developer | `/admin/bookings` |
+| Change website texts and featured tours | Owner or Developer | `/admin/website` |
+| Turn on real email sending | The person who runs the server | `/etc/c369/…` (section 8.9) |
 
 **Tours** and **Bookings** appear in the staff menu only for people whose roles include them.
 
@@ -504,6 +522,27 @@ a different one who publishes (Owner or independent approver).
     or Agent).
 11. Press **Create draft**. A green message "Tour created as a draft. Open … above to add departures and submit it."
     appears, the form closes, and the tour appears in the list as **Not on sale · v1 draft**.
+12. Photos are added after creating the tour (the form says so): see 8.2a.
+
+### 8.2a Add photos (booking operator)
+
+Photos are part of the draft, so the reviewer sees them and they go on sale only when a second person publishes.
+
+1. Open the tour (click its name). In the edit form, find **Photos (the first one is the cover)**.
+2. Press **Choose Files** under **Upload photos** and pick one or more JPEG, PNG or WebP files (from a phone or a
+   computer). Landscape photos look best. Each file can be up to 5 MB (setting `MEDIA_MAX_MB`). While it works the
+   page says "Uploading 1 of 3…", then "3 photos uploaded and added below. Describe each one, then save the draft."
+3. Under each photo, fill **Describe photo n** in a few words, for example `Coffee estate at sunrise`. This text is
+   read aloud to blind customers and shown if a photo cannot load; at least 3 characters.
+4. Order them with **↑** and **↓**. The first one is the cover on the tour card and the large photo on the tour page.
+   **Remove** takes a photo off this draft (it stays in the tour's library, listed under "In this tour's library but not
+   shown", where **Show** puts it back).
+5. Press **Save draft**. Then submit as in 8.4.
+
+What you should see: after publishing, the tour card on the home page and on `/tours` shows the cover photo, and the
+tour page shows all photos (the first one large). Before publishing, the photos are visible only to staff.
+If a file is refused: "Only JPEG, PNG or WebP photos can be uploaded" (convert it, for example save as JPEG) or
+"The photo is larger than 5 MB" (save it smaller). Without photos, the card shows the destination on a coloured band.
 
 ### 8.3 Add departures (booking operator)
 
@@ -527,10 +566,12 @@ Change a departure later in its row: new seat and room totals plus a **Reason**,
 ### 8.5 Publish (Owner or independent approver, a different person)
 
 1. Sign in at `/admin/sign-in`, choose **Tours** in the staff menu, click the tour.
-2. Read the summary of exactly what will go on sale (prices, itinerary, policy, supplier).
+2. Read the summary of exactly what will go on sale (prices, itinerary, photos with their descriptions, policy,
+   supplier).
 3. Type a **Review note** (for example `Checked prices and itinerary`).
 4. Press **Publish v1**, or **Send back** to refuse it.
-5. After publishing, the tag shows **On sale · v1** and the tour appears on `/tours`.
+5. After publishing, the tag shows **On sale · v1** and the tour appears on `/tours` and on the home page (section
+   8.10 decides which tours the home page shows first).
 
 If the submitter tries to publish, the page says "You submitted it, so someone else must publish it."
 
@@ -543,13 +584,15 @@ then submit again; the second person publishes v2. Bookings already made keep th
 
 ### 8.6 What the customer does
 
-1. Opens `https://c369.coreeye.in/tours` (filter: All, Domestic, International) and clicks a tour.
+1. Opens `https://c369.coreeye.in` (the home page shows the business introduction, tours on sale with photos, how
+   booking works and how to reach the tour desk) or `/tours` (filter: All, Domestic, International), and clicks a tour.
 2. In **Book this tour**: chooses a departure (seats left are shown; dates inside the booking cut-off show "Closed for
    booking"), the number of adults, children and infants, the rooms, and any extras.
 3. Presses **Get price**: an itemised price appears, valid for 30 minutes.
 4. Presses **Hold 2 seats**: the seats are reserved for 30 minutes, with a countdown. No payment is taken.
 5. Fills **Traveller and contact details** (each traveller's full name; age for children and infants; contact name;
-   email or mobile) and presses **Send booking request**.
+   email or mobile) and presses **Send booking request**. If an email was given, the customer gets "We have received
+   your booking …" (section 8.9).
 6. The status becomes **Waiting for confirmation from our tour desk**. The page address contains a private link
    (`?t=…`): keeping it lets a guest come back without an account. Guests can also use **Find your booking**
    (`/booking/lookup`) with the reference (for example `C369-100001`) and the checkout email. Signed-in customers see
@@ -560,18 +603,23 @@ released automatically within a minute. If a departure is sold out, the form off
 
 ### 8.7 Confirm the booking (booking operator)
 
-1. Choose **Bookings** in the staff menu (`/admin/bookings`). Bookings waiting for confirmation come first. Filters at the top show
-   each status.
+1. Choose **Bookings** in the staff menu (`/admin/bookings`). Bookings waiting for confirmation come first. The
+   filters at the top show each status with a count: **To confirm**, **Held**, **Hold ended**, **Confirmed**,
+   **Waitlisted**, **Cancelled**, **Not available**.
 2. Each card shows reference, tour, dates, seats, rooms, total, contact and travellers. "On request" means check with
    the supplier first.
 3. Type a **Reason** (saved with the booking) and press:
    - **Confirm** once the hotel or operator has confirmed;
    - **Not available** when it cannot be confirmed (seats go back on sale);
    - **Cancel** to cancel a held or pending booking.
-4. The customer's booking page now shows **Confirmed** (or the new status) with its history.
+4. The customer's booking page now shows **Confirmed** (or the new status) with its history, and the customer gets an
+   email: "Your booking … is confirmed", "… could not be confirmed" or "… was cancelled" (section 8.9). The reason you
+   type stays internal; it is not put in the email.
+5. Open **Emails to the customer (n)** on the card to see each email, when it was written and its status; **Show the
+   text** shows exactly what was (or would be) sent.
 
-Today the customer is **not** told automatically (no email or SMS yet): call or message them. A confirmed booking
-cannot be cancelled here yet; that comes with refunds in Phase 3.
+A confirmed booking cannot be cancelled here yet; that comes with refunds in Phase 3. Customers who gave only a mobile
+number get no message yet (SMS is planned): call or message them.
 
 The **Waitlist** section lists people waiting for sold-out dates; contact them yourself when seats open.
 
@@ -589,6 +637,88 @@ the **Developer**. Everyone else sees the values only. Type the new value and a 
 | Book without an account | Yes |
 | Waitlist when sold out | Yes |
 | Infants take a seat | No |
+| Email the customer about their booking | Yes |
+
+"Email the customer about their booking" switches booking emails off for the business even when the server can send
+them (section 8.9).
+
+### 8.9 Booking emails (sandbox first, then real sending)
+
+The customer is emailed automatically when:
+
+| When | Subject starts with |
+|---|---|
+| Checkout is finished | We have received your booking C369-… |
+| The desk presses **Confirm** | Your booking C369-… is confirmed |
+| The desk presses **Not available** | Your booking C369-… could not be confirmed |
+| A booking waiting for confirmation is cancelled (by the desk or the customer) | Your booking C369-… was cancelled |
+| A signed-in customer's hold runs out before checkout | Your held seats for … were released |
+
+Each email names the tour, dates, travellers and total, links to **Find your booking**, and ends with the business
+name and contact details from **Website** (8.10). Replies go to the contact email in Website settings (or
+`EMAIL_REPLY_TO`). Each email is written once per booking and event, so a double click never sends two.
+
+**Sandbox (the standard setting after install).** Emails are written and shown on the booking desk as "Not sent
+(sandbox: email sending is off on this server)". Nothing leaves the server and nothing is paid for. Use this to read
+the wording before turning sending on.
+
+**Turn on real sending** (any SMTP email service: Amazon SES, Brevo, Zoho Mail, Google Workspace, SendGrid,
+Postmark, Mailgun or your own mail server; choose one and create SMTP credentials there first, and set up the
+SPF/DKIM records it asks for on `coreeye.in` so emails do not land in spam):
+
+1. Settings (no password in this file):
+   ```
+   sudo nano /etc/c369/c369.env
+   ```
+   add these lines (with your own sending address):
+   ```
+   EMAIL_PROVIDER=smtp
+   EMAIL_FROM=Connect369 <bookings@c369.coreeye.in>
+   ```
+2. The SMTP password goes in the secrets file:
+   ```
+   sudo nano /etc/c369/secrets.env
+   ```
+   add one line, from your provider's SMTP settings (port 465 uses `smtps://`, port 587 uses `smtp://`):
+   ```
+   SMTP_URL=smtps://SMTP_USERNAME:SMTP_PASSWORD@SMTP_HOST:465
+   ```
+   If the password contains `@`, `:` or `/`, write it encoded (`@` as `%40`, `:` as `%3A`, `/` as `%2F`).
+3. Restart the API so it reads them, then send yourself a test:
+   ```
+   sudo systemctl restart c369-api
+   bash scripts/server-email-test.sh you@example.com
+   ```
+   What you should see: `Provider: smtp · From: Connect369 <bookings@c369.coreeye.in>` and `Sent. Provider message id:
+   …`, then the test email in that inbox. `Not sent: …` gives the provider's reason (wrong password, blocked port).
+4. Emails written while in sandbox stay "Not sent". To send one now, press **Send again** next to it on the booking
+   desk.
+
+To stop sending: set `EMAIL_PROVIDER=sandbox` (or `off`, which writes nothing) and restart the API, or switch the
+booking option "Email the customer about their booking" to No.
+
+When sending fails (provider down, wrong password) the email is tried again after 1, 2, 4, 8 and 16 minutes, then
+shows **Failed** with the reason on the booking desk. Fix the cause and press **Send again**.
+
+### 8.10 Website texts and featured tours (Owner or Developer)
+
+Choose **Website** in the staff menu (`/admin/website`). Each row shows the current value ("Now: …"), a box to change
+it, a **Reason** and **Save**. Changes show on the site at once and are kept in the audit log.
+
+| Setting | Standard value | Where it shows |
+|---|---|---|
+| Business name | Connect369 | Top of every page, home page title, end of emails |
+| Tagline | Domestic and international tour packages | Under the name on the home page |
+| Introduction | Handpicked tours with clear prices… | Home page |
+| Contact email | empty (not shown) | Home page, footer, emails; replies to booking emails go here |
+| Contact phone, WhatsApp number | empty (not shown) | Home page (tap to call or open WhatsApp), footer, emails |
+| Office hours | Monday to Saturday, 10 AM to 6 PM IST | Home page, emails |
+| Office address | empty (not shown) | Home page |
+| Featured tours | empty: the tours departing soonest | Home page "Tours on sale". Type web addresses, one per line, in the order you want; the page lists the tours on sale to copy from. Tours not listed follow, soonest first |
+| How many tours the home page shows | 6 | Home page; 0 hides the section. "See all n tours" links to `/tours` |
+
+First thing to do after deploying 0.9.0: fill **Contact email** and **Contact phone**, so customers and emails know how
+to reach you.
 
 ---
 
@@ -614,12 +744,12 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 |---|---|---|
 | Payments | Online payment, receipts, invoices, balances | 3 |
 | Cancelling a confirmed booking, refunds | The desk cannot cancel a confirmed booking | 3 |
-| Customer notices | No booking emails or SMS; staff contact customers themselves | 2 follow-up / 3 |
+| SMS and WhatsApp messages | Booking emails work (8.9); customers who gave only a mobile number get no message | proposal (same outbox) |
+| Photos on other storage | Photos are on the server's disk (backed up with each deploy); S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze B2) and automatic resizing are proposals | proposal |
 | Vouchers and travel documents, supplier records | Not built | 3 |
 | Staff-created bookings (phone bookings) | Staff book through the public page like a customer | 2 follow-up |
 | Automatic waitlist offers | Staff contact waitlisted people themselves | 2 follow-up |
 | Forgot-password by email or SMS | An administrator resets the password | not scheduled; proposal |
-| Tour photos | Tours show text only | not scheduled; proposal |
 | Member enrolment, referral links, attribution | Not built | 4 |
 | Commission plans, earnings, adjustments | Not built | 5 |
 | Payouts, ledger, finance, Freelancer fees | Not built | 6 |
@@ -646,6 +776,10 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | `Nothing is deployed yet` (server-admin.sh) | No release exists | Run `bash scripts/server-deploy.sh` first |
 | `Cannot sign in to PostgreSQL as c369` | Database login rules | `pg_hba.conf` must allow `scram-sha-256` for 127.0.0.1 |
 | `Two-step sign-in is not set up on this server yet (DATA_KEY missing)` | Secret missing | Run `bash scripts/server-deploy.sh` (it creates `DATA_KEY`) |
+| Email test says `Not sent: Invalid login` / `535` | Wrong SMTP user name or password | Copy them again from the provider into `SMTP_URL` (encode `@` as `%40`), `sudo systemctl restart c369-api`, test again |
+| Email test says `Not sent: connect ETIMEDOUT` or `ECONNREFUSED` | The port is blocked or the host is wrong | Try port 587 with `smtp://` instead of 465 with `smtps://`; check the host name |
+| API does not start after an email change; `journalctl -u c369-api` says `EMAIL_PROVIDER=smtp needs SMTP_URL` | `SMTP_URL` missing from `/etc/c369/secrets.env` or not starting with `smtp://` / `smtps://` | Add or fix it, restart; or set `EMAIL_PROVIDER=sandbox` |
+| `WARN Photos backup failed` during deploy | Disk full or folder permissions | `df -h`; the deploy continues and the photos themselves are untouched |
 | `c369-web.service: Failed with result 'exit-code'` in the journal at deploy times (0.8.0 and earlier) | The website was stopped for the switch to a new release and exited with code 143. Harmless: it was a clean stop | Nothing. From 0.8.1 the service treats that stop as normal and the line no longer appears. If it shows when no deploy, rollback or restart happened, send the lines around it to the developer |
 
 ### Website
@@ -665,6 +799,12 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | Tour not on `/tours` | Not published, or every departure closed or inside the cut-off | Check the tag and departures in the Tour catalogue |
 | Customer: "This quote has expired" / "The hold has ended" | 30-minute limits | Get a new price and hold again |
 | Customer lost their booking link | | **Find your booking** with reference and checkout email |
+| Booking desk shows "Not sent (sandbox…)" | Real sending is not turned on | Section 8.9; then **Send again** |
+| Booking desk shows **Failed** under an email | The provider refused it (reason in brackets) | Fix the cause (8.9), press **Send again** |
+| No email for a booking | The customer gave only a mobile number, the option "Email the customer…" is No, or `EMAIL_PROVIDER=off` | Contact them yourself; check the option and the server setting |
+| Photo upload refused | Not JPEG/PNG/WebP, or over 5 MB | Save as JPEG, or smaller |
+| Photo missing on the public site | The version showing it is not published yet | Submit; a second person publishes |
+| No **Website** in the staff menu | Needs "Change technical settings" | Owner or Developer |
 
 Logs: `sudo journalctl -u c369-api -n 100` (API), `sudo journalctl -u c369-web -n 100` (website),
 `sudo journalctl -u caddy -n 50` (HTTPS). Every change made by people is in **Audit log** in the staff menu.
@@ -688,6 +828,7 @@ Server commands (run in `~/c369` as `coreeye`):
 | `bash scripts/server-admin.sh reset-password <login> [--set-password]` | Temporary password |
 | `bash scripts/server-admin.sh reset-2fa <login>` | Turn off two-step sign-in |
 | `bash scripts/server-admin.sh disable|enable <login>` | Block or restore sign-in |
+| `bash scripts/server-email-test.sh you@example.com` | Send one test email with the server's email settings (8.9) |
 
 Pages:
 
@@ -696,7 +837,7 @@ Pages:
 | `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>` | Everyone |
 | `/sign-in`, `/register`, `/customer` | Customers |
 | `/member/sign-in`, `/member` | Members |
-| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/audit` | Owner, Developer and office staff |
+| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/audit` | Owner, Developer and office staff |
 | `/developer/sign-in`, `/developer` | Developer |
 | `/dashboard`, `/account`, `/account/password` | Anyone signed in |
 
