@@ -185,24 +185,27 @@ bash scripts/server-status.sh
 It only reads; it changes nothing. What a healthy result looks like:
 
 ```
-==> Live release: /opt/c369/releases/20261214-…-v0.7.0-abc1234
+==> Live release: /opt/c369/releases/20261214-…-v0.8.1-abc1234
 ==> Services
     c369-api     active
     c369-web     active
     caddy        active
     postgresql   active
 ==> Health on this server
-    PASS  web /healthz     200 v0.7.0 production
+    PASS  web /healthz     200 v0.8.1 production
     PASS  web home page    200
-    PASS  api /api/health  200 v0.7.0 production
-    PASS  api /api/ready   200 db=true schema=0007_tour_booking
+    PASS  api /api/health  200 v0.8.1 production
+    PASS  api /api/ready   200 db=true schema=0008_developer_full_controls
 ==> Health through https://c369.coreeye.in
     PASS  … (the same four lines)
 ==> Latest backups
-==> Recent errors (journal)
+==> Recent errors since this release went live (2026-12-14T…Z)
+    none
 ```
 
-Any `FAIL`, or a service that is not `active`, is a problem: see section 11. In the browser, the home page
+Any `FAIL`, or a service that is not `active`, is a problem: see section 11. "Recent errors" lists warnings only
+from the moment the live release passed its deploy check; lines from earlier releases are left out. To see the whole
+history: `sudo journalctl -u c369-api -u c369-web -p warning -n 50`. In the browser, the home page
 `https://c369.coreeye.in` also shows a "System status" table with green dots for Web, API, Database and Schema.
 
 Live logs (press Ctrl+C to stop watching): `sudo journalctl -u c369-api -u c369-web -f`
@@ -643,6 +646,7 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | `Nothing is deployed yet` (server-admin.sh) | No release exists | Run `bash scripts/server-deploy.sh` first |
 | `Cannot sign in to PostgreSQL as c369` | Database login rules | `pg_hba.conf` must allow `scram-sha-256` for 127.0.0.1 |
 | `Two-step sign-in is not set up on this server yet (DATA_KEY missing)` | Secret missing | Run `bash scripts/server-deploy.sh` (it creates `DATA_KEY`) |
+| `c369-web.service: Failed with result 'exit-code'` in the journal at deploy times (0.8.0 and earlier) | The website was stopped for the switch to a new release and exited with code 143. Harmless: it was a clean stop | Nothing. From 0.8.1 the service treats that stop as normal and the line no longer appears. If it shows when no deploy, rollback or restart happened, send the lines around it to the developer |
 
 ### Website
 

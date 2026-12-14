@@ -13,6 +13,9 @@ EnvironmentFile=/etc/c369/c369.env
 Environment=NODE_ENV=production
 Environment=NO_COLOR=1
 ExecStart=__HOME__/toolchain/node/bin/node __HOME__/current/node_modules/next/dist/bin/next start -H ${WEB_HOST} -p ${WEB_PORT}
+# next start exits 143 when systemd stops it with SIGTERM (every deploy, rollback or restart).
+# That is a clean stop, not a failure: without this line the journal logs "Failed with result 'exit-code'".
+SuccessExitStatus=143 SIGTERM
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=20

@@ -3,6 +3,12 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.8.1 · fix: clean web restarts logged as failures
+
+| Item | Status | Evidence |
+|---|---|---|
+| Web unit treats exit 143 on SIGTERM as success; status shows errors since the live release only | implemented, verified locally; server deploy pending (owner) | `scripts/tests/systemd-units.test.mjs`, `systemd-analyze verify` |
+
 ## v0.8.0 · usable staff area (DEC-18)
 
 | Item | Status | Evidence |
@@ -63,6 +69,8 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 5. Phase 2 follow-ups: waitlist offers, staff-created bookings, email/SMS booking notices (adapter).
 
 ## Hand-over notes
+- 0.8.1 (Claude): `next start` exits 143 on SIGTERM; `SuccessExitStatus=143 SIGTERM` in the web unit keeps restarts out
+  of the error list. `server-status.sh` reads warnings since the live release's `ACTIVATED` time. Keep both if units change.
 - 0.8.0 (Claude): DEC-18. Staff pages share `components/StaffNav.tsx` (`STAFF_AREAS`: one entry per area with the
   permission that opens it) and `lib/staff.ts` `requireStaff`; add new staff pages there. `AdminConsole.tsx` now exports
   sections (accounts, access, audit, roles). Developer grants come from `0008`; keep the duty-pair exclusions in sync

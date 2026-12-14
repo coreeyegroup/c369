@@ -4,6 +4,23 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.8.1] · 2026-12-14 · Agent: Claude
+- **Fix: deploys no longer log the website as failed** (owner, 14 Dec: 0.8.0 status showed
+  `c369-web.service: Failed with result 'exit-code'` at every deploy time). Cause: `next start` exits with code 143
+  when systemd stops it with SIGTERM, so each restart during a deploy, rollback or `systemctl restart` was recorded as
+  a failure. The site was healthy throughout. `deploy/systemd/c369-web.service` now has `SuccessExitStatus=143 SIGTERM`
+  (the deploy installs the changed unit and reloads systemd). `Restart=on-failure` is unchanged, so a real crash still
+  restarts the service. The API unit is unchanged (NestJS exits 0 and never logged the line).
+- `scripts/server-status.sh`: "Recent errors" now covers only the time since the live release passed its deploy check
+  (`ACTIVATED`), says `none` when clean, and falls back to the last 10 lines when that file is missing. The guide gives
+  the command for the full history; nothing is hidden from the journal itself.
+- Docs: `docs/OPERATOR-GUIDE.md` status example (0.8.1, schema 0008) and a troubleshooting row for the old line.
+- Verified: locally `next start` exits 143 on SIGTERM; the rendered unit passes `systemd-analyze verify` (systemd 255);
+  `bash -n` on the status script; `journalctl --since @<epoch>` accepted; new `scripts/tests/systemd-units.test.mjs`.
+  Not verified: a deploy on the server (owner runs it). After deploying 0.8.1, the switch from 0.8.0 still logs the
+  line once (the old unit stops the old process) and it is outside the new window; later deploys log nothing.
+- Next: 0.9.0 (customer-ready storefront, `docs/GAP-REVIEW-0.7.md`) waits for the owner's go-ahead.
+
 ## [0.8.0] · 2026-12-14 · Agent: Claude
 - **Usable staff area** (owner, 14 Dec: go ahead with 0.8.0; "keep every control with developer along with admin and
   staff"; DEC-18). Items 2, 3, 5–8, 13, 16–18 of `docs/GAP-REVIEW-0.7.md`.

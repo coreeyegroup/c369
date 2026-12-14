@@ -16,5 +16,14 @@ say "Health through https://$C369_DOMAIN"
 "$NODE_BIN/node" "$REPO_DIR/scripts/smoke.mjs" "https://$C369_DOMAIN" | sed 's/^/    /'
 say "Latest backups"
 sudo ls -1t "$C369_BACKUPS" 2>/dev/null | head -3 | sed 's/^/    /'
-say "Recent errors (journal)"
-sudo journalctl -u c369-api -u c369-web -p warning -n 10 --no-pager 2>/dev/null | sed 's/^/    /'
+# Only warnings since the live release passed its deploy check: older lines (including the stop of the previous
+# release during the switch) belong to earlier releases. Full history: sudo journalctl -u c369-api -u c369-web -p warning
+SINCE=()
+if [[ -n $CUR && -f $CUR/ACTIVATED ]] && EPOCH=$(date -d "$(cat "$CUR/ACTIVATED")" +%s 2>/dev/null); then
+  SINCE=(--since "@$EPOCH")
+  say "Recent errors since this release went live ($(cat "$CUR/ACTIVATED"))"
+else
+  say "Recent errors (journal, last 10)"
+fi
+ERRS=$(sudo journalctl -u c369-api -u c369-web -p warning -n 10 --no-pager -q "${SINCE[@]}" 2>/dev/null)
+if [[ -n $ERRS ]]; then printf '%s\n' "$ERRS" | sed 's/^/    /'; else echo "    none"; fi
