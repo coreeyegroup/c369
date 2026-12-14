@@ -49,10 +49,14 @@ export class EnquiryService {
 
   async list(by: Principal, status?: EnquiryStatus): Promise<EnquiryStaff[]> {
     if (!inScope(by.scopes['cases.read'], by.id, {})) return [];
-    const { rows } = await this.db.pool.query(
+    return this.load(
       `SELECT * FROM enquiry WHERE ($1::text IS NULL OR status = $1) ORDER BY (status = 'closed'), (status <> 'new'), created_at DESC LIMIT 500`,
       [status ?? null],
     );
+  }
+
+  private async load(sql: string, params: unknown[]): Promise<EnquiryStaff[]> {
+    const { rows } = await this.db.pool.query(sql, params);
     if (!rows.length) return [];
     const ev = await this.db.pool.query(
       `SELECT e.enquiry_id, e.status, e.note, e.created_at, coalesce(u.display_name, 'Website') AS by
@@ -74,7 +78,7 @@ export class EnquiryService {
       await c.query('INSERT INTO enquiry_event (enquiry_id, status, note, actor_id) VALUES ($1, $2, $3, $4)', [id, to, note, by.id]);
       await audit(c, { actorType: 'user', actorId: by.id, action: from === to ? 'enquiry.noted' : `enquiry.${to}`, entityType: 'enquiry', entityId: id, requestId: meta.requestId, reason: note, details: { reference: rows[0].reference, before: from } });
     });
-    const one = (await this.list(by)).find((x) => x.id === id);
+    const [one] = await this.load('SELECT * FROM enquiry WHERE id = $1', [id]);
     if (!one) throw new NotFoundException('Enquiry not found.');
     return one;
   }

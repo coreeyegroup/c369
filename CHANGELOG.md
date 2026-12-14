@@ -28,10 +28,13 @@ Rules: `AGENTS.md`.
     Closed with an internal note; each step audited).
   - **Owner control**: 26 new Website settings: theme, arcs, the service on or off, its home feature, and every text
     of the page (lists take an icon name per line, for example `lock | Discretion`), plus an optional banner photo.
-- **Verified**: typecheck and build; API 94/94 (new `private.test.ts`: defaults, wrong values refused, request to
-  desk, consent, robot trap, permissions, audit trail); web 4/4; Playwright 32 passed, 2 skipped (new
+- **Verified**: typecheck and build; API 96/96 (new `private.test.ts`: defaults, wrong values refused, request to
+  desk, consent, robot trap, permissions, audit trail, banner photo made public, long queue); web 4/4; Playwright 32 passed, 2 skipped (new
   `e2e/private.spec.ts` on desktop and phone); no horizontal overflow at 390 px on home, private, tour list, tour and
   contact pages; light theme checked by screenshots; no console errors.
+- **Review fixes**: a photo chosen as the Private Travel banner is now served to visitors (and must exist in the
+  library, else the setting is refused); a status change on the Enquiries desk answers with that enquiry even when the
+  queue holds more than 500.
 - **Not verified**: the live server; real photography (sample drawings used; the private stage uses a drawn backdrop
   until a photo is chosen); contrast of the gold gradient on every phone screen by a person.
 - **Next**: owner to supply a private-travel photo and confirm the texts; optional email acknowledgement of an
