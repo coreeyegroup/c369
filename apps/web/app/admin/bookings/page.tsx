@@ -2,10 +2,10 @@
  * Booking desk page (Phase 2): the queue, decisions, waitlist and booking options. The API decides every action.
  * Must never: be the only check on who may see bookings.
  */
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BOOKING_STATUSES } from '@c369/contracts';
 import { BookingDesk } from '../../../components/BookingDesk';
+import { StaffNav } from '../../../components/StaffNav';
 import { requireAccount } from '../../../lib/guard';
 import { bookingQueue, bookingSettings, waitlist } from '../../../lib/session';
 
@@ -21,9 +21,7 @@ export default async function BookingsAdmin({ searchParams }: { searchParams: Pr
   const [bookings, wl, settings] = await Promise.all([bookingQueue(status || undefined), waitlist(), bookingSettings()]);
   return (
     <main className="dash">
-      <p>
-        <Link href="/admin">← Admin dashboard</Link> · <Link href="/admin/tours">Tour catalogue</Link>
-      </p>
+      <StaffNav account={account} current="bookings" />
       <h1>Booking desk</h1>
       <p>Waiting for confirmation comes first. Confirm once the hotel or operator confirms; payment arrives with Phase 3.</p>
       {bookings === null ? (

@@ -4,26 +4,45 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
-## [0.7.1] · 2026-12-13 · Agent: Claude
-- **Operator guide** `docs/OPERATOR-GUIDE.md` (owner, 13 Dec: "I need proper steps… everything looks raw"): server
-  first-time setup and every update with what each command does, expected output, how to check and what to do when it
-  fails; rollback and restore; first sign-in; creating staff accounts and roles (with what each role can do today);
-  two-step sign-in; permission sets, access requests, Owner and access settings; the full tour flow (create, departures,
-  submit, publish by a second person, customer price/hold/checkout, desk confirm, booking options); Members and
-  Customers; what is not built yet; troubleshooting; quick reference. Linked from `README.md` and `docs/DEPLOY.md`.
-- **Gap review** `docs/GAP-REVIEW-0.7.md`: 23 prioritized places where the product still feels skeletal, each with
-  evidence and a proposed fix, and a proposed order (0.8.0 "usable staff area", 0.9.0 "customer-ready storefront").
-  Nothing in it is built yet; it needs the owner's go-ahead. One owner decision: give the Developer read access to
-  tours and bookings (today the Developer cannot open the booking desk, so only the Owner can change booking options).
-- Doc fixes: the role list in `docs/DEPLOY.md` and the `server-admin.sh` header now include `owner` and
-  `payout_releaser`; DEPLOY says only a Developer gives or removes Owner as well as Admin and Developer.
-- Verified: v0.7.0 built and run locally on PostgreSQL 16 with Node 26.15; accounts created with `users.js` for
-  Developer, Owner, Admin, Booking operator, Independent approver and Member; every sign-in page, forced password
-  change, dashboard and the whole tour flow walked in Chromium (draft → departure → submit → publish by the approver →
-  guest price, hold, checkout → desk confirm → guest sees Confirmed); `npm run smoke` PASS. Each permission claim in the
-  guide was checked against migrations 0005–0007 and the controllers. Not verified: the server scripts on `core-node`
-  itself (expected output in the guide is taken from the scripts' own messages), two-step sign-in with a real phone.
-- Next: owner's choice on the gap review; then 0.8.0.
+## [0.8.0] · 2026-12-14 · Agent: Claude
+- **Usable staff area** (owner, 14 Dec: go ahead with 0.8.0; "keep every control with developer along with admin and
+  staff"; DEC-18). Items 2, 3, 5–8, 13, 16–18 of `docs/GAP-REVIEW-0.7.md`.
+  - **Staff menu** on every staff page (Overview, Tours, Bookings, Accounts, Access and approvals, Audit log, System),
+    showing only the areas the person's permissions open.
+  - The 6,000-pixel Admin dashboard is split: `/admin` is an overview (what needs attention, account counts, one card
+    per area, later-phase panels); new pages `/admin/accounts`, `/admin/access`, `/admin/audit` (latest 100 events and
+    the roles). The Developer dashboard keeps system status and every dashboard; its accounts and access moved to the
+    same pages. Every control is kept; staff no longer see empty "your role does not include" panels (pages answer
+    404 without the permission).
+  - **Developer holds every control** (migration `0008_developer_full_controls`): every permission in the catalogue
+    except the approving or releasing side of each separation-of-duties pair (payout approve/release, refund approve,
+    plan approve, adjustment approve, journal post, KYC approve), which stay with the Owner and Independent approver
+    (AGENTS.md §4 rule 6). The Developer now drafts and publishes tours (never its own submission), works the booking
+    desk and changes booking options. Approve, release and reveal permissions still need two-step sign-in.
+  - **Sent-back versions:** the reviewer's note is shown on the tour, and the editor starts from the version sent back
+    with the right next version number (it used to open blank). The public tour never includes review notes.
+  - **Departures:** the same dates are refused unless "Add even if these dates exist" is ticked; a minus supplement
+    gives a per-departure discount (the API already allowed it; the form refused it).
+  - Clearer results: green success banners on tours, bookings and access; the new-tour form closes after creating.
+  - Text fixes: Booking operator role says a second person publishes (was "Publishes departures"); the Dashboards page
+    no longer says live travel tools "arrive later"; the Developer's stale "Two-step sign-in, Phase 1" panel is gone
+    (built in 0.4.0).
+- **Operator guide** `docs/OPERATOR-GUIDE.md` (owner, 13 Dec: "I need proper steps… everything looks raw"), updated
+  for 0.8.0: server setup and every update with what each command does, expected output, checks and failures;
+  rollback and restore; first sign-in; the staff menu; accounts and roles; two-step sign-in; permission sets,
+  approvals, Owner and access settings; the full tour flow; Members and Customers; what is not built; troubleshooting;
+  quick reference. Linked from `README.md` and `docs/DEPLOY.md`.
+- **Gap review** `docs/GAP-REVIEW-0.7.md`: 23 prioritized gaps with evidence and fixes; status after 0.8.0 at the top.
+- Doc fixes: role list in `docs/DEPLOY.md` and the `server-admin.sh` header include `owner` and `payout_releaser`.
+- Tests: 79 API tests (5 new in `staff-area.test.ts`: the Developer set equals the catalogue minus one side of each
+  duty pair and holds no pair; Developer drafts, cannot publish its own submission, another Developer publishes, desk
+  and booking options work; sent-back version and note returned, saving makes v2, note never public; duplicate dates
+  refused then allowed on purpose with a discount). 18 browser tests updated for the new pages and passing (desktop
+  and phone), including the staff menu for Developer, office Admin and a custom-set clerk. Screens checked in Chromium.
+- Not verified: deploy of 0008 on core-node (owner runs it); two-step sign-in with a real phone.
+- Rollback: code-only rollback to 0.7.x is safe; 0008 only adds grants and changes two descriptions. Under 0.7.x the
+  Developer keeps the extra grants (they are data), so it would still see tours in 0.7.x's Admin dashboard.
+- Next: 0.9.0 "customer-ready storefront" (gap review items 9, 10, 18-follow-ups, 20, 22 and the notification adapter).
 
 ## [0.7.0] · 2026-12-13 · Agent: Claude
 - **Phase 2: the first customer booking journey** (owner, 13 Dec: "proceed to phase 2"; DEC-17). Built with standard

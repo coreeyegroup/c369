@@ -47,7 +47,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   // 1. The desk creates the tour, adds a departure and submits it.
   const desk = await browser.newPage();
   await signIn(desk, deskWho);
-  await desk.getByRole('link', { name: 'Tour catalogue' }).click();
+  await desk.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Tours' }).click();
   await desk.getByText('New tour').click();
   const form = desk.locator('details.new form');
   await form.getByLabel(/Web address/).fill(code);

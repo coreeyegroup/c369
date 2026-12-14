@@ -1,20 +1,20 @@
 /**
- * Developer dashboard (super administrator). System status, every dashboard, every account and role (including
- * Admin and Developer), the audit log. Developers still cannot change their own roles.
+ * Developer dashboard (super administrator). System status and every dashboard; from 0.8.0 accounts, access, the
+ * audit log, tours and bookings are on their own staff pages, reached through the staff menu (DEC-18: the Developer
+ * holds every control except approving money it could prepare). Developers still cannot change their own roles.
  */
 import Link from 'next/link';
-import { AdminConsole } from '../../components/AdminConsole';
+import { AccessStatus } from '../../components/AccessStatus';
+import { StaffNav } from '../../components/StaffNav';
 import { DashboardHeader, LivePanel, PlannedPanels } from '../../components/Panels';
 import { openWorkspace } from '../../lib/guard';
-import { searchQuery } from '../../lib/search';
 import { apiStatus, webRelease } from '../../lib/release';
 import { WORKSPACES } from '../../lib/workspaces';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Developer dashboard · Connect369' };
 
-export default async function DeveloperDashboard({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const q = searchQuery((await searchParams).q);
+export default async function DeveloperDashboard() {
   const { account, ws, preview } = await openWorkspace('developer');
   const web = webRelease();
   const { health, ready, error } = await apiStatus();
@@ -23,7 +23,9 @@ export default async function DeveloperDashboard({ searchParams }: { searchParam
   return (
     <main className="dash">
       <DashboardHeader ws={ws} preview={preview} />
+      <StaffNav account={account} current="system" />
       <div className="grid">
+        <AccessStatus account={account} />
         <LivePanel title="System status">
           <table>
             <tbody>
@@ -59,7 +61,6 @@ export default async function DeveloperDashboard({ searchParams }: { searchParam
             ))}
           </ul>
         </LivePanel>
-        <AdminConsole account={account} search={q} />
         <PlannedPanels panels={ws.planned} />
       </div>
     </main>

@@ -7,6 +7,9 @@ price, hold, checkout → desk confirm → customer sees Confirmed). The gaps be
 missing pieces, not broken core logic. Each item names the evidence and a proposed fix. Nothing listed as "build" has
 been changed; those need the owner's go-ahead. Every fix keeps the existing options and settings (standing rule).
 
+**Status after 0.8.0 (14 Dec 2026):** done: 1, 2, 3 (owner chose full controls for the Developer, DEC-18), 5, 6, 7,
+8, 13, 16, 17, 18. Open: 4, 9–12, 14, 15, 19–23 (0.9.0 and later).
+
 Priority: **P1** blocks or confuses daily work now · **P2** makes it feel unfinished · **P3** polish.
 
 ## P1: blocks or confuses daily work

@@ -527,6 +527,8 @@ export const TourVersionSchema = z.object({
   note: z.string().nullable(),
   submittedBy: z.string().nullable(),
   decidedBy: z.string().nullable(),
+  /** The reviewer's note when a version was published or sent back (0.8.0). */
+  decisionNote: z.string().nullable().default(null),
 });
 export type TourVersion = z.infer<typeof TourVersionSchema>;
 
@@ -555,16 +557,18 @@ export const TourAdminSchema = z.object({
   code: z.string(),
   published: TourVersionSchema.nullable(),
   open: TourVersionSchema.nullable(),
+  /** The newest version sent back by a reviewer, when no draft or submitted version is open after it (0.8.0). */
+  returned: TourVersionSchema.nullable().default(null),
   departures: z.array(DepartureSchema),
 });
 export type TourAdmin = z.infer<typeof TourAdminSchema>;
 
 /** Public view: the published version and bookable departures only. */
-export const TourPublicSchema = z.object({ code: z.string(), version: TourVersionSchema.omit({ note: true, submittedBy: true, decidedBy: true, supplierName: true, contractingModel: true }), fromPrice: z.number(), departures: z.array(DepartureSchema) });
+export const TourPublicSchema = z.object({ code: z.string(), version: TourVersionSchema.omit({ note: true, submittedBy: true, decidedBy: true, decisionNote: true, supplierName: true, contractingModel: true }), fromPrice: z.number(), departures: z.array(DepartureSchema) });
 export type TourPublic = z.infer<typeof TourPublicSchema>;
 
 export const NewDepartureSchema = z
-  .object({ startDate: dateStr, endDate: dateStr, seatsTotal: z.number().int().min(1).max(5000), roomsTotal: z.number().int().min(0).max(2500), supplement: z.number().int().min(-1e9).max(1e9).default(0), allotment: z.enum(['confirmed', 'on_request']).default('confirmed') })
+  .object({ startDate: dateStr, endDate: dateStr, seatsTotal: z.number().int().min(1).max(5000), roomsTotal: z.number().int().min(0).max(2500), supplement: z.number().int().min(-1e9).max(1e9).default(0), allotment: z.enum(['confirmed', 'on_request']).default('confirmed'), allowDuplicate: z.boolean().default(false) })
   .refine((d) => d.endDate >= d.startDate, 'The end date is before the start date.');
 export const UpdateDepartureSchema = z.object({ seatsTotal: z.number().int().min(0).max(5000).optional(), roomsTotal: z.number().int().min(0).max(2500).optional(), status: z.enum(['open', 'closed', 'cancelled']).optional(), reason: z.string().trim().min(3).max(500) });
 

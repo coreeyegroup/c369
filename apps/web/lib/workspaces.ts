@@ -106,7 +106,6 @@ export const WORKSPACES: Workspace[] = [
     roles: ['developer'],
     note: 'Developers can change Admin and Developer accounts; nobody can change their own roles. Every change is audited.',
     planned: [
-      { title: 'Two-step sign-in (MFA) for staff', phase: 1, contents: 'Authenticator-app codes required for every staff role before production use.' },
       { title: 'Background jobs and outbox', phase: '3–6', contents: 'Queued provider events, retries and failures.' },
       { title: 'Backups and restore checks', phase: 6, contents: 'Latest off-server backup, restore rehearsal results.' },
     ],

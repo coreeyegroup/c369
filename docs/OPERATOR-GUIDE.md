@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.7.x)
+# Connect369 operator guide (v0.8.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.7.0 and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.8.0 and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted, published by a second person, booked by a guest and
 confirmed at the booking desk. Where something is not built yet, the guide says so plainly (section 10).
 
@@ -45,7 +45,7 @@ Three rules that explain most of what you will see:
   submitted it. A permission set or an access request is approved by someone other than the person who asked. Nobody
   can change their own roles or status. For the pilot you need **at least two staff accounts**, used by two people.
 - **A reason for every change.** Most staff buttons ask for a reason or note. It is saved in the audit log
-  (Admin dashboard, "Audit log").
+  (staff menu, "Audit log").
 - **The website never needs an account to browse or book.** Customers can book as guests. Members sign in on their
   own page. Staff sign in on the staff page.
 
@@ -288,17 +288,29 @@ Each page only lets in accounts that belong there; otherwise it says "This accou
 Five wrong passwords lock the account for 15 minutes. The top bar shows **Dashboards** (every dashboard you can open)
 and your name (your account page).
 
-### Step 4.4 What the Developer dashboard shows
+### Step 4.4 The staff menu
 
-- **System status**: version, API, database, schema.
-- **Every dashboard**: links to all five dashboards and their sign-in pages. As Developer you can open each one as a
-  preview.
-- **Accounts and roles**, **Permission sets and access**, **Audit log**, **Roles** (same as the Admin dashboard,
-  section 5 and 7).
-- Grey panels marked "Phase n" are not built yet (section 10).
+Every staff page has the same menu under its title. It only shows the areas your roles can open:
 
-Important: the Developer role does **not** include tours or bookings. To work on tours you need a role that does
-(section 8.1).
+| Menu item | Page | What is there |
+|---|---|---|
+| **Overview** | `/admin` | What needs your attention (for example "turn on two-step sign-in"), account counts, one card per area, and the panels planned for later phases |
+| **Tours** | `/admin/tours` | Tour catalogue: drafts, departures, review and publishing (section 8) |
+| **Bookings** | `/admin/bookings` | Booking desk, waitlist and booking options (section 8) |
+| **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
+| **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
+| **Audit log** | `/admin/audit` | The latest 100 changes with who, when and why, and the list of roles |
+| **System** | `/developer` | Developer only: versions, database, every dashboard |
+
+### Step 4.5 What the Developer can do
+
+From v0.8.0 the Developer holds **every control on every screen**: accounts, access, audit, tours, bookings and
+booking options, next to Admin and staff (owner's decision, DEC-18). Two limits stay, because they are legal and
+financial safety rules: a Developer never publishes a tour version they submitted themselves, and never holds the
+approving or releasing side of money, KYC or journal work it could also prepare (payout approval and release,
+refund approval, plan approval, adjustment approval, journal posting, KYC approval; these arrive in later phases and
+stay with the Owner and Independent approver). Approve, release and reveal permissions need two-step sign-in
+(section 6).
 
 ---
 
@@ -308,7 +320,7 @@ You need the Developer or Admin role (or a permission set with "Create accounts"
 
 ### 5.1 On the website
 
-1. Sign in, open **Admin dashboard** (`/admin`) or **Developer dashboard**.
+1. Sign in and choose **Accounts** in the staff menu (`/admin/accounts`).
 2. In **Accounts and roles**, fill **Reason for changes** first (for example `new booking desk staff, approved by
    owner`). Every button below uses this reason.
 3. Scroll to **Create an account**. Fill **Name** and at least one of **Email**, **Mobile number**, **User ID**.
@@ -350,7 +362,7 @@ bash scripts/server-admin.sh disable <login>    |   enable <login>
 
 | Role (code) | Works today | Notes |
 |---|---|---|
-| Developer (`developer`) | Accounts (all, including Admin/Owner), permission sets, access settings, audit log, system status | No tours or bookings |
+| Developer (`developer`) | Every control: accounts (including Admin/Owner), access, settings, audit, tours, bookings, booking options, system status | Never publishes its own submission; never approves or releases money it could prepare (step 4.5) |
 | Owner (`owner`) | Reads everything (accounts, tours, bookings, audit), publishes tours, approves permission sets and access, changes access settings and booking options | Approvals need two-step sign-in on (section 6). Cannot create accounts or draft tours |
 | Admin (`admin`) | Creates accounts, gives roles (not Admin/Developer/Owner), permission sets and access requests, audit log | Approving sets or access needs two-step sign-in on. No tours or bookings |
 | Booking operator (`booking_operator`) | Creates and edits tours, departures and seats; submits for review; works the booking desk | Cannot publish; cannot change booking options |
@@ -399,8 +411,8 @@ Roles come with a **built-in permission set** (listed under **Permission sets**,
 role does not fit, make a **custom permission set** and give it to a person for a period. Both steps need a second
 person.
 
-Everything is in the Admin or Developer dashboard, panel **Permission sets and access**. Fill **Note or reason**
-at the top first: every button there uses it.
+Everything is on **Access and approvals** in the staff menu (`/admin/access`). Fill **Note or reason** at the top
+first: every button there uses it.
 
 ### 7.1 Make a custom permission set
 
@@ -438,7 +450,7 @@ sign-in first (section 6), because approvals need it.
 
 ### 7.4 Access settings (standard defaults, every option kept)
 
-At the bottom of **Permission sets and access**. Only a Developer or the Owner can change them; each change needs the
+At the bottom of **Access and approvals**. Only a Developer or the Owner can change them; each change needs the
 note at the top and is audited. Open a line, change it, press **Save**.
 
 | Setting | Default | What it controls |
@@ -461,18 +473,17 @@ a different one who publishes (Owner or independent approver).
 
 | Step | Who | Page |
 |---|---|---|
-| Create tour, edit draft, add departures, submit | Booking operator | `/admin/tours` |
-| Publish or send back | Owner or Independent approver (not the submitter) | `/admin/tours` |
+| Create tour, edit draft, add departures, submit | Booking operator or Developer | `/admin/tours` |
+| Publish or send back | Owner, Independent approver or Developer (never the submitter) | `/admin/tours` |
 | Browse, price, hold, book | Anyone (guest or signed in) | `/tours` |
-| Confirm, mark not available, cancel | Booking operator | `/admin/bookings` |
-| Change booking options | Owner | `/admin/bookings` |
+| Confirm, mark not available, cancel | Booking operator or Developer | `/admin/bookings` |
+| Change booking options | Owner or Developer | `/admin/bookings` |
 
-The Admin dashboard shows a **Travel operations** panel with **Tour catalogue** and **Booking desk** links only to
-people whose roles include them.
+**Tours** and **Bookings** appear in the staff menu only for people whose roles include them.
 
 ### 8.2 Create a tour (booking operator)
 
-1. Sign in at `/admin/sign-in`, open **Tour catalogue**.
+1. Sign in at `/admin/sign-in`, choose **Tours** in the staff menu.
 2. Click **New tour** to open the form.
 3. **Web address**: the end of the tour's address, lower-case letters, digits and dashes (for example
    `coorg-coffee-trails` gives `/tours/coorg-coffee-trails`). It cannot be changed later.
@@ -488,16 +499,18 @@ people whose roles include them.
    `7 | 50`.
 10. **Policy text shown to customers**, **Supplier (internal**, never shown to customers), **We sell as** (Principal
     or Agent).
-11. Press **Create draft**. The message "Tour created as a draft." appears under the page title and the tour appears
-    in the list as **Not on sale · v1 draft**.
+11. Press **Create draft**. A green message "Tour created as a draft. Open … above to add departures and submit it."
+    appears, the form closes, and the tour appears in the list as **Not on sale · v1 draft**.
 
 ### 8.3 Add departures (booking operator)
 
 1. Click the tour's name to open it. Scroll to **Departures**.
 2. Fill **Start** and **End** dates, **Seats** (default 20), **Rooms** (default 10), optional **Supplement ₹ per
-   person** (an extra charge for that date; discounts per date are not possible from this form yet), **Allotment** ("Confirmed" when you hold the
-   rooms, "On request" when the supplier must confirm each booking).
-3. Press **Add departure**. Repeat for each date. Check the dates before pressing: the same dates can be added twice.
+      person** (an extra charge for that date; type a minus, for example `-500`, for a discount), **Allotment**
+   ("Confirmed" when you hold the rooms, "On request" when the supplier must confirm each booking).
+3. Press **Add departure**. Repeat for each date. If those exact dates already exist, it refuses with "A departure
+   with these dates already exists". To add a second departure on the same dates on purpose (for example a separate
+   allotment), tick **Add even if these dates exist** and press **Add departure** again.
 
 Change a departure later in its row: new seat and room totals plus a **Reason**, then **Save**; or **Close** /
 **Reopen** (with a reason) to stop or restart sales. Totals cannot go below what is already held or booked.
@@ -510,13 +523,17 @@ Change a departure later in its row: new seat and room totals plus a **Reason**,
 
 ### 8.5 Publish (Owner or independent approver, a different person)
 
-1. Sign in at `/admin/sign-in`, open **Tour catalogue**, click the tour.
+1. Sign in at `/admin/sign-in`, choose **Tours** in the staff menu, click the tour.
 2. Read the summary of exactly what will go on sale (prices, itinerary, policy, supplier).
 3. Type a **Review note** (for example `Checked prices and itinerary`).
 4. Press **Publish v1**, or **Send back** to refuse it.
 5. After publishing, the tag shows **On sale · v1** and the tour appears on `/tours`.
 
 If the submitter tries to publish, the page says "You submitted it, so someone else must publish it."
+
+**When a version is sent back:** the tour shows **v1 sent back** and a yellow note with the reviewer's words. The
+edit form starts from the version that was sent back, so nothing has to be typed again. Fix what the note asks,
+press **Save draft** (this makes the next version, for example v2), then submit it again.
 
 To change a tour that is on sale: open it, edit the form **Start v2 (copy of what is on sale)**, press **Save draft**,
 then submit again; the second person publishes v2. Bookings already made keep the price and policy of their version.
@@ -540,7 +557,7 @@ released automatically within a minute. If a departure is sold out, the form off
 
 ### 8.7 Confirm the booking (booking operator)
 
-1. Open **Booking desk** (`/admin/bookings`). Bookings waiting for confirmation come first. Filters at the top show
+1. Choose **Bookings** in the staff menu (`/admin/bookings`). Bookings waiting for confirmation come first. Filters at the top show
    each status.
 2. Each card shows reference, tour, dates, seats, rooms, total, contact and travellers. "On request" means check with
    the supplier first.
@@ -555,11 +572,10 @@ cannot be cancelled here yet; that comes with refunds in Phase 3.
 
 The **Waitlist** section lists people waiting for sold-out dates; contact them yourself when seats open.
 
-### 8.8 Booking options (Owner)
+### 8.8 Booking options (Owner or Developer)
 
-At the bottom of the booking desk. Only someone with "Change technical settings" can change them and open this page;
-today that is the **Owner** (the Developer has the setting permission but not the booking desk). Type the new value
-and a reason, press **Save**.
+At the bottom of the booking desk. Only someone with "Change technical settings" can change them: the **Owner** and
+the **Developer**. Everyone else sees the values only. Type the new value and a reason, press **Save**.
 
 | Option | Default |
 |---|---|
@@ -575,7 +591,7 @@ and a reason, press **Save**.
 
 ## 9. Members and Customers
 
-**Members.** Create them on the Admin dashboard (tick **Member**) or with
+**Members.** Create them on **Accounts** in the staff menu (tick **Member**) or with
 `bash scripts/server-admin.sh create 9876543210 "Member Name" member`. Each Member gets a Member ID (M000001, M000002, …) shown in
 the account list and on their account page. They sign in at `/member/sign-in` with the Member ID, mobile or email.
 Today the Member dashboard shows "Member role active" and lists the panels that arrive in Phase 4 (agreement, approved
@@ -636,7 +652,8 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | "The sign-in details are wrong, or the account is locked…" | Wrong password, disabled account, or 5 wrong tries | Wait 15 minutes, or ask for **Reset password** |
 | Lost phone for two-step sign-in | | Use a recovery code, or ask for **Turn off two-step** (or `reset-2fa`) |
 | Yellow box "Turn on two-step sign-in to use: …" | Your approvals need two-step sign-in | Section 6 |
-| No **Tour catalogue** link on the Admin dashboard | Your roles do not include tours | Ask for `booking_operator` (prepare) or `independent_approver` / Owner (publish) |
+| No **Tours** in the staff menu | Your roles do not include tours | Ask for `booking_operator` (prepare) or `independent_approver` / Owner (publish) |
+| "A departure with these dates already exists" | The same dates are already on this tour | Use the existing one, or tick **Add even if these dates exist** |
 | "Someone else must review and publish a version you submitted." | Two-person rule | A different person publishes |
 | "A version is waiting for review…" when saving | Submitted versions are locked | The reviewer publishes or sends it back first |
 | Approve buttons missing on a set or request | You made it, it is for you, or you lack the permission | A different approver |
@@ -644,10 +661,9 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | Tour not on `/tours` | Not published, or every departure closed or inside the cut-off | Check the tag and departures in the Tour catalogue |
 | Customer: "This quote has expired" / "The hold has ended" | 30-minute limits | Get a new price and hold again |
 | Customer lost their booking link | | **Find your booking** with reference and checkout email |
-| Booking options page not found (`/admin/bookings` for the Developer) | Developer has no booking permissions | Owner changes booking options |
 
 Logs: `sudo journalctl -u c369-api -n 100` (API), `sudo journalctl -u c369-web -n 100` (website),
-`sudo journalctl -u caddy -n 50` (HTTPS). Every change made by people is in the Admin dashboard **Audit log**.
+`sudo journalctl -u caddy -n 50` (HTTPS). Every change made by people is in **Audit log** in the staff menu.
 
 ---
 
@@ -676,7 +692,7 @@ Pages:
 | `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>` | Everyone |
 | `/sign-in`, `/register`, `/customer` | Customers |
 | `/member/sign-in`, `/member` | Members |
-| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings` | Owner and office staff |
+| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/audit` | Owner, Developer and office staff |
 | `/developer/sign-in`, `/developer` | Developer |
 | `/dashboard`, `/account`, `/account/password` | Anyone signed in |
 
