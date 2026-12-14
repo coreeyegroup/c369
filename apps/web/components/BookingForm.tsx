@@ -3,10 +3,14 @@
  * Departure and traveller selection → itemised quote (priced by the API) → seat and room hold → checkout page.
  * When a departure is sold out (or the last seats go while booking) it offers the waitlist.
  * Keyboard and screen-reader friendly: native radios, number inputs and checkboxes with labels; results announced.
+ * 0.13.0 (DEC-23): numbered steps, minus and plus buttons beside each count, a live check that the rooms fit the adults
+ * exactly (the API's own rule) before asking for a price, "Only N seats left" from the Website's low-seat alert, the
+ * date chosen in the tour's dates table (the address follows the radio, so every "Choose" applies and clears an old
+ * quote), and plain words on what holding seats means.
  * Must never: compute a price itself, or require an account or any programme to book.
  */
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Quote, TourPublic } from '@c369/contracts';
 import { api, message } from './api';
 import { day, ist, rupees } from '../lib/format';
@@ -25,11 +29,11 @@ function suggestRooms(adults: number, v: TourPublic['version']) {
   return r;
 }
 
-export function BookingForm({ tour }: { tour: TourPublic }) {
+export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: TourPublic; initialDeparture?: string; lowSeats?: number }) {
   const v = tour.version;
   const router = useRouter();
   const first = tour.departures.find((d) => d.availability === 'available') ?? tour.departures[0];
-  const [departureId, setDeparture] = useState(first?.id ?? '');
+  const [departureId, setDeparture] = useState(initialDeparture ?? first?.id ?? '');
   const [adults, setAdults] = useState(2);
   const [childrenBed, setChildrenBed] = useState(0);
   const [childrenNoBed, setChildrenNoBed] = useState(0);
@@ -40,6 +44,25 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [waitlist, setWaitlist] = useState<'offer' | 'done' | null>(null);
+  // A "Choose" link in the dates table changes the address; follow it without losing the counts. Only a choice that
+  // differs from the date shown applies, so the address catching up with the radio never clears a fresh quote.
+  const current = useRef(departureId);
+  current.current = departureId;
+  useEffect(() => {
+    if (initialDeparture && initialDeparture !== current.current) {
+      setDeparture(initialDeparture);
+      setQuote(null);
+      setWaitlist(null);
+    }
+  }, [initialDeparture]);
+  // Keep the address in step with the radio, so a later "Choose" in the dates table is always a change and applies.
+  function pickDeparture(id: string) {
+    setDeparture(id);
+    setQuote(null);
+    setError('');
+    setWaitlist(null);
+    router.replace(`?departure=${encodeURIComponent(id)}#book`, { scroll: false });
+  }
   const dep = useMemo(() => tour.departures.find((d) => d.id === departureId), [tour, departureId]);
 
   if (tour.departures.length === 0) return <p className="empty">No departures are open for booking yet. Please check back soon.</p>;
@@ -100,18 +123,32 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
 
   const soldOut = dep?.availability === 'sold_out';
   const counter = (label: string, value: number, set: (n: number) => void, min = 0, hint?: string) => (
-    <label>
-      {label}
-      {hint && <small>{hint}</small>}
-      <input type="number" inputMode="numeric" min={min} max={20} value={value} onChange={(e) => set(Math.max(min, num(e.target.value)))} />
-    </label>
+    <div className="counter">
+      <label htmlFor={`n-${label}`}>
+        {label}
+        {hint && <small>{hint}</small>}
+      </label>
+      <span className="stepper">
+        <button type="button" className="step" onClick={() => set(Math.max(min, value - 1))} disabled={value <= min} aria-label={`One fewer: ${label}`}>
+          −
+        </button>
+        <input id={`n-${label}`} type="number" inputMode="numeric" min={min} max={20} value={value} onChange={(e) => set(Math.max(min, num(e.target.value)))} />
+        <button type="button" className="step" onClick={() => set(Math.min(20, value + 1))} disabled={value >= 20} aria-label={`One more: ${label}`}>
+          +
+        </button>
+      </span>
+    </div>
   );
+  const fits = v.nights === 0 || rooms.single + rooms.double * 2 + rooms.triple * 3 === adults;
+  const sleeps = rooms.single + rooms.double * 2 + rooms.triple * 3;
 
   return (
     <div className="booking-form">
       <form onSubmit={getQuote} className="form">
         <fieldset className="departures">
-          <legend>Departure</legend>
+          <legend>
+            <span className="step-no">1</span> Choose a date
+          </legend>
           {tour.departures.map((d) => (
             <label key={d.id} className="check">
               <input
@@ -120,12 +157,16 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
                 value={d.id}
                 checked={departureId === d.id}
                 disabled={d.availability === 'closed'}
-                onChange={() => (change(setDeparture)(d.id), setWaitlist(null))}
+                onChange={() => pickDeparture(d.id)}
               />
               <span>
                 {day(d.startDate)} – {day(d.endDate)}
                 <small>
-                  {d.availability === 'available' ? `${d.seatsLeft} seat${d.seatsLeft === 1 ? '' : 's'} left` : d.availability === 'sold_out' ? 'Sold out' : 'Closed for booking'}
+                  {d.availability === 'available'
+                    ? `${lowSeats > 0 && d.seatsLeft <= lowSeats ? 'Only ' : ''}${d.seatsLeft} seat${d.seatsLeft === 1 ? '' : 's'} left`
+                    : d.availability === 'sold_out'
+                      ? 'Sold out: waitlist open'
+                      : 'Closed for booking'}
                   {d.supplement > 0 ? ` · +${rupees(d.supplement)} per person` : d.supplement < 0 ? ` · ${rupees(-d.supplement)} off per person` : ''}
                   {d.allotment === 'on_request' ? ' · on request' : ''}
                 </small>
@@ -134,7 +175,9 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
           ))}
         </fieldset>
         <fieldset className="counts">
-          <legend>Travellers</legend>
+          <legend>
+            <span className="step-no">2</span> Who is travelling
+          </legend>
           {counter('Adults', adults, (n) => (change(setAdults)(n), setRooms(suggestRooms(n, v))), 1)}
           {v.priceChildBed !== null && counter('Children with bed', childrenBed, change(setChildrenBed), 0, `${v.infantMaxAge + 1}–${v.childMaxAge} yrs`)}
           {v.priceChildNoBed !== null && counter('Children without bed', childrenNoBed, change(setChildrenNoBed), 0, `${v.infantMaxAge + 1}–${v.childMaxAge} yrs`)}
@@ -142,16 +185,25 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
         </fieldset>
         {v.nights > 0 && (
           <fieldset className="counts">
-            <legend>Rooms for adults</legend>
+            <legend>
+              <span className="step-no">3</span> Rooms for adults
+            </legend>
             {v.priceSingle !== null && counter('Single', rooms.single, (n) => change(setRooms)({ ...rooms, single: n }))}
             {v.priceDouble !== null && counter('Double', rooms.double, (n) => change(setRooms)({ ...rooms, double: n }))}
             {v.priceTriple !== null && counter('Triple', rooms.triple, (n) => change(setRooms)({ ...rooms, triple: n }))}
-            <small className="full">Single = 1, double = 2, triple = 3 adults. Children share the adults&apos; rooms.</small>
+            <p className={`full room-check${fits ? '' : ' warn'}`} role={fits ? undefined : 'alert'}>
+              {fits
+                ? `These rooms sleep all ${adults} ${adults === 1 ? 'adult' : 'adults'}.`
+                : `These rooms sleep ${sleeps} of ${adults} adults. Change the rooms so they fit exactly.`}{' '}
+              <small>Single = 1, double = 2, triple = 3 adults. Children share the adults&apos; rooms.</small>
+            </p>
           </fieldset>
         )}
         {v.addons.length > 0 && (
           <fieldset>
-            <legend>Optional extras</legend>
+            <legend>
+              <span className="step-no">{v.nights > 0 ? 4 : 3}</span> Optional extras
+            </legend>
             {v.addons.map((a) => (
               <label key={a.code} className="check">
                 <input type="checkbox" checked={addons.includes(a.code)} onChange={(e) => change(setAddons)(e.target.checked ? [...addons, a.code] : addons.filter((x) => x !== a.code))} />
@@ -161,7 +213,7 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
           </fieldset>
         )}
         {!soldOut && (
-          <button type="submit" disabled={busy || !departureId}>
+          <button type="submit" className="primary" disabled={busy || !departureId || !fits}>
             {busy && !quote ? 'Pricing…' : 'Get price'}
           </button>
         )}
@@ -179,24 +231,29 @@ export function BookingForm({ tour }: { tour: TourPublic }) {
               <tbody>
                 {quote.lines.map((l, i) => (
                   <tr key={i}>
-                    <th scope="row">{l.label}</th>
-                    <td>
-                      {l.quantity} × {rupees(l.unit)}
-                    </td>
+                    <th scope="row">
+                      {l.label}
+                      <small>
+                        {l.quantity} × {rupees(l.unit)}
+                      </small>
+                    </th>
                     <td className="num">{rupees(l.amount)}</td>
                   </tr>
                 ))}
                 <tr className="total">
                   <th scope="row">Total</th>
-                  <td />
                   <td className="num">{rupees(quote.total)}</td>
                 </tr>
               </tbody>
             </table>
-            <p className="note">Price valid until {ist(quote.expiresAt)} IST. Holding seats does not take payment.</p>
-            <button type="button" onClick={hold} disabled={busy}>
+            <button type="button" className="primary" onClick={hold} disabled={busy}>
               {busy ? 'Holding…' : `Hold ${quote.seats} seat${quote.seats === 1 ? '' : 's'}`}
             </button>
+            <ul className="reassure">
+              <li>Holding is free. No payment is taken now.</li>
+              <li>Next you add traveller details; the tour desk then confirms.</li>
+              <li>This price is valid until {ist(quote.expiresAt)} IST.</li>
+            </ul>
           </section>
         )}
         {(soldOut || waitlist) && (

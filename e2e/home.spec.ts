@@ -1,6 +1,6 @@
 /**
  * 0.11.0 home page redesign in a real browser (DEC-21): the banner search leads to the tour list with the search kept
- * in the address, holiday styles filter the list, a search with no match offers a custom trip, and on a phone the
+ * in the address (0.13.0: active filters can be removed one at a time), holiday styles filter the list, a search with no match offers a custom trip, and on a phone the
  * browse links sit behind a menu button that works with the keyboard.
  * Must never: depend on tours another spec created (it works with any catalogue, including an empty one).
  */
@@ -13,9 +13,26 @@ test('banner search, holiday styles and the empty search', async ({ page }) => {
   await search.getByLabel('Travellers').selectOption('3');
   await search.getByRole('button', { name: 'Find tours' }).click();
   await expect(page).toHaveURL(/\/tours\?q=zzqx-nowhere&month=&travellers=3$/);
-  await expect(page.getByRole('status')).toContainText('0 tours matching “zzqx-nowhere”, with seats for 3');
+  await expect(page.getByRole('status')).toContainText('0 tours match your search');
+  const active = page.getByRole('list', { name: 'Active filters' });
+  await expect(active.getByRole('link', { name: 'Remove filter: “zzqx-nowhere”' })).toBeVisible();
+  await expect(active.getByRole('link', { name: 'Remove filter: 3 travellers' })).toBeVisible();
   await expect(page.getByText('No tour on sale matches this search yet.')).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Plan a custom trip' })).toBeVisible();
+  // 0.13.0: removing one filter keeps the others; the finder on the list shows what was asked.
+  await active.getByRole('link', { name: 'Remove filter: “zzqx-nowhere”' }).click();
+  await expect(page).toHaveURL(/\/tours\?travellers=3$/);
+  await expect(page.getByRole('search', { name: 'Search tours' }).getByLabel('Travellers')).toHaveValue('3');
+  // Removing a filter also clears it in the search form, so searching again does not bring it back.
+  const finder = page.getByRole('search', { name: 'Search tours' });
+  await finder.getByLabel('Length').selectOption('short');
+  await finder.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/length=short/);
+  await page.getByRole('link', { name: 'Remove filter: Up to 3 nights' }).click();
+  await expect(page).toHaveURL(/\/tours\?travellers=3$/);
+  await expect(finder.getByLabel('Length')).toHaveValue('');
+  await finder.getByRole('button', { name: 'Search' }).click();
+  await expect(page).not.toHaveURL(/length=short/);
 
   await page.goto('/');
   await page.locator('#styles').getByRole('link', { name: /^Honeymoon/ }).click();

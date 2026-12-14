@@ -12,8 +12,8 @@ const tour = (over = {}) => ({
 });
 
 test('readFilter bounds and checks every value from the address', () => {
-  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 0, style: '' });
-  assert.deepEqual(readFilter({ q: ['  kerala  ', 'x'], month: '2027-13', travellers: '500', style: 'Honeymoon' }), { q: 'kerala', month: '', travellers: 100, style: 'Honeymoon' });
+  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 0, style: '', budget: 0, length: '', sort: '' });
+  assert.deepEqual(readFilter({ q: ['  kerala  ', 'x'], month: '2027-13', travellers: '500', style: 'Honeymoon' }), { q: 'kerala', month: '', travellers: 100, style: 'Honeymoon', budget: 0, length: '', sort: '' });
   assert.equal(readFilter({ travellers: 'abc' }).travellers, 1);
   assert.equal(isFiltered(readFilter({ travellers: '1' })), true, 'one traveller asked is a filter');
   assert.equal(readFilter({ month: '2027-01' }).month, '2027-01');
@@ -34,4 +34,26 @@ test('matches: words, style, month and seats; sold-out dates never match', () =>
   assert.ok(!matches(tour({ departures: [dep('2027-01-03', 9, 'closed')] }), readFilter({ month: '2027-01' })));
   assert.ok(!matches(tour({ departures: [dep('2027-01-03', 0, 'sold_out')] }), readFilter({ travellers: '1' })), 'one seat asked: sold out does not match');
   assert.ok(matches(tour({ departures: [] }), readFilter({})), 'no filter: every tour on sale shows');
+});
+
+test('budget (rupees in the address, paise inside), length and order', async () => {
+  const { sortTours, monthsOnSale } = await import('./tour-filter.ts');
+  const f = readFilter({ budget: '₹25,000', length: 'week', sort: 'price_low' });
+  assert.equal(f.budget, 2500000);
+  assert.equal(f.length, 'week');
+  assert.equal(f.sort, 'price_low');
+  assert.deepEqual([readFilter({ length: 'x' }).length, readFilter({ sort: 'toString' }).sort, readFilter({ budget: '-5' }).budget], ['', '', 500], 'unknown values are dropped; digits only');
+  assert.equal(isFiltered(readFilter({ sort: 'price_high' })), false, 'an order alone is not a filter');
+  const t = (code, fromPrice, nights, start) => tour({ code, fromPrice, version: { ...tour().version, nights }, departures: [dep(start, 4)] });
+  const a = t('a', 3000000, 5, '2027-03-01'), b = t('b', 1200000, 2, '2027-01-10'), c = t('c', 2500000, 9, '2027-02-01');
+  assert.ok(matches(b, readFilter({ budget: '25000' })) && matches(c, readFilter({ budget: '25000' })) && !matches(a, readFilter({ budget: '25000' })));
+  assert.ok(matches(a, readFilter({ length: 'week' })) && !matches(b, readFilter({ length: 'week' })) && matches(c, readFilter({ length: 'long' })));
+  const codes = (s, feat) => sortTours([a, b, c], s, feat).map((x) => x.code).join('');
+  assert.equal(codes('price_low'), 'bca');
+  assert.equal(codes('price_high'), 'acb');
+  assert.equal(codes('soonest'), 'bca');
+  assert.equal(codes('shortest'), 'bac');
+  assert.equal(codes('longest'), 'cab');
+  assert.equal(codes('recommended', ['c']), 'cba', 'featured first, then soonest');
+  assert.deepEqual(monthsOnSale([a, b, tour({ departures: [dep('2027-04-01', 0, 'sold_out')] })]), ['2027-01', '2027-03']);
 });

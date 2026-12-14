@@ -790,6 +790,18 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 
 /* ---------- Public website texts (0.9.0, DEC-19). Each is a setting with a standard default. ---------- */
 
+/** Orders for the public tour list (0.13.0, DEC-23): staff picks, soonest departure, price, length. */
+export const TOUR_SORTS = ['recommended', 'soonest', 'price_low', 'price_high', 'shortest', 'longest'] as const;
+export type TourSort = (typeof TOUR_SORTS)[number];
+export const TOUR_SORT_LABELS: Record<TourSort, string> = {
+  recommended: 'Recommended',
+  soonest: 'Departing soonest',
+  price_low: 'Price: low to high',
+  price_high: 'Price: high to low',
+  shortest: 'Shortest first',
+  longest: 'Longest first',
+};
+
 const text = (max: number) => z.string().trim().max(max);
 export const SITE_SETTING_SCHEMAS = {
   brand_name: text(60).min(2),
@@ -839,6 +851,15 @@ export const SITE_SETTING_SCHEMAS = {
   role_operator: z.array(z.string().trim().min(3).max(200)).max(8),
   /** Closing invitation for a custom trip; empty = hidden. */
   custom_trip_text: text(300),
+  // Booking journey (0.13.0, DEC-23).
+  /** How the tour list is ordered until the visitor picks another order. */
+  tour_sort_default: z.enum(TOUR_SORTS),
+  /** Budget choices on the tour list, as top prices per person in paise, lowest first; empty = no budget filter. */
+  budget_steps: z.array(paise.min(100)).max(8),
+  /** Show "Only N seats left" on a departure at or below this many seats; 0 = never. */
+  low_seats_alert: z.number().int().min(0).max(50),
+  /** What happens after a booking request, one step per line; shown on the booking page. Empty = hidden. */
+  next_steps: z.array(z.string().trim().min(3).max(200)).max(6),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -889,6 +910,14 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   ],
   role_operator: ['Named on every tour page', 'Runs the trip: hotels, transport and guides', 'Confirms your seats through our tour desk', 'Bound by our operator standard and service terms'],
   custom_trip_text: 'Tell us where, when and who is travelling. Our tour desk replies with options.',
+  tour_sort_default: 'recommended',
+  budget_steps: [1500000, 2500000, 5000000, 10000000],
+  low_seats_alert: 5,
+  next_steps: [
+    'Our tour desk checks your seats and rooms with the operator.',
+    'We confirm your booking by email or phone during office hours.',
+    'Payment opens once your booking is confirmed. Nothing is charged before that.',
+  ],
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -930,6 +959,10 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   role_company: 'Who does what: what we do (one per line)',
   role_operator: 'Who does what: what the tour operator does (one per line)',
   custom_trip_text: 'Custom trip invitation (empty = hidden)',
+  tour_sort_default: 'Tour list: order shown first',
+  budget_steps: 'Tour list: budget choices in rupees per person (one per line, lowest first; empty = no budget filter)',
+  low_seats_alert: 'Show "Only N seats left" at or below this many seats (0 = never)',
+  next_steps: 'Booking page: what happens after a request (one step per line; empty = hidden)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 

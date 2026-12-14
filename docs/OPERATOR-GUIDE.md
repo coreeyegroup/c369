@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.12.x)
+# Connect369 operator guide (v0.13.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site; 0.13.0 adds the booking-journey settings in 8.10 (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
@@ -731,6 +731,10 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Name the tour operator | Yes | "Operated by …" on tour cards and pages, and a line in the footer |
 | How new tours are sold | Agent | The starting choice in the tour form; each tour can differ |
 | Who does what: what we do / what the tour operator does | five and four lines | The dark "Who does what on your trip" section; either list empty hides it |
+| Tour list: order shown first (0.13.0) | Recommended (featured tours first, then the soonest departures) | The tour list's "Sort by" starts here; visitors can pick Departing soonest, Price low to high or high to low, Shortest or Longest first |
+| Budget choices (0.13.0) | 15,000, 25,000, 50,000 and 1,00,000 rupees | The "Budget per person" filter on the tour list, one amount per line in whole rupees, lowest first; empty hides the filter. A tour matches when its "From" price is at or below the amount |
+| Low-seat alert (0.13.0) | 5 | "Only N seats left" on tour cards, the tour page and the booking panel when a departure has this many seats or fewer; 0 never shows it. It always uses the real count |
+| Steps after a request (0.13.0) | three lines: we check with the operator, we confirm by email or phone, payment opens after confirmation | "What happens next" on the booking page after a customer sends a request; empty hides it. Write only what the desk really does, for example the reply time you can keep |
 | Custom trip invitation | Tell us where, when and who is travelling… | The "Want something made for you?" box with a **Plan a custom trip** button (Contact page) and, when a WhatsApp number is set, **WhatsApp the tour desk**; empty hides it |
 
 From 0.10.0 the same page holds the company details the law asks a direct-selling website to show. Until you change
@@ -750,6 +754,10 @@ page shows a red note listing every one still to replace.
 | Tours kept off the public site | empty | Tours listed here (web addresses, one per line) disappear from the home page, the tour list and their tour page, and cannot be quoted or booked; staff still see and edit them. Use it for test tours or a tour you want to pause |
 
 A new due time applies to complaints that arrive after the change; complaints already received keep their dates.
+
+From 0.13.0 the contact phone, WhatsApp number and email also appear in a "Questions about this trip?" box on every
+tour page (WhatsApp opens with the tour's name and web address typed in) and in a "Need help with this booking?" box on
+each booking page (with the booking reference). Customers quote those to the desk.
 
 First thing to do after deploying: fill **Contact email** and **Contact phone**; before the public launch, replace
 every placeholder (the red note disappears when none is left) and have counsel approve the legal pages (8.11).

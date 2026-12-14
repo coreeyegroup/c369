@@ -138,7 +138,7 @@ export default async function Home() {
               <ul className="cards tours">
                 {featured.map((t) => (
                   <li key={t.code}>
-                    <TourCard t={t} />
+                    <TourCard t={t} lowSeats={site.low_seats_alert} />
                   </li>
                 ))}
               </ul>
