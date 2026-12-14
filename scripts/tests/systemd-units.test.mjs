@@ -11,6 +11,11 @@ describe('systemd units', () => {
   it('treats the web exit on SIGTERM (143) as a clean stop', () => {
     assert.match(unit('c369-web.service'), /^SuccessExitStatus=143 SIGTERM$/m);
   });
+  it('gives the API a writable folder for uploaded photos (0.9.0)', () => {
+    const api = unit('c369-api.service');
+    assert.match(api, /^StateDirectory=c369$/m);
+    assert.match(api, /^Environment=MEDIA_DIR=\/var\/lib\/c369\/media$/m);
+  });
   it('still restarts both services after a real crash', () => {
     for (const name of ['c369-web.service', 'c369-api.service']) {
       assert.match(unit(name), /^Restart=on-failure$/m, name);

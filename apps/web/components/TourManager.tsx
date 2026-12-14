@@ -8,8 +8,9 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import type { TourAdmin, TourVersion } from '@c369/contracts';
+import { mediaUrl, type TourAdmin, type TourVersion } from '@c369/contracts';
 import { api, message } from './api';
+import { PhotoPicker } from './PhotoPicker';
 import { day, nightsText, rupees } from '../lib/format';
 
 /** "12,500.50" → 1250050 paise; '' → null. Throws on anything else. */
@@ -67,6 +68,7 @@ function readDraft(f: FormData) {
       return { daysBefore: Number(days), refundPercent: Number(String(pct ?? '').replace('%', '')) };
     }),
     policyText: String(f.get('policyText') ?? ''),
+    images: JSON.parse(String(f.get('images') ?? '[]')) as { id: string; alt: string }[],
   };
 }
 
@@ -111,6 +113,25 @@ function VersionSummary({ v }: { v: TourVersion }) {
         {v.cancellation.length ? v.cancellation.map((c) => `${c.daysBefore}+ days: ${c.refundPercent}%`).join(' · ') : 'No tiers'}
         {v.policyText ? `. ${v.policyText}` : ''}
       </dd>
+      <dt>Photos</dt>
+      <dd>
+        {v.images.length ? (
+          <span className="thumbs">
+            {v.images.map((im, i) => (
+              <figure key={im.id}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- staff preview of the stored file */}
+                <img src={mediaUrl(im.id)} alt={im.alt} />
+                <figcaption>
+                  {i === 0 ? 'Cover: ' : ''}
+                  {im.alt}
+                </figcaption>
+              </figure>
+            ))}
+          </span>
+        ) : (
+          'None'
+        )}
+      </dd>
       <dt>Supplier (internal)</dt>
       <dd>
         {v.supplierName || 'Not given'} · sold as {v.contractingModel}
@@ -119,7 +140,7 @@ function VersionSummary({ v }: { v: TourVersion }) {
   );
 }
 
-function DraftFields({ v }: { v: TourVersion | null }) {
+function DraftFields({ v, tourId }: { v: TourVersion | null; tourId?: string }) {
   return (
     <>
       <label>
@@ -161,6 +182,7 @@ function DraftFields({ v }: { v: TourVersion | null }) {
           <textarea name="exclusions" rows={3} defaultValue={v?.exclusions.join('\n')} />
         </label>
       </div>
+      {tourId ? <PhotoPicker key={v?.id ?? 'new'} tourId={tourId} initial={v?.images ?? []} /> : <p className="note">Photos: add them after creating the tour (open it and edit the draft).</p>}
       <fieldset className="prices">
         <legend>Prices per person in ₹ (leave empty if not offered)</legend>
         {(
@@ -322,7 +344,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
             {canEdit && open?.status !== 'submitted' && (
               <form className="form" onSubmit={guard(async (f) => void (await run('PUT', `/api/admin/tours/${t.id}/draft`, readDraft(f), 'Draft saved.')))}>
                 <h3>{open ? `Edit draft v${open.versionNo}` : returned ? `Start v${nextNo} (copy of the version sent back)` : `Start v${nextNo} (copy of what is on sale)`}</h3>
-                <DraftFields v={open ?? returned ?? pub} />
+                <DraftFields v={open ?? returned ?? pub} tourId={t.id} />
                 <button type="submit" disabled={busy}>
                   Save draft
                 </button>
@@ -344,7 +366,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
               <p className="empty">No departures yet.</p>
             ) : (
               <div className="table-scroll">
-                <table className="accounts">
+                <table className="accounts departures">
                   <thead>
                     <tr>
                       <th scope="col">Dates</th>

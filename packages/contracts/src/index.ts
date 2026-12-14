@@ -468,6 +468,16 @@ export const AddonSchema = z.object({
 });
 export const CancellationTierSchema = z.object({ daysBefore: z.number().int().min(0).max(365), refundPercent: z.number().int().min(0).max(100) });
 
+/** A photo shown by a version, in order (the first is the cover), with alt text for screen readers (0.9.0). */
+export const TourImageSchema = z.object({ id: z.string().uuid(), alt: z.string().trim().min(3, 'Describe each photo in a few words (alt text).').max(200) });
+export type TourImage = z.infer<typeof TourImageSchema>;
+/** Where the browser loads a stored photo. */
+export const mediaUrl = (id: string) => `/api/media/${id}`;
+/** A photo in a tour's library (uploaded, not necessarily shown). */
+export const MediaAssetSchema = z.object({ id: z.string(), url: z.string(), contentType: z.string(), bytes: z.number(), originalName: z.string(), createdAt: z.string() });
+export type MediaAsset = z.infer<typeof MediaAssetSchema>;
+export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
 /** What staff edit in a draft version of a tour. */
 export const TourDraftSchema = z
   .object({
@@ -492,7 +502,9 @@ export const TourDraftSchema = z
     addons: z.array(AddonSchema).max(30).default([]),
     cancellation: z.array(CancellationTierSchema).max(10).default([]),
     policyText: z.string().trim().max(4000).default(''),
+    images: z.array(TourImageSchema).max(20).default([]),
   })
+  .refine((t) => new Set(t.images.map((i) => i.id)).size === t.images.length, 'Each photo can be shown once.')
   .refine((t) => t.priceSingle !== null || t.priceDouble !== null || t.priceTriple !== null, 'Give at least one adult price (single, double or triple room).')
   .refine((t) => new Set(t.addons.map((a) => a.code)).size === t.addons.length, 'Add-on codes must be different.');
 export type TourDraft = z.infer<typeof TourDraftSchema>;
@@ -529,6 +541,8 @@ export const TourVersionSchema = z.object({
   decidedBy: z.string().nullable(),
   /** The reviewer's note when a version was published or sent back (0.8.0). */
   decisionNote: z.string().nullable().default(null),
+  /** Photos in order; the first is the cover (0.9.0). */
+  images: z.array(TourImageSchema).default([]),
 });
 export type TourVersion = z.infer<typeof TourVersionSchema>;
 
@@ -605,6 +619,16 @@ export type Quote = z.infer<typeof QuoteSchema>;
 
 export const BOOKING_STATUSES = ['held', 'hold_expired', 'pending_confirmation', 'confirmed', 'waitlisted', 'cancelled', 'rejected'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+/** Short words for staff lists and filters (0.9.0). */
+export const BOOKING_STATUS_SHORT: Record<BookingStatus, string> = {
+  held: 'Held',
+  hold_expired: 'Hold ended',
+  pending_confirmation: 'To confirm',
+  confirmed: 'Confirmed',
+  waitlisted: 'Waitlisted',
+  cancelled: 'Cancelled',
+  rejected: 'Not available',
+};
 export const BOOKING_STATUS_WORDS: Record<BookingStatus, string> = {
   held: 'Seats held: finish checkout before the hold ends',
   hold_expired: 'Hold ended: the seats were released',
@@ -623,6 +647,29 @@ export const CheckoutSchema = z.object({
   travellers: z.array(TravellerSchema).min(1).max(100),
 });
 export const HoldSchema = z.object({ quoteId: z.string().uuid() });
+
+/** One customer message in the outbox (0.9.0). sandboxed = written but not sent (EMAIL_PROVIDER=sandbox). */
+export const NOTICE_STATUSES = ['pending', 'sent', 'sandboxed', 'failed'] as const;
+export const NoticeSchema = z.object({
+  id: z.string(),
+  channel: z.enum(['email', 'sms']),
+  template: z.string(),
+  recipient: z.string(),
+  subject: z.string(),
+  bodyText: z.string(),
+  status: z.enum(NOTICE_STATUSES),
+  attempts: z.number(),
+  lastError: z.string().nullable(),
+  createdAt: z.string(),
+  sentAt: z.string().nullable(),
+});
+export type Notice = z.infer<typeof NoticeSchema>;
+export const NOTICE_STATUS_WORDS: Record<Notice['status'], string> = {
+  pending: 'Waiting to send',
+  sent: 'Sent',
+  sandboxed: 'Not sent (sandbox: email sending is off on this server)',
+  failed: 'Failed',
+};
 
 export const BookingSchema = z.object({
   id: z.string(),
@@ -649,8 +696,11 @@ export const BookingSchema = z.object({
   allotment: z.enum(['confirmed', 'on_request']),
   createdAt: z.string(),
   events: z.array(z.object({ from: z.string().nullable(), to: z.string(), reason: z.string().nullable(), at: z.string() })),
+  /** Messages to the customer about this booking. Filled for staff only (0.9.0); empty on customer views. */
+  notices: z.array(NoticeSchema).default([]),
 });
 export type Booking = z.infer<typeof BookingSchema>;
+
 
 export const BookingDecisionSchema = z.object({ action: z.enum(['confirm', 'reject', 'cancel']), reason: z.string().trim().min(3).max(500) });
 export const WaitlistSchema = z.object({
@@ -670,6 +720,7 @@ export const BOOKING_SETTING_SCHEMAS = {
   guest_checkout: z.boolean(),
   waitlist_enabled: z.boolean(),
   infant_takes_seat: z.boolean(),
+  customer_emails: z.boolean(),
 } as const;
 export type BookingSettingKey = keyof typeof BOOKING_SETTING_SCHEMAS;
 export const BOOKING_SETTING_KEYS = Object.keys(BOOKING_SETTING_SCHEMAS) as BookingSettingKey[];
@@ -681,6 +732,7 @@ export interface BookingSettings {
   guest_checkout: boolean;
   waitlist_enabled: boolean;
   infant_takes_seat: boolean;
+  customer_emails: boolean;
 }
 export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
   quote_minutes: 'A quote is valid for (minutes)',
@@ -690,6 +742,7 @@ export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
   guest_checkout: 'Book without an account',
   waitlist_enabled: 'Waitlist when sold out',
   infant_takes_seat: 'Infants take a seat',
+  customer_emails: 'Email the customer about their booking',
 };
 export const UpdateBookingSettingSchema = z.object({ key: z.enum(BOOKING_SETTING_KEYS as [BookingSettingKey, ...BookingSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 /** ₹ text for paise, e.g. 2500000 → "₹25,000". */
@@ -699,3 +752,48 @@ export const rupees = (p: number): string => `₹${(p / 100).toLocaleString('en-
 export const TourNoteSchema = z.object({ note: z.string().trim().max(500).default('') });
 export const BookingTokenSchema = z.object({ token: z.string().max(200).optional() });
 export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5).max(20), email: z.string().trim().toLowerCase().email().max(254) });
+
+/* ---------- Public website texts (0.9.0, DEC-19). Each is a setting with a standard default. ---------- */
+
+const text = (max: number) => z.string().trim().max(max);
+export const SITE_SETTING_SCHEMAS = {
+  brand_name: text(60).min(2),
+  tagline: text(160),
+  intro: text(600),
+  contact_email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(254)]),
+  contact_phone: text(30),
+  contact_whatsapp: text(30),
+  office_hours: text(120),
+  address: text(400),
+  /** Tour web addresses to feature first, in order; empty = the tours with the soonest departures. */
+  featured_tours: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/)).max(24),
+  featured_count: z.number().int().min(0).max(24),
+} as const;
+export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
+export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
+export type SiteSettings = { [K in SiteSettingKey]: z.infer<(typeof SITE_SETTING_SCHEMAS)[K]> };
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  brand_name: 'Connect369',
+  tagline: 'Domestic and international tour packages',
+  intro: 'Handpicked tours with clear prices. Book as a guest or with an optional account; our tour desk confirms every booking.',
+  contact_email: '',
+  contact_phone: '',
+  contact_whatsapp: '',
+  office_hours: 'Monday to Saturday, 10 AM to 6 PM IST',
+  address: '',
+  featured_tours: [],
+  featured_count: 6,
+};
+export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
+  brand_name: 'Business name',
+  tagline: 'Tagline (under the name on the home page)',
+  intro: 'Introduction (home page)',
+  contact_email: 'Contact email (shown to customers, used as reply-to)',
+  contact_phone: 'Contact phone',
+  contact_whatsapp: 'WhatsApp number',
+  office_hours: 'Office hours',
+  address: 'Office address',
+  featured_tours: 'Featured tours (web addresses, one per line, in order)',
+  featured_count: 'How many tours the home page shows',
+};
+export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });

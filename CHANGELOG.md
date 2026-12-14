@@ -4,6 +4,41 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.9.0] · 2026-12-14 · Agent: Claude
+- **Customer-ready storefront** (owner, 14 Dec: "ok proceed"; DEC-19; migration `0009_storefront`, additive). Gap
+  review items 4 (email), 9, 10, 20, 22.
+  - **Tour photos.** Staff upload JPEG, PNG or WebP photos into a tour's library from the draft editor, describe each
+    (alt text), order them and save; the reviewer sees them in the summary and they go public only when a second
+    person publishes. Storage adapter (`MediaStore`, local disk at `/var/lib/c369/media` by default); type read from
+    the bytes; `MEDIA_MAX_MB` (5); stored by SHA-256. Tour cards show the cover; the tour page shows a gallery.
+  - **New home page**: business name, tagline and introduction, featured tours with photos, how booking works, how to
+    reach the tour desk. The system status table moved off the public page (Developer dashboard keeps it).
+  - **Website settings** (`/admin/website`, staff menu "Website", `system.settings.configure`): name, tagline,
+    introduction, contact email, phone, WhatsApp, office hours, address, featured tours and how many. Standard defaults;
+    each change needs a reason and is audited.
+  - **Booking emails**: received, confirmed, not available, cancelled, hold ended. PostgreSQL outbox written in the
+    booking's own transaction (one per booking and event), sent by a worker in the API, retried at 1, 2, 4, 8, 16
+    minutes, then "Failed" until **Send again**. `EMAIL_PROVIDER=sandbox` (default: written and shown on the desk,
+    never sent), `smtp` (any SMTP service via `SMTP_URL` in secrets.env) or `off`. Booking option "Email the customer
+    about their booking" (default Yes). `scripts/server-email-test.sh` sends a test.
+  - **Booking desk**: plain status words with counts on the filters; each booking lists its emails, their status and
+    text.
+  - **Layout**: departure table headers no longer break mid-word; wide tables scroll inside their box on phones
+    instead of widening the page.
+  - **Server**: `c369-api` unit gets `StateDirectory=c369` and `MEDIA_DIR`; each deploy also backs up the photos
+    (`…-media.tar.gz`, 14 kept). New dependency `nodemailer` (SMTP).
+- Docs: operator guide 8.2a (photos), 8.9 (booking emails, sandbox and turning on SMTP), 8.10 (website texts),
+  restore of photos, troubleshooting rows; DEPLOY.md; DEC-19; gap review status.
+- Verified: typecheck; `npm test` (18 script tests, 1 web test, 85 API tests including 6 new storefront tests);
+  build; Playwright 20/20 desktop and phone (new `e2e/storefront.spec.ts`); browser walk with screenshots (home on
+  desktop and phone, tour gallery, photo editor, desk emails, website settings); a booking email and the test command
+  sent through SMTP to a local mail server (`smtp-server`), with reply-to from Website settings; shellcheck;
+  `systemd-analyze verify` on both units.
+  Not verified: a real email provider (none chosen yet: the owner picks one and adds credentials; until then the
+  server stays in sandbox), deploy on the server (owner runs it), photos backup on the server.
+- Next: owner fills Contact email and phone on the Website page, chooses an email provider when ready (section 8.9).
+  Open gap items 11, 12, 14, 15, 19, 21, 23 wait for the owner's go-ahead.
+
 ## [0.8.1] · 2026-12-14 · Agent: Claude
 - **Fix: deploys no longer log the website as failed** (owner, 14 Dec: 0.8.0 status showed
   `c369-web.service: Failed with result 'exit-code'` at every deploy time). Cause: `next start` exits with code 143

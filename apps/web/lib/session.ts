@@ -10,6 +10,8 @@ import {
   TourPublicSchema,
   type Booking,
   type BookingSettings,
+  DEFAULT_SITE_SETTINGS,
+  type SiteSettings,
   type TourAdmin,
   type TourPublic,
   AccountSchema,
@@ -141,7 +143,13 @@ export async function publicTour(code: string): Promise<TourPublic | 'missing' |
 
 export const myBookings = () => getJson('/api/me/bookings', (x) => BookingSchema.array().parse(x) as Booking[]);
 export const adminTours = () => getJson('/api/admin/tours', (x) => TourAdminSchema.array().parse(x) as TourAdmin[]);
+export const bookingCounts = () => getJson('/api/admin/booking-counts', (x) => x as Record<string, number>);
 export const bookingQueue = (status?: string) => getJson(`/api/admin/bookings${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => BookingSchema.array().parse(x) as Booking[]);
+/** Public website texts with their defaults when the API is unreachable, so the home page always renders (0.9.0). */
+export async function siteSettings(): Promise<SiteSettings> {
+  return (await getJson('/api/site', (x) => ({ ...DEFAULT_SITE_SETTINGS, ...(x as Partial<SiteSettings>) }))) ?? DEFAULT_SITE_SETTINGS;
+}
+
 export const bookingSettings = () => getJson('/api/admin/booking-settings', (x) => x as BookingSettings);
 export type WaitlistRow = {
   id: string;

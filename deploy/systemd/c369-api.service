@@ -13,6 +13,11 @@ EnvironmentFile=/etc/c369/c369.env
 EnvironmentFile=/etc/c369/secrets.env
 Environment=NODE_ENV=production
 Environment=NO_COLOR=1
+# Uploaded photos (0.9.0): systemd creates /var/lib/c369 owned by the app user and keeps it writable under
+# ProtectSystem=strict. MEDIA_DIR in /etc/c369/c369.env would override this path.
+StateDirectory=c369
+StateDirectoryMode=0750
+Environment=MEDIA_DIR=/var/lib/c369/media
 ExecStart=__HOME__/toolchain/node/bin/node __HOME__/current/apps/api/dist/main.js
 Restart=on-failure
 RestartSec=3

@@ -1,0 +1,135 @@
+/**
+ * Customer messages through a PostgreSQL outbox (0.9.0, DEC-19).
+ * - enqueue() runs inside the booking transaction that causes the message, so a message exists exactly when the
+ *   change committed. dedupe_key (booking + event) makes a repeated call a no-op.
+ * - dispatch() takes due rows with FOR UPDATE SKIP LOCKED (safe with more than one API process), sends them through
+ *   the adapter and records the result. Failures retry with growing waits (1, 2, 4, 8, 16 minutes), then stay
+ *   "failed" for a person to send again from the booking desk. Delivery is at least once: a crash between the
+ *   provider accepting a message and the commit can repeat that one message.
+ * - EMAIL_PROVIDER=sandbox records each message as "sandboxed" (visible on the desk) and sends nothing;
+ *   EMAIL_PROVIDER=off writes nothing; the booking option customer_emails switches booking emails off.
+ * Must never: send inside the booking transaction, show a message to staff outside their bookings.read scope, or
+ * log a recipient's address with an error.
+ * Consumers: BookingService (enqueue), BookingController (list, retry).
+ */
+import { ConflictException, Inject, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import type { PoolClient } from 'pg';
+import type { Notice } from '@c369/contracts';
+import { audit } from '../common/audit';
+import { CONFIG, type Config } from '../config';
+import { DatabaseService } from '../db/database.service';
+import type { Principal, RequestMeta } from '../identity/identity.service';
+import { inScope } from '../identity/policy';
+import { loadBookingSettings } from '../catalog/catalog.service';
+import { loadSiteSettings } from '../site/site.service';
+import { EMAIL_SENDER, type EmailSender } from './email.adapter';
+import { renderBooking, toHtml, type BookingTemplate } from './templates';
+
+export const MAX_ATTEMPTS = 6;
+
+const toNotice = (r: Record<string, any>): Notice => ({
+  id: r.id, channel: r.channel, template: r.template, recipient: r.recipient, subject: r.subject, bodyText: r.body_text, status: r.status,
+  attempts: r.attempts, lastError: r.last_error, createdAt: r.created_at.toISOString(), sentAt: r.sent_at ? r.sent_at.toISOString() : null,
+});
+
+@Injectable()
+export class NotifyService implements OnModuleInit, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  private running = false;
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(CONFIG) private readonly cfg: Config,
+    @Inject(EMAIL_SENDER) private readonly sender: EmailSender,
+  ) {}
+
+  onModuleInit(): void {
+    if (this.cfg.email.provider === 'off') return;
+    this.timer = setInterval(() => void this.dispatch().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'notification dispatch failed', error: (e as Error).message }))), this.cfg.email.pollSeconds * 1000);
+    this.timer.unref();
+  }
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** Writes one booking email into the outbox, inside the caller's transaction. Returns false when nothing is due. */
+  async enqueue(c: PoolClient, bookingId: string, template: BookingTemplate): Promise<boolean> {
+    if (this.cfg.email.provider === 'off') return false;
+    if (!(await loadBookingSettings(c)).customer_emails) return false;
+    const { rows } = await c.query(
+      `SELECT b.reference, b.contact_name, coalesce(b.contact_email, u.email) AS email, u.display_name, b.total, b.seats, v.title, p.code,
+              to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date
+         FROM booking b JOIN departure d ON d.id = b.departure_id JOIN tour_version v ON v.id = b.version_id JOIN tour_package p ON p.id = v.package_id
+         LEFT JOIN app_user u ON u.id = b.customer_id
+        WHERE b.id = $1`,
+      [bookingId],
+    );
+    const b = rows[0];
+    if (!b?.email) return false;
+    const site = await loadSiteSettings(c);
+    const m = renderBooking(template, { reference: b.reference, name: b.contact_name ?? b.display_name ?? 'there', tourTitle: b.title, tourCode: b.code, startDate: b.start_date, endDate: b.end_date, seats: b.seats, total: Number(b.total) }, site, this.cfg.publicUrl);
+    const r = await c.query(
+      `INSERT INTO notification (dedupe_key, channel, template, booking_id, recipient, subject, body_text) VALUES ($1, 'email', $2, $3, $4, $5, $6)
+       ON CONFLICT (dedupe_key) DO NOTHING`,
+      [`booking:${bookingId}:${template}`, template, bookingId, b.email, m.subject, m.text],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /** Sends what is due. Returns how many rows were handled. One run at a time per process. */
+  async dispatch(limit = 20): Promise<number> {
+    if (this.running) return 0;
+    this.running = true;
+    try {
+      return await this.db.tx(async (c) => {
+        const { rows } = await c.query(
+          `SELECT * FROM notification WHERE status = 'pending' AND next_attempt_at <= now() ORDER BY next_attempt_at LIMIT $1 FOR UPDATE SKIP LOCKED`,
+          [limit],
+        );
+        if (!rows.length) return 0;
+        const site = await loadSiteSettings(c);
+        for (const n of rows) {
+          if (this.sender.name === 'sandbox') {
+            await c.query(`UPDATE notification SET status = 'sandboxed', provider = 'sandbox', attempts = attempts + 1, last_error = NULL WHERE id = $1`, [n.id]);
+            continue;
+          }
+          try {
+            const ref = await this.sender.send({ to: n.recipient, from: this.cfg.email.from, replyTo: this.cfg.email.replyTo || site.contact_email || undefined, subject: n.subject, text: n.body_text, html: toHtml(n.body_text) });
+            await c.query(`UPDATE notification SET status = 'sent', provider = $2, provider_ref = $3, attempts = attempts + 1, sent_at = now(), last_error = NULL WHERE id = $1`, [n.id, this.sender.name, ref.slice(0, 300)]);
+          } catch (e) {
+            const err = String((e as Error).message ?? e).replaceAll(n.recipient, '<recipient>').slice(0, 500);
+            const attempts = n.attempts + 1;
+            await c.query(
+              `UPDATE notification SET attempts = $2, last_error = $3, provider = $4,
+                      status = CASE WHEN $2::int >= $5::int THEN 'failed' ELSE 'pending' END,
+                      next_attempt_at = now() + make_interval(mins => power(2, $2::int - 1)::int) WHERE id = $1`,
+              [n.id, attempts, err, this.sender.name, MAX_ATTEMPTS],
+            );
+          }
+        }
+        return rows.length;
+      });
+    } finally {
+      this.running = false;
+    }
+  }
+
+  /** Messages of one booking, oldest first (staff view; the caller has checked the booking's scope). */
+  async forBooking(bookingId: string): Promise<Notice[]> {
+    const { rows } = await this.db.pool.query('SELECT * FROM notification WHERE booking_id = $1 ORDER BY created_at', [bookingId]);
+    return rows.map(toNotice);
+  }
+
+  /** Puts a failed or sandboxed message back in the queue (for example after switching EMAIL_PROVIDER to smtp). */
+  async retry(by: Principal, id: string, meta: RequestMeta): Promise<Notice> {
+    const row = await this.db.tx(async (c) => {
+      const { rows } = await c.query('SELECT n.*, b.customer_id::text AS owner FROM notification n LEFT JOIN booking b ON b.id = n.booking_id WHERE n.id = $1 FOR UPDATE OF n', [id]);
+      const n = rows[0];
+      if (!n || !inScope(by.scopes['bookings.update'], by.id, { ownerId: n.owner })) throw new NotFoundException('Message not found.');
+      if (!['failed', 'sandboxed'].includes(n.status)) throw new ConflictException(`This message is ${n.status}; only a failed or sandboxed message can be sent again.`);
+      const u = await c.query(`UPDATE notification SET status = 'pending', attempts = 0, next_attempt_at = now(), last_error = NULL WHERE id = $1 RETURNING *`, [id]);
+      await audit(c, { actorType: 'user', actorId: by.id, action: 'notification.resent', entityType: 'notification', entityId: id, requestId: meta.requestId, details: { template: n.template, bookingId: n.booking_id, before: n.status } });
+      return u.rows[0];
+    });
+    return toNotice(row);
+  }
+}
