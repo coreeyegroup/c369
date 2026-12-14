@@ -30,6 +30,8 @@ Rules: `AGENTS.md`.
     Older releases ignore unknown settings, so a rollback is safe.
 - **Fixed**: section headings on tour and booking pages were 16 px (smaller than body text); on phones the tour page's
   body collapsed to zero width after the 0.12.0 layout (now one column); the booking progress line widened phone pages.
+  Review fixes: the search form resets when a filter chip is removed; "Choose" in the dates table always applies and
+  clears an older quote (the address follows the date radio).
 - **Verified**: typecheck; build; Playwright 26 passed, 2 skipped (fresh database, desktop and phone; booking and home
   specs updated for the new checkout and filters); API 92/92 (journey settings have defaults and refuse wrong values); web 4/4
   (budget, length and order); scripts 18/18; colour contrast AA (gold 4.6:1, muted 5.5:1 on ivory); before and after

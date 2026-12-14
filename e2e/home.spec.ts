@@ -23,6 +23,16 @@ test('banner search, holiday styles and the empty search', async ({ page }) => {
   await active.getByRole('link', { name: 'Remove filter: “zzqx-nowhere”' }).click();
   await expect(page).toHaveURL(/\/tours\?travellers=3$/);
   await expect(page.getByRole('search', { name: 'Search tours' }).getByLabel('Travellers')).toHaveValue('3');
+  // Removing a filter also clears it in the search form, so searching again does not bring it back.
+  const finder = page.getByRole('search', { name: 'Search tours' });
+  await finder.getByLabel('Length').selectOption('short');
+  await finder.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/length=short/);
+  await page.getByRole('link', { name: 'Remove filter: Up to 3 nights' }).click();
+  await expect(page).toHaveURL(/\/tours\?travellers=3$/);
+  await expect(finder.getByLabel('Length')).toHaveValue('');
+  await finder.getByRole('button', { name: 'Search' }).click();
+  await expect(page).not.toHaveURL(/length=short/);
 
   await page.goto('/');
   await page.locator('#styles').getByRole('link', { name: /^Honeymoon/ }).click();

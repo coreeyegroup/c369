@@ -5,11 +5,12 @@
  * Keyboard and screen-reader friendly: native radios, number inputs and checkboxes with labels; results announced.
  * 0.13.0 (DEC-23): numbered steps, minus and plus buttons beside each count, a live check that the rooms fit the adults
  * exactly (the API's own rule) before asking for a price, "Only N seats left" from the Website's low-seat alert, the
- * date chosen in the tour's dates table, and plain words on what holding seats means.
+ * date chosen in the tour's dates table (the address follows the radio, so every "Choose" applies and clears an old
+ * quote), and plain words on what holding seats means.
  * Must never: compute a price itself, or require an account or any programme to book.
  */
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Quote, TourPublic } from '@c369/contracts';
 import { api, message } from './api';
 import { day, ist, rupees } from '../lib/format';
@@ -43,14 +44,25 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [waitlist, setWaitlist] = useState<'offer' | 'done' | null>(null);
-  // A "Choose" link in the dates table changes the address; follow it without losing the counts.
+  // A "Choose" link in the dates table changes the address; follow it without losing the counts. Only a choice that
+  // differs from the date shown applies, so the address catching up with the radio never clears a fresh quote.
+  const current = useRef(departureId);
+  current.current = departureId;
   useEffect(() => {
-    if (initialDeparture) {
+    if (initialDeparture && initialDeparture !== current.current) {
       setDeparture(initialDeparture);
       setQuote(null);
       setWaitlist(null);
     }
   }, [initialDeparture]);
+  // Keep the address in step with the radio, so a later "Choose" in the dates table is always a change and applies.
+  function pickDeparture(id: string) {
+    setDeparture(id);
+    setQuote(null);
+    setError('');
+    setWaitlist(null);
+    router.replace(`?departure=${encodeURIComponent(id)}#book`, { scroll: false });
+  }
   const dep = useMemo(() => tour.departures.find((d) => d.id === departureId), [tour, departureId]);
 
   if (tour.departures.length === 0) return <p className="empty">No departures are open for booking yet. Please check back soon.</p>;
@@ -145,7 +157,7 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
                 value={d.id}
                 checked={departureId === d.id}
                 disabled={d.availability === 'closed'}
-                onChange={() => (change(setDeparture)(d.id), setWaitlist(null))}
+                onChange={() => pickDeparture(d.id)}
               />
               <span>
                 {day(d.startDate)} – {day(d.endDate)}

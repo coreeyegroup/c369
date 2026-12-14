@@ -4,7 +4,8 @@
  * read from the address so a search can be shared: category, q (words), month (an open departure that month),
  * travellers (seats left), budget (top "from" price per person, rupees), length (nights), style and sort (order).
  * The visitor always sees how many tours match, each active filter with a way to remove it, and a way out when
- * nothing matches. Anyone may browse and book; no account or programme is needed.
+ * nothing matches. The forms are keyed on the filters, so after a chip or link changes the address they show exactly
+ * what is applied (an uncontrolled select keeps its old choice otherwise). Anyone may browse and book; no account or programme is needed.
  * Must never: show drafts, internal notes or fields the API's public route leaves out.
  */
 import Link from 'next/link';
@@ -65,7 +66,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           </Link>
         ))}
       </nav>
-      <form className="finder" action="/tours" method="get" role="search" aria-label="Search tours">
+      <form key={JSON.stringify(state)} className="finder" action="/tours" method="get" role="search" aria-label="Search tours">
         {category && <input type="hidden" name="category" value={category} />}
         {f.style && <input type="hidden" name="style" value={f.style} />}
         <label className="where">
@@ -154,7 +155,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
               </li>
             </ul>
           )}
-          <form action="/tours" method="get" className="order">
+          <form key={`order-${JSON.stringify(state)}`} action="/tours" method="get" className="order">
             {Object.entries(state).map(([k, v]) => (k !== 'sort' && v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
             <label>
               Sort by{' '}
