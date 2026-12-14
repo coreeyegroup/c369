@@ -3,6 +3,13 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.12.0 · classic look for the public website (DEC-22)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Classic visual system (serif headings, navy, ivory and gold, labels, rules) on every public page | implemented, verified locally (desktop and phone) | `e2e` 26 passed, screenshots |
+| Accreditations strip, testimonials, specialists section | designed (DEC-22 proposals), waiting on real facts (owner) | |
+
 ## v0.11.0 · home page redesign, operator credit, selling models (DEC-21)
 
 | Item | Status | Evidence |
@@ -109,6 +116,8 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.12.0 (Claude): DEC-22. Visual change only: the "0.12.0 classic look" block in `globals.css` (variables in
+  `:root`), section labels in `app/page.tsx`, fonts `@fontsource-variable/inter` and `cormorant-garamond`.
 - 0.11.0 (Claude): DEC-21. Home page `app/page.tsx` (sections read Website settings; destinations come from the public
   tour list); header in `app/layout.tsx` (browse links twice: inline on wide screens, `details.menu` on phones);
   `components/BrandName.tsx`; tour search in `lib/tour-filter.ts` (pure, tested); `TourPublic.operator` and
