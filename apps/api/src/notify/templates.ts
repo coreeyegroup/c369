@@ -3,6 +3,7 @@
  * paragraphs and links. Times and dates are shown for India.
  * Must never: include the guest access token, a supplier name, an internal desk note or anything about joining,
  * earning or recruiting (AGENTS.md §4: customer purchases stay independent of Member enrollment).
+ * Grievance emails (0.10.0, DEC-20) confirm the ticket, the acknowledgement and the resolution in the same plain style.
  * Consumers: NotifyService.
  */
 import { rupees, type SiteSettings } from '@c369/contracts';
@@ -57,4 +58,33 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function toHtml(text: string): string {
   const paras = text.split('\n\n').map((p) => `<p>${esc(p).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>')}</p>`);
   return `<!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1b1b1b;max-width:600px">${paras.join('')}</body></html>`;
+}
+
+export const GRIEVANCE_TEMPLATES = ['grievance_received', 'grievance_acknowledged', 'grievance_resolved'] as const;
+export type GrievanceTemplate = (typeof GRIEVANCE_TEMPLATES)[number];
+
+export interface GrievanceFacts {
+  ticket: string;
+  name: string;
+  note: string;
+  ackDueAt: Date;
+  resolveDueAt: Date;
+}
+
+const when = (d: Date) => d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
+
+export function renderGrievance(t: GrievanceTemplate, g: GrievanceFacts, site: SiteSettings, publicUrl: string): { subject: string; text: string } {
+  const track = `Follow your complaint at any time: ${publicUrl}/grievance/track?ticket=${encodeURIComponent(g.ticket)}\n(use the email address you wrote from)`;
+  const officer = [site.grievance_officer_name, site.grievance_officer_designation].filter(Boolean).join(', ');
+  const body: Record<GrievanceTemplate, [string, string[]]> = {
+    grievance_received: [
+      `We have received your complaint ${g.ticket}`,
+      [`Thank you for telling us. Your complaint has the ticket number ${g.ticket}.`, `We will acknowledge it by ${when(g.ackDueAt)} and aim to resolve it by ${when(g.resolveDueAt)}.`, track],
+    ],
+    grievance_acknowledged: [`Your complaint ${g.ticket} is being looked into`, [`We are looking into your complaint ${g.ticket}.`, g.note, `We aim to resolve it by ${when(g.resolveDueAt)}.`, track]],
+    grievance_resolved: [`Your complaint ${g.ticket} is resolved`, [`Your complaint ${g.ticket} is resolved.`, g.note, 'If you are not satisfied, reply to this email or write to our Grievance Officer.', track]],
+  };
+  const [subject, paras] = body[t];
+  const sign = [site.brand_name, officer && `Grievance Officer: ${officer}`, site.grievance_officer_email].filter(Boolean).join('\n');
+  return { subject: `${subject} · ${site.brand_name}`, text: [`Hello ${g.name},`, ...paras.filter(Boolean), sign].join('\n\n') };
 }

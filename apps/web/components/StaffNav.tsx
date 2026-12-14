@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import type { Account } from '@c369/contracts';
 
-export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'website' | 'system';
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'grievances' | 'website' | 'pages' | 'system';
 
 interface Item {
   id: StaffArea;
@@ -24,7 +24,9 @@ export const STAFF_AREAS: Item[] = [
   { id: 'bookings', label: 'Bookings', href: '/admin/bookings', show: (c) => has(c, 'bookings.read') },
   { id: 'accounts', label: 'Accounts', href: '/admin/accounts', show: (c) => has(c, 'access.users.read') },
   { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
+  { id: 'grievances', label: 'Complaints', href: '/admin/grievances', show: (c) => has(c, 'cases.read') },
   { id: 'website', label: 'Website', href: '/admin/website', show: (c) => has(c, 'system.settings.configure') },
+  { id: 'pages', label: 'Legal and help pages', href: '/admin/pages', show: (c) => has(c, 'site.pages.edit', 'site.pages.publish') },
   { id: 'audit', label: 'Audit log', href: '/admin/audit', show: (c) => has(c, 'audit.read') },
   { id: 'system', label: 'System', href: '/developer', show: (_c, r) => r.includes('developer') },
 ];

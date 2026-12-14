@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.9.x)
+# Connect369 operator guide (v0.10.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.9.0 and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.10.0 (sections 8.10 to 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
@@ -18,7 +18,7 @@ Contents
 5. Creating staff accounts and giving roles
 6. Two-step sign-in (authenticator app)
 7. Permission sets, approvals, Owner and access settings
-8. Tours: from draft to on sale to confirmed booking (photos, emails, website texts)
+8. Tours: from draft to on sale to confirmed booking (photos, emails, website texts, legal pages, complaints)
 9. Members and Customers
 10. What is not built yet
 11. Troubleshooting
@@ -317,7 +317,9 @@ Every staff page has the same menu under its title. It only shows the areas your
 | **Bookings** | `/admin/bookings` | Booking desk with counts per status, the emails sent to each customer, waitlist and booking options (section 8) |
 | **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
 | **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
-| **Website** | `/admin/website` | Business name, tagline, introduction, contact details, office hours, address and featured tours on the public site (section 8.10). Owner and Developer |
+| **Complaints** | `/admin/grievances` | Complaints from the public with their ticket, due dates and overdue flags; acknowledge and resolve (section 8.12). Support, Compliance (read), Developer |
+| **Website** | `/admin/website` | Business name, contact details, featured tours, company details, Grievance and Nodal Officers, complaint timers, hidden tours (section 8.10). Owner and Developer |
+| **Legal and help pages** | `/admin/pages` | About, help and legal pages: write a version, a second person publishes it (section 8.11). Admin and Developer write; Owner, Independent approver and Developer publish |
 | **Audit log** | `/admin/audit` | The latest 100 changes with who, when and why, and the list of roles |
 | **System** | `/developer` | Developer only: versions, database, every dashboard |
 
@@ -382,15 +384,16 @@ bash scripts/server-admin.sh disable <login>    |   enable <login>
 | Role (code) | Works today | Notes |
 |---|---|---|
 | Developer (`developer`) | Every control: accounts (including Admin/Owner), access, settings, audit, tours, bookings, booking options, system status | Never publishes its own submission; never approves or releases money it could prepare (step 4.5) |
-| Owner (`owner`) | Reads everything (accounts, tours, bookings, audit), publishes tours, approves permission sets and access, changes access settings and booking options | Approvals need two-step sign-in on (section 6). Cannot create accounts or draft tours |
-| Admin (`admin`) | Creates accounts, gives roles (not Admin/Developer/Owner), permission sets and access requests, audit log | Approving sets or access needs two-step sign-in on. No tours or bookings |
+| Owner (`owner`) | Reads everything (accounts, tours, bookings, audit), publishes tours and legal and help pages, approves permission sets and access, changes access settings and booking options | Approvals need two-step sign-in on (section 6). Cannot create accounts or draft tours |
+| Admin (`admin`) | Creates accounts, gives roles (not Admin/Developer/Owner), permission sets and access requests, audit log; writes legal and help pages (8.11) | Approving sets or access needs two-step sign-in on. No tours or bookings |
 | Booking operator (`booking_operator`) | Creates and edits tours, departures and seats; submits for review; works the booking desk | Cannot publish; cannot change booking options |
-| Independent approver (`independent_approver`) | Publishes or sends back submitted tour versions; reads tours | Other approvals (refunds, plans, payouts) arrive in later phases |
+| Independent approver (`independent_approver`) | Publishes or sends back submitted tour versions and page versions; reads tours | Other approvals (refunds, plans, payouts) arrive in later phases |
 | Auditor (`auditor`) | Reads accounts, permission sets, tours, bookings, audit log | Changes nothing |
 | Compliance (`compliance`) | Reads accounts and the audit log | Cases, holds and KYC arrive later |
 | Member (`member`) | Member sign-in and dashboard; gets a Member ID (M000001…) | Earnings screens arrive in Phase 4 |
 | Customer (`customer`) | Customer dashboard with their bookings | Anyone can also register at `/register` |
-| Freelancer, Support, Supplier operator, Plan author, Finance preparer, Payout releaser | Sign-in works | Their screens arrive in Phases 3 to 6 |
+| Support (`support`) | Staff sign-in; **Complaints**: reads, acknowledges and resolves complaints (8.12) | Other cases arrive in later phases |
+| Freelancer, Supplier operator, Plan author, Finance preparer, Payout releaser | Sign-in works | Their screens arrive in Phases 3 to 6 |
 
 Recommended pilot set-up: the Owner (`owner`), one or more booking desk staff (`booking_operator`), and the
 Developer. The Owner then publishes what the desk submits. If the Owner should not publish, give a second person
@@ -713,12 +716,68 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Contact email | empty (not shown) | Home page, footer, emails; replies to booking emails go here |
 | Contact phone, WhatsApp number | empty (not shown) | Home page (tap to call or open WhatsApp), footer, emails |
 | Office hours | Monday to Saturday, 10 AM to 6 PM IST | Home page, emails |
-| Office address | empty (not shown) | Home page |
+| Office address | empty (not shown) | Home page, Contact page |
 | Featured tours | empty: the tours departing soonest | Home page "Tours on sale". Type web addresses, one per line, in the order you want; the page lists the tours on sale to copy from. Tours not listed follow, soonest first |
 | How many tours the home page shows | 6 | Home page; 0 hides the section. "See all n tours" links to `/tours` |
 
-First thing to do after deploying 0.9.0: fill **Contact email** and **Contact phone**, so customers and emails know how
-to reach you.
+From 0.10.0 the same page holds the company details the law asks a direct-selling website to show. Until you change
+them they are **marked placeholders** ("[Placeholder] …", or an address ending in `placeholder@example.com`), and the
+page shows a red note listing every one still to replace.
+
+| Setting | Standard value | Where it shows |
+|---|---|---|
+| Registered company name | [Placeholder] Registered company name | Footer of every page, Contact page |
+| Registered office address | [Placeholder] Registered office address | Footer, Contact page |
+| Branch offices | empty (not shown) | Footer, Contact page; one per line |
+| Registration numbers | [Placeholder] CIN and GSTIN | Footer |
+| Grievance Officer: name, designation, email, phone | placeholders | Complaints page; end of complaint emails |
+| Nodal Officer: name, designation, email, phone | placeholders | Complaints page |
+| Acknowledge complaints within (hours) | 48 | Complaints page, complaint emails, the staff queue's due dates (1 to 168). Counted in calendar hours, which is stricter than the 48 working hours in the Rules |
+| Resolve complaints within (days) | 30 | Same places (1 to 31) |
+| Tours kept off the public site | empty | Tours listed here (web addresses, one per line) disappear from the home page, the tour list and their tour page, and cannot be quoted or booked; staff still see and edit them. Use it for test tours or a tour you want to pause |
+
+A new due time applies to complaints that arrive after the change; complaints already received keep their dates.
+
+First thing to do after deploying: fill **Contact email** and **Contact phone**; before the public launch, replace
+every placeholder (the red note disappears when none is left) and have counsel approve the legal pages (8.11).
+
+### 8.11 Legal and help pages (Admin writes, a second person publishes)
+
+The footer of every page links to nine pages: About us, How booking works, Help and FAQs, Terms of use, Booking
+conditions, Cancellation and refund policy, Privacy notice, Direct selling disclosures and Accessibility (at `/about`,
+`/how-it-works`, `/help`, `/terms`, `/booking-conditions`, `/cancellation-refund`, `/privacy`, `/direct-selling`,
+`/accessibility`). Until someone publishes a version, each shows the **standard text** of the release: the help pages
+describe how booking works today; the legal pages are clearly marked "[Placeholder]" drafts for you and counsel to
+replace. The page footnote says "Standard text" or "Version n · effective from …".
+
+1. Choose **Legal and help pages** in the staff menu (`/admin/pages`). Each page shows what the public sees now.
+2. Writer (Admin or Developer): open **Write a new version** (or **Edit draft**). Change the title and text and choose
+   **Effective from**. Text rules: a blank line between paragraphs; a line starting with `## ` is a heading; lines
+   starting with `- ` make a list. Press **Save draft** (you can come back and change it).
+3. Press **Submit for review**, with a note if useful. The draft is now locked.
+4. Reviewer (Owner, Independent approver or another Developer; never the person who wrote or submitted it): read the
+   version, write a note and press **Publish** or **Return**. A returned version stays in the history; write a new one.
+5. The public sees the newest published version whose effective date has come (India time). A version with a future
+   date waits and switches on by itself on that day. Published versions are never changed or deleted; the **History**
+   lists every version with who wrote, published or returned it. Every step is in the audit log.
+
+### 8.12 Complaints (Support)
+
+Anyone can complain at `/grievance` (footer link "Complaints (Grievance Officer)"). The page names the Grievance and
+Nodal Officers and the time limits. The person gets a ticket number at once (for example `G-7KQ2M9X`) and an email with
+it, and follows the complaint at `/grievance/track` with the ticket and the same email address.
+
+1. Choose **Complaints** in the staff menu (`/admin/grievances`). Open complaints come first, the soonest due first.
+   Each shows the ticket, the subject, the dates it must be acknowledged and resolved by, the person's contact details,
+   any booking reference and their message. Red labels show **Acknowledgement overdue** or **Resolution overdue**.
+2. Write a note to the customer and press **Acknowledge** (needs `cases.update`). The note is emailed to them and
+   shows on their tracking page.
+3. When it is settled, write what was done and press **Resolve** (needs `cases.close`). A resolved complaint cannot be
+   changed again.
+
+Who: the Support role holds all three steps; Compliance and Auditor can read the queue; the Developer can do
+everything. Complaint emails go through the same outbox as booking emails (8.9), so in sandbox mode they are written
+but not sent. They are sent even when the booking option "Email the customer about their booking" is off.
 
 ---
 
@@ -753,7 +812,8 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | Member enrolment, referral links, attribution | Not built | 4 |
 | Commission plans, earnings, adjustments | Not built | 5 |
 | Payouts, ledger, finance, Freelancer fees | Not built | 6 |
-| Support, grievances, compliance cases | Not built | 3 to 6 |
+| Support cases and compliance cases (other than public complaints, 8.12) | Not built | 3 to 6 |
+| Member Program pages, Verify a Member, delisted list, Freelance work page | Not built (website plan W3; "Partner with us" in menu and footer, owner 14 Dec) | 4 to 5 |
 | Off-server backups, restore rehearsals, staging site | Not built | 1 follow-up / 6 |
 
 ---
@@ -834,10 +894,10 @@ Pages:
 
 | Page | Who |
 |---|---|
-| `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>` | Everyone |
+| `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>`, `/contact`, `/grievance`, `/grievance/track`, `/about`, `/how-it-works`, `/help`, `/terms`, `/booking-conditions`, `/cancellation-refund`, `/privacy`, `/direct-selling`, `/accessibility` | Everyone |
 | `/sign-in`, `/register`, `/customer` | Customers |
 | `/member/sign-in`, `/member` | Members |
-| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/audit` | Owner, Developer and office staff |
+| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/pages`, `/admin/grievances`, `/admin/audit` | Owner, Developer and office staff |
 | `/developer/sign-in`, `/developer` | Developer |
 | `/dashboard`, `/account`, `/account/password` | Anyone signed in |
 

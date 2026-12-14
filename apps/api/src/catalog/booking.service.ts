@@ -20,6 +20,7 @@ import { DatabaseService } from '../db/database.service';
 import type { Principal } from '../identity/identity.service';
 import { inScope } from '../identity/policy';
 import { NotifyService } from '../notify/notify.service';
+import { loadSiteSettings } from '../site/site.service';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
@@ -65,6 +66,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       [d.package_id],
     );
     if (!ver.rows[0]) throw new GoneException('This tour is not on sale.');
+    if ((await loadSiteSettings(this.db.pool)).hidden_tours.includes(ver.rows[0].code)) throw new GoneException('This tour is not on sale.');
     const v = toVersion(ver.rows[0]);
 
     const { adults, childrenBed, childrenNoBed, infants, rooms } = req;

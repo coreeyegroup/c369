@@ -232,6 +232,9 @@ export const PERMISSION_CATALOGUE = [
   { code: 'audit.export', module: 'Audit log', phase: 1, label: 'Export the audit log' },
   { code: 'system.status.read', module: 'System and settings', phase: 1, label: 'View system status and releases' },
   { code: 'system.settings.configure', module: 'System and settings', phase: 1, label: 'Change technical settings' },
+  // Website pages (0.10.0, DEC-20): legal and help pages are versioned; a second person publishes
+  { code: 'site.pages.edit', module: 'Website pages', phase: 2, label: 'Draft website pages (legal, help, about)' },
+  { code: 'site.pages.publish', module: 'Website pages', phase: 2, label: 'Publish or return website pages (not your own draft)' },
   // Members (phase 2–4)
   { code: 'members.profile.read', module: 'Members', phase: 4, label: 'View Member profiles' },
   { code: 'members.profile.update', module: 'Members', phase: 4, label: 'Edit Member profiles' },
@@ -768,6 +771,25 @@ export const SITE_SETTING_SCHEMAS = {
   /** Tour web addresses to feature first, in order; empty = the tours with the soonest departures. */
   featured_tours: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/)).max(24),
   featured_count: z.number().int().min(0).max(24),
+  /** Tours kept off the public site (list, home page, tour page and booking), e.g. test tours; staff still see them. */
+  hidden_tours: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/)).max(200),
+  // Legal identity (0.10.0, DEC-20). Shown in the footer and on the contact, grievance and disclosure pages, as the
+  // Consumer Protection (Direct Selling) Rules, 2021 require. Defaults are marked placeholders until the owner sets them.
+  legal_name: text(160).min(2),
+  registered_office: text(400),
+  branch_offices: text(1000),
+  registration_numbers: text(400),
+  grievance_officer_name: text(120),
+  grievance_officer_designation: text(120),
+  grievance_officer_email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(254)]),
+  grievance_officer_phone: text(30),
+  nodal_officer_name: text(120),
+  nodal_officer_designation: text(120),
+  nodal_officer_email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(254)]),
+  nodal_officer_phone: text(30),
+  /** Complaint timers: acknowledge within this many hours, resolve within this many days (Rules: 48 working hours, one month). */
+  grievance_ack_hours: z.number().int().min(1).max(168),
+  grievance_resolve_days: z.number().int().min(1).max(31),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -783,7 +805,27 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   address: '',
   featured_tours: [],
   featured_count: 6,
+  hidden_tours: [],
+  legal_name: '[Placeholder] Registered company name',
+  registered_office: '[Placeholder] Registered office address',
+  branch_offices: '',
+  registration_numbers: '[Placeholder] CIN and GSTIN',
+  grievance_officer_name: '[Placeholder] Grievance Officer name',
+  grievance_officer_designation: '[Placeholder] Designation',
+  grievance_officer_email: 'grievance.placeholder@example.com',
+  grievance_officer_phone: '[Placeholder] phone',
+  nodal_officer_name: '[Placeholder] Nodal Officer name',
+  nodal_officer_designation: '[Placeholder] Designation',
+  nodal_officer_email: 'nodal.placeholder@example.com',
+  nodal_officer_phone: '[Placeholder] phone',
+  grievance_ack_hours: 48,
+  grievance_resolve_days: 30,
 };
+/** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
+export const PLACEHOLDER_MARK = '[Placeholder]';
+const isPlaceholderValue = (v: unknown) => typeof v === 'string' && (v.includes(PLACEHOLDER_MARK) || v.endsWith('.placeholder@example.com'));
+/** Settings that still hold a placeholder value, in form order. */
+export const placeholderKeys = (s: SiteSettings): SiteSettingKey[] => SITE_SETTING_KEYS.filter((k) => isPlaceholderValue(s[k]));
 export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   brand_name: 'Business name',
   tagline: 'Tagline (under the name on the home page)',
@@ -795,5 +837,135 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   address: 'Office address',
   featured_tours: 'Featured tours (web addresses, one per line, in order)',
   featured_count: 'How many tours the home page shows',
+  hidden_tours: 'Tours kept off the public site (web addresses, one per line; for example test tours)',
+  legal_name: 'Registered company name',
+  registered_office: 'Registered office address',
+  branch_offices: 'Branch offices (one per line; empty if none)',
+  registration_numbers: 'Registration numbers (CIN, GSTIN and others)',
+  grievance_officer_name: 'Grievance Officer: name',
+  grievance_officer_designation: 'Grievance Officer: designation',
+  grievance_officer_email: 'Grievance Officer: email',
+  grievance_officer_phone: 'Grievance Officer: phone',
+  nodal_officer_name: 'Nodal Officer: name',
+  nodal_officer_designation: 'Nodal Officer: designation',
+  nodal_officer_email: 'Nodal Officer: email',
+  nodal_officer_phone: 'Nodal Officer: phone',
+  grievance_ack_hours: 'Acknowledge complaints within (hours)',
+  grievance_resolve_days: 'Resolve complaints within (days)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
+
+
+/* ---------- Website pages (0.10.0, DEC-20): versioned legal, help and about pages, published by a second person. ---------- */
+
+export const SITE_PAGES = [
+  { slug: 'about', title: 'About us', legal: false },
+  { slug: 'how-it-works', title: 'How booking works', legal: false },
+  { slug: 'help', title: 'Help and FAQs', legal: false },
+  { slug: 'terms', title: 'Terms of use', legal: true },
+  { slug: 'booking-conditions', title: 'Booking conditions', legal: true },
+  { slug: 'cancellation-refund', title: 'Cancellation and refund policy', legal: true },
+  { slug: 'privacy', title: 'Privacy notice', legal: true },
+  { slug: 'direct-selling', title: 'Direct selling disclosures', legal: true },
+  { slug: 'accessibility', title: 'Accessibility', legal: false },
+] as const;
+export type SitePageSlug = (typeof SITE_PAGES)[number]['slug'];
+export const SITE_PAGE_SLUGS = SITE_PAGES.map((p) => p.slug) as SitePageSlug[];
+export const isSitePageSlug = (s: string): s is SitePageSlug => (SITE_PAGE_SLUGS as string[]).includes(s);
+
+const ISO_DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+export const PageDraftSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  /** Plain text: blank line between paragraphs, "## " starts a heading, "- " starts a list item. No HTML. */
+  body: z.string().trim().min(10).max(40_000),
+  effectiveDate: ISO_DAY,
+});
+export const PageSubmitSchema = z.object({ note: z.string().trim().max(500).default('') });
+export const PageDecisionSchema = z.object({ approve: z.boolean(), note: z.string().trim().max(500).default('') });
+
+export const PAGE_STATUSES = ['draft', 'submitted', 'published', 'returned'] as const;
+export const PageVersionSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  versionNo: z.number().int(),
+  title: z.string(),
+  body: z.string(),
+  effectiveDate: z.string(),
+  status: z.enum(PAGE_STATUSES),
+  editedBy: z.string().nullable(),
+  editedById: z.string().nullable(),
+  submittedBy: z.string().nullable(),
+  submittedById: z.string().nullable(),
+  submitNote: z.string(),
+  decidedBy: z.string().nullable(),
+  decisionNote: z.string(),
+  updatedAt: z.string(),
+  decidedAt: z.string().nullable(),
+});
+export type PageVersion = z.infer<typeof PageVersionSchema>;
+export const SitePagePublicSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  body: z.string(),
+  /** 0 = the standard text built into this release (nothing published yet). */
+  versionNo: z.number().int(),
+  effectiveDate: z.string().nullable(),
+});
+export type SitePagePublic = z.infer<typeof SitePagePublicSchema>;
+export const SitePageAdminSchema = z.object({
+  slug: z.string(),
+  live: SitePagePublicSchema,
+  versions: z.array(PageVersionSchema),
+});
+export type SitePageAdmin = z.infer<typeof SitePageAdminSchema>;
+
+/* ---------- Grievances (0.10.0, DEC-20): complaint ticket, acknowledgement and resolution timers. ---------- */
+
+export const GRIEVANCE_CATEGORIES = ['booking', 'payment_refund', 'tour_experience', 'member_or_seller', 'privacy', 'website', 'other'] as const;
+export type GrievanceCategory = (typeof GRIEVANCE_CATEGORIES)[number];
+export const GRIEVANCE_CATEGORY_WORDS: Record<GrievanceCategory, string> = {
+  booking: 'A booking',
+  payment_refund: 'A payment or refund',
+  tour_experience: 'Something on a tour',
+  member_or_seller: 'A Member or seller',
+  privacy: 'My personal data',
+  website: 'This website',
+  other: 'Something else',
+};
+export const GRIEVANCE_STATUSES = ['received', 'acknowledged', 'resolved'] as const;
+export type GrievanceStatus = (typeof GRIEVANCE_STATUSES)[number];
+export const GRIEVANCE_STATUS_WORDS: Record<GrievanceStatus, string> = { received: 'Received', acknowledged: 'Being looked into', resolved: 'Resolved' };
+
+export const GrievanceCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email().max(254),
+  phone: z.string().trim().max(30).default(''),
+  category: z.enum(GRIEVANCE_CATEGORIES),
+  bookingReference: z.string().trim().toUpperCase().max(20).default(''),
+  message: z.string().trim().min(10).max(4000),
+});
+export const GrievanceLookupSchema = z.object({ ticket: z.string().trim().toUpperCase().min(5).max(20), email: z.string().trim().toLowerCase().email().max(254) });
+export const GrievanceActionSchema = z.object({ note: z.string().trim().min(3).max(2000) });
+
+export const GrievanceUpdateSchema = z.object({ at: z.string(), status: z.enum(GRIEVANCE_STATUSES), text: z.string() });
+export const GrievancePublicSchema = z.object({
+  ticket: z.string(),
+  category: z.enum(GRIEVANCE_CATEGORIES),
+  status: z.enum(GRIEVANCE_STATUSES),
+  createdAt: z.string(),
+  ackDueAt: z.string(),
+  resolveDueAt: z.string(),
+  updates: z.array(GrievanceUpdateSchema),
+});
+export type GrievancePublic = z.infer<typeof GrievancePublicSchema>;
+export const GrievanceStaffSchema = GrievancePublicSchema.extend({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  bookingReference: z.string(),
+  message: z.string(),
+  ackOverdue: z.boolean(),
+  resolveOverdue: z.boolean(),
+});
+export type GrievanceStaff = z.infer<typeof GrievanceStaffSchema>;
