@@ -790,6 +790,10 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 
 /* ---------- Public website texts (0.9.0, DEC-19). Each is a setting with a standard default. ---------- */
 
+/** How the signature effects move (0.14.0, DEC-24). */
+export const FX_SPEEDS = ['still', 'calm', 'lively'] as const;
+export const FX_SPEED_LABELS: Record<(typeof FX_SPEEDS)[number], string> = { still: 'Still (drawn, not moving)', calm: 'Calm', lively: 'Lively' };
+
 /** Orders for the public tour list (0.13.0, DEC-23): staff picks, soonest departure, price, length. */
 export const TOUR_SORTS = ['recommended', 'soonest', 'price_low', 'price_high', 'shortest', 'longest'] as const;
 export type TourSort = (typeof TOUR_SORTS)[number];
@@ -860,6 +864,20 @@ export const SITE_SETTING_SCHEMAS = {
   low_seats_alert: z.number().int().min(0).max(50),
   /** What happens after a booking request, one step per line; shown on the booking page. Empty = hidden. */
   next_steps: z.array(z.string().trim().min(3).max(200)).max(6),
+  // Signature effects (0.14.0, DEC-24): the "connected universe" metaphor. Each can be switched off; motion obeys the
+  // visitor's reduced-motion setting whatever is chosen here.
+  /** Slowly turning globe of light points with arcs between them, in the home page banner. */
+  fx_globe: z.boolean(),
+  /** Drifting constellation of connected points behind the dark "Our promise" band. */
+  fx_field: z.boolean(),
+  /** Sections rise gently into view as the visitor scrolls. */
+  fx_reveal: z.boolean(),
+  /** The 3-6-9 emblem (three rings joined by 3, 6 and 9 points) in section headings, the meaning section and the footer. */
+  fx_motif: z.boolean(),
+  /** How the effects move: still (drawn, not moving), calm (default) or lively. */
+  fx_speed: z.enum(FX_SPEEDS),
+  /** "The meaning of 369" on the home page, one line per ring as "Title | text"; empty = hidden. */
+  brand_meaning: z.array(z.string().trim().min(3).max(200)).max(3),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -918,6 +936,16 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'We confirm your booking by email or phone during office hours.',
     'Payment opens once your booking is confirmed. Nothing is charged before that.',
   ],
+  fx_globe: true,
+  fx_field: true,
+  fx_reveal: true,
+  fx_motif: true,
+  fx_speed: 'calm',
+  brand_meaning: [
+    'Three | You, the operator who runs your trip and our tour desk: three hands joined on every journey',
+    'Six | Choose, price, hold, confirm, pay and travel: six clear steps from first look to the journey home',
+    'Nine | One full circle: we stay connected with you before, during and after the trip',
+  ],
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -963,6 +991,12 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   budget_steps: 'Tour list: budget choices in rupees per person (one per line, lowest first; empty = no budget filter)',
   low_seats_alert: 'Show "Only N seats left" at or below this many seats (0 = never)',
   next_steps: 'Booking page: what happens after a request (one step per line; empty = hidden)',
+  fx_globe: 'Effects: turning globe of connected light points in the home banner',
+  fx_field: 'Effects: drifting constellation behind the "Our promise" band',
+  fx_reveal: 'Effects: sections rise gently into view on scroll',
+  fx_motif: 'Effects: the 3-6-9 emblem in headings, the meaning section and the footer',
+  fx_speed: 'Effects: how they move',
+  brand_meaning: 'Home page "The meaning of 369" (three lines: Title | text; empty = hidden)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 

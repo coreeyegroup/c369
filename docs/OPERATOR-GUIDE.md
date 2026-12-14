@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.13.x)
+# Connect369 operator guide (v0.14.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site; 0.13.0 adds the booking-journey settings in 8.10 (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site; 0.13.0 adds the booking-journey settings in 8.10; 0.14.0 adds the effect settings there (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
@@ -735,6 +735,9 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Budget choices (0.13.0) | 15,000, 25,000, 50,000 and 1,00,000 rupees | The "Budget per person" filter on the tour list, one amount per line in whole rupees, lowest first; empty hides the filter. A tour matches when its "From" price is at or below the amount |
 | Low-seat alert (0.13.0) | 5 | "Only N seats left" on tour cards, the tour page and the booking panel when a departure has this many seats or fewer; 0 never shows it. It always uses the real count |
 | Steps after a request (0.13.0) | three lines: we check with the operator, we confirm by email or phone, payment opens after confirmation | "What happens next" on the booking page after a customer sends a request; empty hides it. Write only what the desk really does, for example the reply time you can keep |
+| Effects: globe, constellation, reveal, 3-6-9 emblem (0.14.0) | Yes, each | The turning globe in the home banner, the drifting points behind "Our promise", sections rising into view, and the emblem in headings, the footer and "The meaning of 369". Choose No to switch one off. Visitors who ask their device for reduced motion never see motion |
+| Effects: how they move (0.14.0) | Calm | Still (drawn, not moving), Calm or Lively |
+| The meaning of 369 (0.14.0) | Three, Six, Nine with a line each | The dark section after the reasons to book; three lines as `Title \| text`; empty hides it. Rewrite them in your own words |
 | Custom trip invitation | Tell us where, when and who is travelling… | The "Want something made for you?" box with a **Plan a custom trip** button (Contact page) and, when a WhatsApp number is set, **WhatsApp the tour desk**; empty hides it |
 
 From 0.10.0 the same page holds the company details the law asks a direct-selling website to show. Until you change

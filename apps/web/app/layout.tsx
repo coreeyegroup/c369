@@ -2,7 +2,9 @@
  * Site frame for every page (0.11.0 redesign, DEC-21): a slim bar with the tour desk's hours and numbers and the help
  * links, the main header (brand, browse links, sign-in or account), and the footer with help and legal links and the
  * registered company details (0.10.0). On phones the browse links fold into a menu button that works without script.
- * Fonts are served from this site (packaged with the app), never from a third-party font service.
+ * Fonts are served from this site (packaged with the app), never from a third-party font service. 0.14.0 (DEC-24):
+ * the scroll reveal joins every page while the Website setting fx_reveal is on; the body carries fx_speed so CSS
+ * motion (the emblem) obeys "still" and "lively" too.
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the header beyond
  * the menu (owner, 14 Dec 2026: "Partner with us" in the menu and footer only, once those pages exist).
  */
@@ -10,6 +12,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/cormorant-garamond';
+import { Reveal } from '../components/Reveal';
 import { BrandName } from '../components/BrandName';
 import { SiteFooter } from '../components/SiteFooter';
 import { currentAccount, siteSettings } from '../lib/session';
@@ -39,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [account, site] = await Promise.all([currentAccount(), siteSettings()]);
   return (
     <html lang="en-IN">
-      <body>
+      <body data-fx-speed={site.fx_speed}>
         <a className="skip" href="#content">
           Skip to content
         </a>
@@ -116,6 +119,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <div id="content">{children}</div>
         <SiteFooter site={site} signedIn={!!account} />
+        {site.fx_reveal && <Reveal />}
       </body>
     </html>
   );
