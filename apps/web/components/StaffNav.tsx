@@ -1,0 +1,45 @@
+/**
+ * Staff menu shown on every staff page (0.8.0, gap review item 16): one link per staff area the person can use,
+ * chosen by permission (DEC-15), so nobody sees a link that leads to an empty or refused page.
+ * Must never: decide access. The API and the page guards decide; this only chooses which links to show.
+ */
+import Link from 'next/link';
+import type { Account } from '@c369/contracts';
+
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'system';
+
+interface Item {
+  id: StaffArea;
+  label: string;
+  href: string;
+  show: (can: string[], roles: string[]) => boolean;
+}
+
+const has = (can: string[], ...codes: string[]) => codes.some((c) => can.includes(c));
+
+/** The staff areas, in menu order, with the permission that opens each (the same the page guard checks). */
+export const STAFF_AREAS: Item[] = [
+  { id: 'overview', label: 'Overview', href: '/admin', show: () => true },
+  { id: 'tours', label: 'Tours', href: '/admin/tours', show: (c) => has(c, 'catalog.read', 'catalog.tours.update', 'catalog.publish') },
+  { id: 'bookings', label: 'Bookings', href: '/admin/bookings', show: (c) => has(c, 'bookings.read') },
+  { id: 'accounts', label: 'Accounts', href: '/admin/accounts', show: (c) => has(c, 'access.users.read') },
+  { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
+  { id: 'audit', label: 'Audit log', href: '/admin/audit', show: (c) => has(c, 'audit.read') },
+  { id: 'system', label: 'System', href: '/developer', show: (_c, r) => r.includes('developer') },
+];
+
+export function staffAreas(account: Account): Item[] {
+  return STAFF_AREAS.filter((a) => a.show(account.permissions ?? [], account.roles));
+}
+
+export function StaffNav({ account, current }: { account: Account; current: StaffArea }) {
+  return (
+    <nav className="tabs staff" aria-label="Staff menu">
+      {staffAreas(account).map((a) => (
+        <Link key={a.id} href={a.href} aria-current={a.id === current ? 'page' : undefined}>
+          {a.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

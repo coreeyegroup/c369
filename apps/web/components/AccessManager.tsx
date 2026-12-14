@@ -195,7 +195,7 @@ export function AccessManager({
         </p>
       )}
       {done && (
-        <p role="status" className="banner">
+        <p role="status" className="banner success">
           {done}
         </p>
       )}

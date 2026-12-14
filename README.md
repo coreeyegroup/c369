@@ -34,7 +34,7 @@ as in `.env.example`), `npm run smoke` (against running services), `npm run rele
 
 ## Server
 
-Runbook: `docs/DEPLOY.md`. Update the live site:
+Operator guide (step by step, for the owner and staff): `docs/OPERATOR-GUIDE.md`. Runbook: `docs/DEPLOY.md`. Update the live site:
 
 ```
 cd ~/c369 && git switch main && git pull --ff-only origin main && bash scripts/server-deploy.sh

@@ -20,6 +20,13 @@ function paise(s: FormDataEntryValue | null): number | null {
   const [r, p = ''] = t.split('.');
   return Number(r) * 100 + Number(p.padEnd(2, '0'));
 }
+/** Like paise, but a leading minus is allowed (a per-departure discount). */
+function signedPaise(s: FormDataEntryValue | null): number | null {
+  const t = String(s ?? '').replace(/[₹,\s]/g, '');
+  const neg = t.startsWith('-');
+  const v = paise(neg ? t.slice(1) : t);
+  return v === null ? null : neg ? -v : v;
+}
 const toRupees = (p: number | null) => (p === null ? '' : String(p / 100));
 const lines = (s: FormDataEntryValue | null) =>
   String(s ?? '')
@@ -247,18 +254,25 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
             {error}
           </p>
         )}
-        {done && <p role="status">{done}</p>}
+        {done && (
+          <p role="status" className="banner success">
+            {done}
+          </p>
+        )}
       </div>
       {tours.length === 0 && <p className="empty">No tours yet.{canEdit ? ' Create the first one below.' : ''}</p>}
       {tours.map((t) => {
         const pub = t.published;
         const open = t.open;
-        const name = (open ?? pub)?.title ?? t.code;
+        const returned = open ? null : t.returned;
+        const name = (open ?? pub ?? returned)?.title ?? t.code;
+        const nextNo = Math.max(pub?.versionNo ?? 0, returned?.versionNo ?? 0, open?.versionNo ?? 0) + 1;
         return (
           <details key={t.id} className="tour">
             <summary>
               <strong>{name}</strong> <span className="muted">/tours/{t.code}</span> <span className={`tag${pub ? ' live' : ''}`}>{pub ? `On sale · v${pub.versionNo}` : 'Not on sale'}</span>{' '}
               {open && <span className="tag">{open.status === 'submitted' ? `v${open.versionNo} waiting for review` : `v${open.versionNo} draft`}</span>}
+              {returned && <span className="tag">v{returned.versionNo} sent back</span>}
             </summary>
             {pub && (
               <p className="note">
@@ -300,10 +314,15 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
                 )}
               </form>
             )}
+            {returned && (
+              <p className="banner" data-testid="sent-back">
+                Version {returned.versionNo} was sent back{returned.decisionNote ? `: “${returned.decisionNote}”` : '.'} The form below starts from it; save to make v{nextNo}, then submit again.
+              </p>
+            )}
             {canEdit && open?.status !== 'submitted' && (
               <form className="form" onSubmit={guard(async (f) => void (await run('PUT', `/api/admin/tours/${t.id}/draft`, readDraft(f), 'Draft saved.')))}>
-                <h3>{open ? `Edit draft v${open.versionNo}` : `Start v${(pub?.versionNo ?? 0) + 1} (copy of what is on sale)`}</h3>
-                <DraftFields v={open ?? pub} />
+                <h3>{open ? `Edit draft v${open.versionNo}` : returned ? `Start v${nextNo} (copy of the version sent back)` : `Start v${nextNo} (copy of what is on sale)`}</h3>
+                <DraftFields v={open ?? returned ?? pub} />
                 <button type="submit" disabled={busy}>
                   Save draft
                 </button>
@@ -405,8 +424,9 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
                       endDate: f.get('endDate'),
                       seatsTotal: Number(f.get('seatsTotal')),
                       roomsTotal: Number(f.get('roomsTotal')),
-                      supplement: paise(f.get('supplement')) ?? 0,
+                      supplement: signedPaise(f.get('supplement')) ?? 0,
                       allotment: f.get('allotment'),
+                      allowDuplicate: f.get('allowDuplicate') === 'on',
                     },
                     'Departure added.',
                   );
@@ -430,7 +450,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
                   <input name="roomsTotal" type="number" min={0} required defaultValue={10} className="tiny" />
                 </label>
                 <label>
-                  Supplement ₹ per person
+                  Supplement ₹ per person <small>minus for a discount</small>
                   <input name="supplement" inputMode="decimal" placeholder="0" className="tiny" />
                 </label>
                 <label>
@@ -439,6 +459,9 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
                     <option value="confirmed">Confirmed</option>
                     <option value="on_request">On request</option>
                   </select>
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="allowDuplicate" /> Add even if these dates exist
                 </label>
                 <button type="submit" disabled={busy}>
                   Add departure
@@ -456,8 +479,12 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
           <form
             className="form"
             onSubmit={guard(async (f, form) => {
-              const ok = await run('POST', '/api/admin/tours', { code: f.get('code'), draft: readDraft(f) }, 'Tour created as a draft.');
-              if (ok) form.reset();
+              const ok = await run('POST', '/api/admin/tours', { code: f.get('code'), draft: readDraft(f) }, `Tour created as a draft. Open “${f.get('title')}” above to add departures and submit it.`);
+              if (ok) {
+                form.reset();
+                const box = form.closest('details');
+                if (box) box.open = false;
+              }
             })}
           >
             <label>

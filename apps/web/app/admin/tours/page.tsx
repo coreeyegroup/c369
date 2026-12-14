@@ -2,9 +2,9 @@
  * Staff tour catalogue page (Phase 2). Opens for anyone whose permissions include the catalogue; the API decides
  * every action. Must never: be the only check on who may publish.
  */
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TourManager } from '../../../components/TourManager';
+import { StaffNav } from '../../../components/StaffNav';
 import { requireAccount } from '../../../lib/guard';
 import { adminTours } from '../../../lib/session';
 
@@ -18,9 +18,7 @@ export default async function ToursAdmin() {
   const tours = await adminTours();
   return (
     <main className="dash">
-      <p>
-        <Link href="/admin">← Admin dashboard</Link> · <Link href="/admin/bookings">Booking desk</Link>
-      </p>
+      <StaffNav account={account} current="tours" />
       <h1>Tour catalogue</h1>
       <p>Draft a tour, submit it, and a second person with the publish permission puts it on sale. Prices and policies are versioned: bookings keep the version they were made on.</p>
       {tours === null ? (

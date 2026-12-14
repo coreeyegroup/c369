@@ -1,0 +1,700 @@
+# Connect369 operator guide (v0.8.x)
+
+This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
+explains every step in order, what each command or button does, what you should see, how to check it worked, and
+what to do when it does not.
+
+Everything here was checked against the code at v0.8.0 and walked through in a browser on a fresh copy of the app
+(14 Dec 2026): staff accounts were created, a tour was drafted, published by a second person, booked by a guest and
+confirmed at the booking desk. Where something is not built yet, the guide says so plainly (section 10).
+
+Contents
+
+1. How Connect369 is put together (read once)
+2. Server: first-time setup
+3. Server: every update (deploy), checking, rolling back
+4. Your first sign-in and the Developer account
+5. Creating staff accounts and giving roles
+6. Two-step sign-in (authenticator app)
+7. Permission sets, approvals, Owner and access settings
+8. Tours: from draft to on sale to confirmed booking
+9. Members and Customers
+10. What is not built yet
+11. Troubleshooting
+12. Quick reference (all commands, pages and roles)
+
+---
+
+## 1. How Connect369 is put together
+
+| Part | What it is | Where it lives on the server |
+|---|---|---|
+| Website | The pages people see (Next.js) | service `c369-web`, port 3100 on the server only |
+| API | The business rules and the database access (NestJS) | service `c369-api`, port 4100 on the server only |
+| Database | PostgreSQL database `c369` | service `postgresql` |
+| Caddy | Puts the site on `https://c369.coreeye.in` with a free certificate | service `caddy`, `/etc/caddy/Caddyfile` |
+| Code | A copy of the GitHub repository | `~/c369` (user `coreeye`) |
+| Releases | One folder per deployed version; `current` points to the live one | `/opt/c369/releases/`, `/opt/c369/current` |
+| Settings | Domain, ports, environment | `/etc/c369/c369.env` |
+| Secrets | Database password and `DATA_KEY` (encrypts two-step secrets) | `/etc/c369/secrets.env` |
+| Backups | A database backup before every deploy (newest 14 kept) | `/var/backups/c369/` |
+
+Three rules that explain most of what you will see:
+
+- **Two people for every important change.** A tour version is published by someone other than the person who
+  submitted it. A permission set or an access request is approved by someone other than the person who asked. Nobody
+  can change their own roles or status. For the pilot you need **at least two staff accounts**, used by two people.
+- **A reason for every change.** Most staff buttons ask for a reason or note. It is saved in the audit log
+  (staff menu, "Audit log").
+- **The website never needs an account to browse or book.** Customers can book as guests. Members sign in on their
+  own page. Staff sign in on the staff page.
+
+---
+
+## 2. Server: first-time setup
+
+Do this once on the Ubuntu server `core-node`, signed in over SSH as `coreeye` (not root). The scripts ask for your
+sudo password when they need it. Every script is safe to run again: if a step is already done, it is skipped.
+
+### Step 2.1 Point the domain at the server
+
+In your DNS provider, create an **A record** for `c369.coreeye.in` pointing to the server's public IP address. If the
+domain goes through Cloudflare, set SSL mode to **Full (strict)**.
+
+Check: on your own computer run `ping c369.coreeye.in`; it should show the server's IP. DNS can take a few minutes.
+
+### Step 2.2 Get the code
+
+```
+cd ~
+git clone https://github.com/coreeyegroup/c369.git   # only if ~/c369 does not exist yet
+cd ~/c369 && git fetch origin && git switch main && git pull --ff-only origin main
+```
+
+What it does: downloads the latest approved code (`main`). Expected: `Already up to date.` or a list of changed files.
+
+### Step 2.3 Install everything the app needs
+
+```
+bash scripts/server-install.sh
+```
+
+What it does, in order (each line of output starts with `==>` for a step, ` OK` for success, `WARN` for something
+to note, `ERROR` when it stopped):
+
+1. Installs missing base packages (curl, git, PostgreSQL if no database server exists yet). Packages already
+   installed are left alone.
+2. Installs Caddy from Caddy's official repository if it is not installed.
+3. Creates the system user `c369` and the folders `/opt/c369`, `/etc/c369`, `/var/backups/c369`.
+4. Installs the Node.js version pinned in `.node-version` into `/opt/c369/toolchain` (separate from any other Node).
+5. Writes `/etc/c369/c369.env` (domain, ports). Existing values are kept.
+6. Creates the PostgreSQL user and database `c369` with a generated password saved in `/etc/c369/secrets.env`.
+7. Firewall: never switched on unless you ask (see options below). If ufw is already on, ports 80 and 443 are opened.
+8. Installs the `c369-api` and `c369-web` services and adds the c369 block to Caddy (other sites are not touched).
+
+Expected last line: `==> Install complete. Next: bash scripts/server-deploy.sh`
+
+Options (first run only; type them before `bash`):
+
+| Option | Default | Use it when |
+|---|---|---|
+| `C369_DOMAIN=…` | `c369.coreeye.in` | You use another domain |
+| `C369_API_PORT=…` / `C369_WEB_PORT=…` | 4100 / 3100 | Another program already uses those ports |
+| `C369_DB_NAME=…` | `c369` | You want another database name |
+| `C369_ENABLE_FIREWALL=1` | off | You want ufw switched on with SSH, 80 and 443 open (leave off if other services need other ports) |
+
+Example: `C369_API_PORT=4110 C369_WEB_PORT=3110 bash scripts/server-install.sh`
+
+If it fails: read the `ERROR` line. Common ones are in section 11. Fix the cause and run the same command again.
+
+### Step 2.4 First deploy
+
+```
+bash scripts/server-deploy.sh
+```
+
+This is the same command as every update; section 3 explains each step. Expected last lines:
+
+```
+ OK v0.7.0 (abc1234) is live
+ OK https://c369.coreeye.in serves v0.7.0
+==> Done. Rollback if needed: bash scripts/server-rollback.sh
+```
+
+If the last check says `did not answer correctly yet (DNS, certificate or proxy)`, the app itself is running; the
+public address is not ready. Wait a few minutes for DNS and the certificate, then run `bash scripts/server-status.sh`.
+
+### Step 2.5 Back up the secrets file
+
+Copy `/etc/c369/secrets.env` somewhere safe off the server (a password manager is fine). Without `DATA_KEY`,
+two-step sign-in has to be reset for every account that uses it.
+
+```
+sudo cat /etc/c369/secrets.env
+```
+
+Then go to section 4 to create the first account.
+
+---
+
+## 3. Server: every update, checking, rolling back
+
+### 3.1 Deploy an update
+
+When a new version is merged on GitHub (the pull request title starts with its version, for example `0.7.1: …`):
+
+```
+cd ~/c369 && git switch main && git pull --ff-only origin main && bash scripts/server-deploy.sh
+```
+
+What each part does:
+
+| Part | What it does |
+|---|---|
+| `cd ~/c369` | Go to the code folder |
+| `git switch main` | Make sure you are on the approved branch |
+| `git pull --ff-only origin main` | Download the newest approved code; refuses if the folder was edited by hand |
+| `bash scripts/server-deploy.sh` | Build, back up, migrate, switch, check (below) |
+
+What the deploy does, in order. The live site keeps running until step 5.
+
+1. Refuses to run if files in `~/c369` were edited by hand (`ERROR This checkout has local changes…`).
+2. If this exact version is already live and healthy it says `is already live` and stops.
+3. Builds a new release folder in `/opt/c369/releases/<date>-v<version>-<commit>` (`OK Built …`). If the build fails:
+   `ERROR Build failed. Nothing changed on the live site.`
+4. Backs up the database (`OK Database backup /var/backups/c369/….dump`), then applies new database changes
+   (`[migrate] applying 0007_…` lines). If a migration fails it is undone and the old version keeps running.
+5. Switches `/opt/c369/current` to the new release and restarts the two services.
+6. Health check on the server. If it fails, it **switches back to the previous release by itself** and prints the
+   last log lines: `ERROR Deploy of v… failed and was rolled back.`
+7. Checks the public address `https://c369.coreeye.in`.
+8. Keeps the newest 3 releases and 14 backups, deletes older ones.
+
+Expected end: the three lines shown in step 2.4.
+
+Options: `bash scripts/server-deploy.sh --force` rebuilds and redeploys even if the version is already live (use it
+after changing `/etc/c369/c369.env`). If the release notes say a new install step was added, run
+`bash scripts/server-install.sh` first, then the deploy.
+
+### 3.2 Check that everything is healthy
+
+```
+bash scripts/server-status.sh
+```
+
+It only reads; it changes nothing. What a healthy result looks like:
+
+```
+==> Live release: /opt/c369/releases/20261214-…-v0.7.0-abc1234
+==> Services
+    c369-api     active
+    c369-web     active
+    caddy        active
+    postgresql   active
+==> Health on this server
+    PASS  web /healthz     200 v0.7.0 production
+    PASS  web home page    200
+    PASS  api /api/health  200 v0.7.0 production
+    PASS  api /api/ready   200 db=true schema=0007_tour_booking
+==> Health through https://c369.coreeye.in
+    PASS  … (the same four lines)
+==> Latest backups
+==> Recent errors (journal)
+```
+
+Any `FAIL`, or a service that is not `active`, is a problem: see section 11. In the browser, the home page
+`https://c369.coreeye.in` also shows a "System status" table with green dots for Web, API, Database and Schema.
+
+Live logs (press Ctrl+C to stop watching): `sudo journalctl -u c369-api -u c369-web -f`
+
+### 3.3 Roll back to the previous version
+
+Use this when a new version misbehaves after a successful deploy.
+
+```
+bash scripts/server-rollback.sh --list     # shows kept releases; * marks the live one
+bash scripts/server-rollback.sh            # goes back one release
+bash scripts/server-rollback.sh <id>       # goes back to a specific one from --list
+```
+
+Expected: `OK Live: <release id>. The next 'server-deploy.sh' deploys the checked-out commit again.`
+
+A rollback changes the code only; the data stays. That is safe because database changes are always additive. Special
+cases for very old versions are listed in `docs/DEPLOY.md`, "Roll back".
+
+### 3.4 Restore the database from a backup
+
+Only when the data itself must go back (for example, a mistaken bulk change). It erases everything written after the
+backup was taken.
+
+```
+sudo systemctl stop c369-api c369-web
+sudo ls -1t /var/backups/c369/ | head                  # pick a file
+sudo -u c369 bash -c 'set -a; . /etc/c369/secrets.env; pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" "$1"' _ /var/backups/c369/<file>.dump
+sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
+```
+
+Backups are on the same server. Copying them to another place is planned (section 10).
+
+---
+
+## 4. Your first sign-in and the Developer account
+
+Accounts are created on the server with `scripts/server-admin.sh`, or later on the website by an administrator.
+
+### Step 4.1 Create the Developer account (the software super-administrator)
+
+```
+cd ~/c369
+bash scripts/server-admin.sh create admin.c369 "Developer" developer --set-password
+```
+
+It asks for a password twice (not shown while you type; at least 6 characters). Expected output:
+
+```
+Created admin.c369 with roles developer.
+The password must be changed at the first sign-in.
+```
+
+Without `--set-password` it makes a random password and prints it once (`Temporary password (shown once): …`).
+Either way the password is temporary: you choose a new one at first sign-in. Add `--no-forced-change` after
+`--set-password` to skip that.
+
+### Step 4.2 Create the business Owner account
+
+```
+bash scripts/server-admin.sh create owner@yourdomain.in "Owner Name" owner
+```
+
+Note the temporary password it prints. The Owner role can only be given from this command line or by a Developer.
+
+### Step 4.3 Sign in
+
+1. Open `https://c369.coreeye.in/developer/sign-in`.
+2. In **Member ID, mobile, email or user ID** type `admin.c369`. Type the password. Press **Sign in**.
+3. You land on **Set your own password**. Type the temporary password, your new password twice, press the button.
+4. You arrive at the **Developer dashboard**.
+
+Which sign-in page to use:
+
+| Who | Page | Lands on |
+|---|---|---|
+| Developer | `/developer/sign-in` | `/developer` |
+| Owner and office staff | `/admin/sign-in` ("Staff sign-in" in the footer) | `/admin` |
+| Member | `/member/sign-in` ("Member login" at the top) | `/member` |
+| Customer (optional account) | `/sign-in` ("Customer account" in the footer) | `/customer` |
+
+Each page only lets in accounts that belong there; otherwise it says "This account has no … access" and signs out.
+Five wrong passwords lock the account for 15 minutes. The top bar shows **Dashboards** (every dashboard you can open)
+and your name (your account page).
+
+### Step 4.4 The staff menu
+
+Every staff page has the same menu under its title. It only shows the areas your roles can open:
+
+| Menu item | Page | What is there |
+|---|---|---|
+| **Overview** | `/admin` | What needs your attention (for example "turn on two-step sign-in"), account counts, one card per area, and the panels planned for later phases |
+| **Tours** | `/admin/tours` | Tour catalogue: drafts, departures, review and publishing (section 8) |
+| **Bookings** | `/admin/bookings` | Booking desk, waitlist and booking options (section 8) |
+| **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
+| **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
+| **Audit log** | `/admin/audit` | The latest 100 changes with who, when and why, and the list of roles |
+| **System** | `/developer` | Developer only: versions, database, every dashboard |
+
+### Step 4.5 What the Developer can do
+
+From v0.8.0 the Developer holds **every control on every screen**: accounts, access, audit, tours, bookings and
+booking options, next to Admin and staff (owner's decision, DEC-18). Two limits stay, because they are legal and
+financial safety rules: a Developer never publishes a tour version they submitted themselves, and never holds the
+approving or releasing side of money, KYC or journal work it could also prepare (payout approval and release,
+refund approval, plan approval, adjustment approval, journal posting, KYC approval; these arrive in later phases and
+stay with the Owner and Independent approver). Approve, release and reveal permissions need two-step sign-in
+(section 6).
+
+---
+
+## 5. Creating staff accounts and giving roles
+
+You need the Developer or Admin role (or a permission set with "Create accounts" / "Give and remove built-in roles").
+
+### 5.1 On the website
+
+1. Sign in and choose **Accounts** in the staff menu (`/admin/accounts`).
+2. In **Accounts and roles**, fill **Reason for changes** first (for example `new booking desk staff, approved by
+   owner`). Every button below uses this reason.
+3. Scroll to **Create an account**. Fill **Name** and at least one of **Email**, **Mobile number**, **User ID**.
+   Tick the roles. Press **Create account**.
+4. A blue box shows the temporary password once. Give it to the person (in person or by phone, not by email if you
+   can avoid it), then press **I have handed it over**.
+5. The person signs in on their page and chooses their own password.
+
+On each account row you can:
+
+| Control | What it does |
+|---|---|
+| **Give role…** + **Give** | Adds a role |
+| **×** on a role chip | Removes that role |
+| **Disable** / **Enable** | Blocks or restores sign-in |
+| **Reset password** | Makes a new temporary password (shown once) and ends their sessions |
+| **Turn off two-step** | For a lost phone (shown only when two-step is on) |
+
+Use **Find** to search all accounts by part of an email, name or a role (for example `member`).
+
+Limits that are on purpose: nobody can change their own account; only a Developer can give or remove Admin,
+Developer or Owner, or change those accounts; the last active Admin or Developer cannot be removed or disabled.
+
+### 5.2 On the server (same results, useful when locked out)
+
+```
+bash scripts/server-admin.sh list                                   # all accounts, Member ID, status, 2-step, roles
+bash scripts/server-admin.sh create ravi@yourdomain.in "Ravi" booking_operator
+bash scripts/server-admin.sh grant <login> independent_approver
+bash scripts/server-admin.sh revoke <login> independent_approver
+bash scripts/server-admin.sh reset-password <login> [--set-password]
+bash scripts/server-admin.sh reset-2fa <login>
+bash scripts/server-admin.sh disable <login>    |   enable <login>
+```
+
+`<login>` is an email, mobile number, user ID or Member ID. Every change is in the audit log as "system".
+
+### 5.3 Which role for whom (what works today)
+
+| Role (code) | Works today | Notes |
+|---|---|---|
+| Developer (`developer`) | Every control: accounts (including Admin/Owner), access, settings, audit, tours, bookings, booking options, system status | Never publishes its own submission; never approves or releases money it could prepare (step 4.5) |
+| Owner (`owner`) | Reads everything (accounts, tours, bookings, audit), publishes tours, approves permission sets and access, changes access settings and booking options | Approvals need two-step sign-in on (section 6). Cannot create accounts or draft tours |
+| Admin (`admin`) | Creates accounts, gives roles (not Admin/Developer/Owner), permission sets and access requests, audit log | Approving sets or access needs two-step sign-in on. No tours or bookings |
+| Booking operator (`booking_operator`) | Creates and edits tours, departures and seats; submits for review; works the booking desk | Cannot publish; cannot change booking options |
+| Independent approver (`independent_approver`) | Publishes or sends back submitted tour versions; reads tours | Other approvals (refunds, plans, payouts) arrive in later phases |
+| Auditor (`auditor`) | Reads accounts, permission sets, tours, bookings, audit log | Changes nothing |
+| Compliance (`compliance`) | Reads accounts and the audit log | Cases, holds and KYC arrive later |
+| Member (`member`) | Member sign-in and dashboard; gets a Member ID (M000001…) | Earnings screens arrive in Phase 4 |
+| Customer (`customer`) | Customer dashboard with their bookings | Anyone can also register at `/register` |
+| Freelancer, Support, Supplier operator, Plan author, Finance preparer, Payout releaser | Sign-in works | Their screens arrive in Phases 3 to 6 |
+
+Recommended pilot set-up: the Owner (`owner`), one or more booking desk staff (`booking_operator`), and the
+Developer. The Owner then publishes what the desk submits. If the Owner should not publish, give a second person
+`independent_approver`.
+
+---
+
+## 6. Two-step sign-in (authenticator app)
+
+Two-step sign-in is optional for each person, but some permissions only work when it is on. By default these are
+every **approve**, **release** and **reveal** permission, for example "Approve or reject permission sets" and
+"Approve or reject access requests". When a person holds one without two-step sign-in, their dashboard shows a yellow
+box: "Turn on two-step sign-in to use: …". Publishing tours does **not** need it.
+
+Turn it on:
+
+1. Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy or similar).
+2. Click your name in the top bar (account page). In **Two-step sign-in** press **Set up two-step sign-in**.
+3. Scan the QR code with the app (or type the key shown under it).
+4. Type the 6-digit code from the app and press **Turn on**.
+5. Ten recovery codes appear **once**. Save them somewhere safe, then press **I have saved them**. Each works once
+   if you lose your phone.
+
+From then on, after your password the sign-in page asks for **Code from your authenticator app** (or a recovery
+code). If the code is refused, check that the phone's clock is set automatically.
+
+Turn it off: account page, type your password and a current code, press **Turn off two-step sign-in**.
+
+Lost phone and no recovery codes: an administrator presses **Turn off two-step** on your row, or on the server:
+`bash scripts/server-admin.sh reset-2fa <login>`.
+
+---
+
+## 7. Permission sets, approvals, Owner and access settings
+
+Roles come with a **built-in permission set** (listed under **Permission sets**, "comes with the role"). When a
+role does not fit, make a **custom permission set** and give it to a person for a period. Both steps need a second
+person.
+
+Everything is on **Access and approvals** in the staff menu (`/admin/access`). Fill **Note or reason** at the top
+first: every button there uses it.
+
+### 7.1 Make a custom permission set
+
+1. Under **New permission set** type a **Name** (for example `Tour reviewer`) and an optional **Description**.
+2. Tick the permissions. Those marked "works from phase n" have no screen yet. For money permissions you can type an
+   optional limit in rupees.
+3. If two ticked permissions must be done by different people (for example preparing and approving payouts), a red
+   message explains it and the button stays off.
+4. Press **Send for approval**. The set appears under **Waiting for approval**.
+5. A second person with "Approve or reject permission sets" (Admin, Developer or Owner, with two-step sign-in on)
+   presses **Approve set** or **Reject**. Sets that include power over accounts, access or settings need a
+   Developer or the Owner.
+
+To change a set later: open it under **Permission sets**, press **Change this set**, adjust, **Send for approval**.
+
+### 7.2 Give a custom set to a person
+
+1. Under **Request access for a person** type their Member ID, mobile, email or user ID.
+2. Pick the **Permission set**.
+3. **Covers**: "All records" or "Own records only" (Region and Branch can be switched on in access settings).
+4. **Mode**: "Always on", or "Only when activated" (the person switches it on for a few hours with a two-step code
+   and a reason, from the **Your access** box on their dashboard).
+5. **Last day** (optional): access ends automatically after that day.
+6. Press **Send request**. A second person presses **Approve access** or **Reject**. Nobody approves their own access
+   or a request they made.
+
+**Current access from custom sets** lists who holds what; **Remove** takes it away. **Effective access** shows every
+permission a chosen person has and where it comes from.
+
+### 7.3 The Owner
+
+The Owner role is given only by a Developer or the server command line (step 4.2). It reads everything, gives the
+final approvals and changes business settings. The Owner signs in at `/admin/sign-in` and should turn on two-step
+sign-in first (section 6), because approvals need it.
+
+### 7.4 Access settings (standard defaults, every option kept)
+
+At the bottom of **Access and approvals**. Only a Developer or the Owner can change them; each change needs the
+note at the top and is audited. Open a line, change it, press **Save**.
+
+| Setting | Default | What it controls |
+|---|---|---|
+| Scope levels that can be given | All records, Own records only | Switch on Region and Branch when you need them |
+| Above this amount the Owner must approve | ₹50,000 | For refunds and payout batches (Phases 3 and 6) |
+| Approvals the Owner amount applies to | Approve refunds, Approve payout batches | Which approvals the amount covers |
+| Permissions that work only while activated | Release approved batches to the bank | Payout release must be switched on for a few hours |
+| Longest activation (hours) | 8 | 1 to 24 |
+| Permissions that need two-step sign-in | every approve, release and reveal permission (19) | Add or remove any permission |
+
+---
+
+## 8. Tours: from draft to on sale to confirmed booking
+
+This is the full business flow that works today. It needs two staff people: one who prepares (booking operator) and
+a different one who publishes (Owner or independent approver).
+
+### 8.1 Who does which step
+
+| Step | Who | Page |
+|---|---|---|
+| Create tour, edit draft, add departures, submit | Booking operator or Developer | `/admin/tours` |
+| Publish or send back | Owner, Independent approver or Developer (never the submitter) | `/admin/tours` |
+| Browse, price, hold, book | Anyone (guest or signed in) | `/tours` |
+| Confirm, mark not available, cancel | Booking operator or Developer | `/admin/bookings` |
+| Change booking options | Owner or Developer | `/admin/bookings` |
+
+**Tours** and **Bookings** appear in the staff menu only for people whose roles include them.
+
+### 8.2 Create a tour (booking operator)
+
+1. Sign in at `/admin/sign-in`, choose **Tours** in the staff menu.
+2. Click **New tour** to open the form.
+3. **Web address**: the end of the tour's address, lower-case letters, digits and dashes (for example
+   `coorg-coffee-trails` gives `/tours/coorg-coffee-trails`). It cannot be changed later.
+4. **Title**, **Type** (Domestic or International), **Destination**, **Nights** (0 for a day tour), **Summary**.
+5. **Itinerary**: one day per line, written as `title | details`, for example
+   `Arrive Madikeri | Raja seat sunset`.
+6. **Included** and **Not included**: one item per line.
+7. **Prices per person in ₹**: fill only what you offer (adult single, double, triple room; child with bed; child
+   without bed; infant, where 0 means free). Commas are fine (`9,500`). Set the child and infant age limits.
+8. **Optional extras**: one per line, `code | name | price | person or booking`, for example
+   `guide | Private guide | 1200 | booking`.
+9. **Cancellation refunds**: one tier per line, `days before departure | refund %`, for example `30 | 90` and
+   `7 | 50`.
+10. **Policy text shown to customers**, **Supplier (internal**, never shown to customers), **We sell as** (Principal
+    or Agent).
+11. Press **Create draft**. A green message "Tour created as a draft. Open … above to add departures and submit it."
+    appears, the form closes, and the tour appears in the list as **Not on sale · v1 draft**.
+
+### 8.3 Add departures (booking operator)
+
+1. Click the tour's name to open it. Scroll to **Departures**.
+2. Fill **Start** and **End** dates, **Seats** (default 20), **Rooms** (default 10), optional **Supplement ₹ per
+      person** (an extra charge for that date; type a minus, for example `-500`, for a discount), **Allotment**
+   ("Confirmed" when you hold the rooms, "On request" when the supplier must confirm each booking).
+3. Press **Add departure**. Repeat for each date. If those exact dates already exist, it refuses with "A departure
+   with these dates already exists". To add a second departure on the same dates on purpose (for example a separate
+   allotment), tick **Add even if these dates exist** and press **Add departure** again.
+
+Change a departure later in its row: new seat and room totals plus a **Reason**, then **Save**; or **Close** /
+**Reopen** (with a reason) to stop or restart sales. Totals cannot go below what is already held or booked.
+
+### 8.4 Submit for review (booking operator)
+
+1. In the open tour, optionally type a **Note for the reviewer** (what changed).
+2. Press **Submit v1 for review**. The tag changes to **v1 waiting for review**. The draft cannot be edited while it
+   waits.
+
+### 8.5 Publish (Owner or independent approver, a different person)
+
+1. Sign in at `/admin/sign-in`, choose **Tours** in the staff menu, click the tour.
+2. Read the summary of exactly what will go on sale (prices, itinerary, policy, supplier).
+3. Type a **Review note** (for example `Checked prices and itinerary`).
+4. Press **Publish v1**, or **Send back** to refuse it.
+5. After publishing, the tag shows **On sale · v1** and the tour appears on `/tours`.
+
+If the submitter tries to publish, the page says "You submitted it, so someone else must publish it."
+
+**When a version is sent back:** the tour shows **v1 sent back** and a yellow note with the reviewer's words. The
+edit form starts from the version that was sent back, so nothing has to be typed again. Fix what the note asks,
+press **Save draft** (this makes the next version, for example v2), then submit it again.
+
+To change a tour that is on sale: open it, edit the form **Start v2 (copy of what is on sale)**, press **Save draft**,
+then submit again; the second person publishes v2. Bookings already made keep the price and policy of their version.
+
+### 8.6 What the customer does
+
+1. Opens `https://c369.coreeye.in/tours` (filter: All, Domestic, International) and clicks a tour.
+2. In **Book this tour**: chooses a departure (seats left are shown; dates inside the booking cut-off show "Closed for
+   booking"), the number of adults, children and infants, the rooms, and any extras.
+3. Presses **Get price**: an itemised price appears, valid for 30 minutes.
+4. Presses **Hold 2 seats**: the seats are reserved for 30 minutes, with a countdown. No payment is taken.
+5. Fills **Traveller and contact details** (each traveller's full name; age for children and infants; contact name;
+   email or mobile) and presses **Send booking request**.
+6. The status becomes **Waiting for confirmation from our tour desk**. The page address contains a private link
+   (`?t=…`): keeping it lets a guest come back without an account. Guests can also use **Find your booking**
+   (`/booking/lookup`) with the reference (for example `C369-100001`) and the checkout email. Signed-in customers see
+   it under **My bookings** on `/customer`.
+
+The customer can cancel while seats are held or waiting for confirmation. If the hold runs out, the seats are
+released automatically within a minute. If a departure is sold out, the form offers **Join the waitlist**.
+
+### 8.7 Confirm the booking (booking operator)
+
+1. Choose **Bookings** in the staff menu (`/admin/bookings`). Bookings waiting for confirmation come first. Filters at the top show
+   each status.
+2. Each card shows reference, tour, dates, seats, rooms, total, contact and travellers. "On request" means check with
+   the supplier first.
+3. Type a **Reason** (saved with the booking) and press:
+   - **Confirm** once the hotel or operator has confirmed;
+   - **Not available** when it cannot be confirmed (seats go back on sale);
+   - **Cancel** to cancel a held or pending booking.
+4. The customer's booking page now shows **Confirmed** (or the new status) with its history.
+
+Today the customer is **not** told automatically (no email or SMS yet): call or message them. A confirmed booking
+cannot be cancelled here yet; that comes with refunds in Phase 3.
+
+The **Waitlist** section lists people waiting for sold-out dates; contact them yourself when seats open.
+
+### 8.8 Booking options (Owner or Developer)
+
+At the bottom of the booking desk. Only someone with "Change technical settings" can change them: the **Owner** and
+the **Developer**. Everyone else sees the values only. Type the new value and a reason, press **Save**.
+
+| Option | Default |
+|---|---|
+| A quote is valid for (minutes) | 30 |
+| Seats are held for (minutes) | 30 |
+| Bookings close this many days before departure | 2 |
+| Most travellers in one booking | 20 |
+| Book without an account | Yes |
+| Waitlist when sold out | Yes |
+| Infants take a seat | No |
+
+---
+
+## 9. Members and Customers
+
+**Members.** Create them on **Accounts** in the staff menu (tick **Member**) or with
+`bash scripts/server-admin.sh create 9876543210 "Member Name" member`. Each Member gets a Member ID (M000001, M000002, …) shown in
+the account list and on their account page. They sign in at `/member/sign-in` with the Member ID, mobile or email.
+Today the Member dashboard shows "Member role active" and lists the panels that arrive in Phase 4 (agreement, approved
+offers, referral link, attributed bookings, earnings). No earnings or commissions are calculated yet.
+
+**Customers.** Nobody needs an account to book. A customer may create one at `/register` (name, mobile and/or email,
+password). Their dashboard `/customer` shows their profile and **My bookings**. Self-registration always creates a
+Customer only; it never makes anyone a Member.
+
+---
+
+## 10. What is not built yet
+
+These panels are shown greyed with "Phase n" so nothing agreed is lost; they have no working screen today.
+
+| Area | What is missing | Planned phase |
+|---|---|---|
+| Payments | Online payment, receipts, invoices, balances | 3 |
+| Cancelling a confirmed booking, refunds | The desk cannot cancel a confirmed booking | 3 |
+| Customer notices | No booking emails or SMS; staff contact customers themselves | 2 follow-up / 3 |
+| Vouchers and travel documents, supplier records | Not built | 3 |
+| Staff-created bookings (phone bookings) | Staff book through the public page like a customer | 2 follow-up |
+| Automatic waitlist offers | Staff contact waitlisted people themselves | 2 follow-up |
+| Forgot-password by email or SMS | An administrator resets the password | not scheduled; proposal |
+| Tour photos | Tours show text only | not scheduled; proposal |
+| Member enrolment, referral links, attribution | Not built | 4 |
+| Commission plans, earnings, adjustments | Not built | 5 |
+| Payouts, ledger, finance, Freelancer fees | Not built | 6 |
+| Support, grievances, compliance cases | Not built | 3 to 6 |
+| Off-server backups, restore rehearsals, staging site | Not built | 1 follow-up / 6 |
+
+---
+
+## 11. Troubleshooting
+
+### Server
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `ERROR This checkout has local changes` | Files in `~/c369` were edited | `cd ~/c369 && git status`, then `git checkout -- .` to discard (changes belong in a pull request), deploy again |
+| `git pull` says `Not possible to fast-forward` | The folder has commits that are not on GitHub | `git fetch origin && git reset --hard origin/main` (discards local commits), deploy again |
+| `Port … is already used by another program` (install) | Another app uses 3100 or 4100 | `C369_API_PORT=4110 C369_WEB_PORT=3110 bash scripts/server-install.sh` |
+| `ERROR Build failed. Nothing changed on the live site.` | Usually a failed download | Run the deploy again; if it repeats, send the error lines to the developer |
+| `ERROR Database backup failed; nothing changed.` | PostgreSQL is down or the disk is full | `sudo systemctl status postgresql`, `df -h` |
+| `ERROR Migration failed (it was rolled back)` | A database change could not apply | The old version keeps running. Send the error to the developer |
+| `ERROR Deploy of v… failed and was rolled back` | The new version did not start | The old version is live again. Send the log lines printed above it to the developer |
+| `did not answer correctly yet (DNS, certificate or proxy)` | App is fine, public address is not | Check DNS, Cloudflare SSL mode "Full (strict)", `sudo journalctl -u caddy -n 50` |
+| Caddy rejected the config | The previous Caddyfile was restored | The message names the problem (often the same domain in another file) |
+| `Nothing is deployed yet` (server-admin.sh) | No release exists | Run `bash scripts/server-deploy.sh` first |
+| `Cannot sign in to PostgreSQL as c369` | Database login rules | `pg_hba.conf` must allow `scram-sha-256` for 127.0.0.1 |
+| `Two-step sign-in is not set up on this server yet (DATA_KEY missing)` | Secret missing | Run `bash scripts/server-deploy.sh` (it creates `DATA_KEY`) |
+
+### Website
+
+| What you see | Why | What to do |
+|---|---|---|
+| "This account has no Admin access" (or Member, Developer) | Wrong sign-in page for the account | Use the page in the table of step 4.3 |
+| "The sign-in details are wrong, or the account is locked…" | Wrong password, disabled account, or 5 wrong tries | Wait 15 minutes, or ask for **Reset password** |
+| Lost phone for two-step sign-in | | Use a recovery code, or ask for **Turn off two-step** (or `reset-2fa`) |
+| Yellow box "Turn on two-step sign-in to use: …" | Your approvals need two-step sign-in | Section 6 |
+| No **Tours** in the staff menu | Your roles do not include tours | Ask for `booking_operator` (prepare) or `independent_approver` / Owner (publish) |
+| "A departure with these dates already exists" | The same dates are already on this tour | Use the existing one, or tick **Add even if these dates exist** |
+| "Someone else must review and publish a version you submitted." | Two-person rule | A different person publishes |
+| "A version is waiting for review…" when saving | Submitted versions are locked | The reviewer publishes or sends it back first |
+| Approve buttons missing on a set or request | You made it, it is for you, or you lack the permission | A different approver |
+| "…a Developer or the Owner must approve it" | The set gives power over accounts or access | Developer or Owner approves |
+| Tour not on `/tours` | Not published, or every departure closed or inside the cut-off | Check the tag and departures in the Tour catalogue |
+| Customer: "This quote has expired" / "The hold has ended" | 30-minute limits | Get a new price and hold again |
+| Customer lost their booking link | | **Find your booking** with reference and checkout email |
+
+Logs: `sudo journalctl -u c369-api -n 100` (API), `sudo journalctl -u c369-web -n 100` (website),
+`sudo journalctl -u caddy -n 50` (HTTPS). Every change made by people is in **Audit log** in the staff menu.
+
+---
+
+## 12. Quick reference
+
+Server commands (run in `~/c369` as `coreeye`):
+
+| Command | Purpose |
+|---|---|
+| `bash scripts/server-install.sh` | One-time setup (safe to repeat) |
+| `git switch main && git pull --ff-only origin main && bash scripts/server-deploy.sh` | Deploy the newest version |
+| `bash scripts/server-deploy.sh --force` | Redeploy the same version (after a settings change) |
+| `bash scripts/server-status.sh` | Health check, read-only |
+| `bash scripts/server-rollback.sh [--list | <id>]` | Go back to an earlier release |
+| `bash scripts/server-admin.sh list` | All accounts |
+| `bash scripts/server-admin.sh create <login> "<name>" <role…> [--set-password [--no-forced-change]]` | New account |
+| `bash scripts/server-admin.sh grant|revoke <login> <role>` | Give or remove a role |
+| `bash scripts/server-admin.sh reset-password <login> [--set-password]` | Temporary password |
+| `bash scripts/server-admin.sh reset-2fa <login>` | Turn off two-step sign-in |
+| `bash scripts/server-admin.sh disable|enable <login>` | Block or restore sign-in |
+
+Pages:
+
+| Page | Who |
+|---|---|
+| `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>` | Everyone |
+| `/sign-in`, `/register`, `/customer` | Customers |
+| `/member/sign-in`, `/member` | Members |
+| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/audit` | Owner, Developer and office staff |
+| `/developer/sign-in`, `/developer` | Developer |
+| `/dashboard`, `/account`, `/account/password` | Anyone signed in |
+
+Role codes: `customer member freelancer booking_operator supplier_operator support compliance plan_author
+finance_preparer independent_approver auditor admin developer owner payout_releaser`.

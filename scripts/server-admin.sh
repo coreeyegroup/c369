@@ -9,7 +9,7 @@
 #   bash scripts/server-admin.sh disable someone@example.com | enable someone@example.com
 #
 # Roles: customer member freelancer booking_operator supplier_operator support compliance plan_author
-#        finance_preparer independent_approver auditor admin developer
+#        finance_preparer independent_approver auditor admin developer owner payout_releaser
 set -euo pipefail
 # shellcheck source=scripts/lib/server.sh
 . "$(dirname "$0")/lib/server.sh"

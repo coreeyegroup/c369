@@ -35,7 +35,7 @@ export async function loadBookingSettings(q: Pool | PoolClient): Promise<Booking
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export const VERSION_COLUMNS = `v.id, v.version_no, v.status, v.title, v.summary, v.category, v.destination, v.nights, v.itinerary, v.inclusions, v.exclusions,
   v.supplier_name, v.contracting_model, v.price_single, v.price_double, v.price_triple, v.price_child_bed, v.price_child_no_bed, v.price_infant,
-  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text`;
+  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note`;
 
 export function toVersion(r: Record<string, any>): TourVersion {
   return {
@@ -45,6 +45,7 @@ export function toVersion(r: Record<string, any>): TourVersion {
     priceChildBed: num(r.price_child_bed), priceChildNoBed: num(r.price_child_no_bed), priceInfant: num(r.price_infant),
     childMaxAge: r.child_max_age, infantMaxAge: r.infant_max_age, addons: r.addons.map((a: any) => ({ ...a, price: Number(a.price) })),
     cancellation: r.cancellation, policyText: r.policy_text, note: r.note, submittedBy: r.submitted_by, decidedBy: r.decided_by,
+    decisionNote: r.decision_note ?? null,
   };
 }
 
@@ -102,12 +103,14 @@ export class CatalogService {
   async adminList(): Promise<TourAdmin[]> {
     const s = await this.settings();
     const pk = await this.db.pool.query('SELECT id, code FROM tour_package WHERE status = $1 ORDER BY created_at DESC', ['active']);
-    const vs = await this.db.pool.query(`SELECT v.package_id, ${VERSION_COLUMNS} FROM tour_version v WHERE v.status IN ('published', 'draft', 'submitted')`);
+    const vs = await this.db.pool.query(`SELECT v.package_id, ${VERSION_COLUMNS} FROM tour_version v WHERE v.status IN ('published', 'draft', 'submitted', 'rejected') ORDER BY v.version_no DESC`);
     const ds = await this.db.pool.query(`${DEPARTURE_SQL.replace('$CUTOFF', '$1')} ORDER BY d.start_date`, [s.booking_cutoff_days]);
     return pk.rows.map((p) => ({
       id: p.id, code: p.code,
       published: (() => { const r = vs.rows.find((v) => v.package_id === p.id && v.status === 'published'); return r ? toVersion(r) : null; })(),
-      open: (() => { const r = vs.rows.find((v) => v.package_id === p.id && v.status !== 'published'); return r ? toVersion(r) : null; })(),
+      open: (() => { const r = vs.rows.find((v) => v.package_id === p.id && (v.status === 'draft' || v.status === 'submitted')); return r ? toVersion(r) : null; })(),
+      // The newest version sent back, while nothing newer is open or on sale: the editor starts from it and shows the note.
+      returned: (() => { const r = vs.rows.find((v) => v.package_id === p.id && v.status !== 'superseded'); return r?.status === 'rejected' ? toVersion(r) : null; })(),
       departures: ds.rows.filter((d) => d.package_id === p.id).map(toDeparture),
     }));
   }
@@ -172,10 +175,14 @@ export class CatalogService {
     return this.adminOne(id);
   }
 
-  async addDeparture(by: Principal, id: string, d: { startDate: string; endDate: string; seatsTotal: number; roomsTotal: number; supplement: number; allotment: string }, meta: RequestMeta): Promise<TourAdmin> {
+  async addDeparture(by: Principal, id: string, d: { startDate: string; endDate: string; seatsTotal: number; roomsTotal: number; supplement: number; allotment: string; allowDuplicate?: boolean }, meta: RequestMeta): Promise<TourAdmin> {
     await this.db.tx(async (c) => {
       const pk = await c.query('SELECT 1 FROM tour_package WHERE id = $1 AND status = $2', [id, 'active']);
       if (!pk.rowCount) throw new NotFoundException('Tour not found.');
+      if (!d.allowDuplicate) {
+        const same = await c.query(`SELECT 1 FROM departure WHERE package_id = $1 AND start_date = $2 AND end_date = $3 AND status <> 'cancelled'`, [id, d.startDate, d.endDate]);
+        if (same.rowCount) throw new ConflictException('A departure with these dates already exists. Tick "Add even if these dates exist" to add a second one (for example a separate allotment).');
+      }
       const { rows } = await c.query(
         `INSERT INTO departure (package_id, start_date, end_date, seats_total, rooms_total, supplement, allotment, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
         [id, d.startDate, d.endDate, d.seatsTotal, d.roomsTotal, d.supplement, d.allotment, by.id],
@@ -217,8 +224,8 @@ export class CatalogService {
       [s.booking_cutoff_days],
     );
     return rows.map((r) => {
-      const { note, submittedBy, decidedBy, supplierName, contractingModel, ...version } = toVersion(r);
-      void note; void submittedBy; void decidedBy; void supplierName; void contractingModel;
+      const { note, submittedBy, decidedBy, decisionNote, supplierName, contractingModel, ...version } = toVersion(r);
+      void note; void submittedBy; void decidedBy; void decisionNote; void supplierName; void contractingModel;
       const prices = [version.priceTriple, version.priceDouble, version.priceSingle].filter((p): p is number => p !== null);
       const deps = ds.rows.filter((d) => d.package_id === r.pkg_id).map(toDeparture);
       return { code: r.code, version, fromPrice: Math.min(...prices), departures: deps };

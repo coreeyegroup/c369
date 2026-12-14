@@ -60,7 +60,11 @@ export function BookingDesk({ bookings, status, waitlist, settings, can }: { boo
             {error}
           </p>
         )}
-        {done && <p role="status">{done}</p>}
+        {done && (
+          <p role="status" className="banner success">
+            {done}
+          </p>
+        )}
       </div>
       <nav className="tabs" aria-label="Booking status">
         {['', ...BOOKING_STATUSES].map((s) => (

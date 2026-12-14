@@ -50,6 +50,7 @@ test('custom permission set: drafted, approved by another person, requested, app
   const dev = await browser.newPage();
   await devSignIn(dev, 2 + (info.project.name === 'mobile' ? 1 : 0));
   await expect(dev).toHaveURL(/\/developer$/);
+  await dev.goto('/admin/accounts');
   const adminLogin = `e2e.acc.admin.${tag}`;
   const clerkLogin = `e2e.clerk.${tag}`;
   const adminPw = await createAccount(dev, 'E2E Access Admin', adminLogin, ['Administrator']);
@@ -66,6 +67,7 @@ test('custom permission set: drafted, approved by another person, requested, app
   const admin = await browser.newPage();
   await firstSignIn(admin, '/admin/sign-in', adminLogin, adminPw, 'office-pass');
   await expect(admin).toHaveURL(/\/admin$/);
+  await admin.goto('/admin/access');
   await note(admin, 'audit desk cover');
   const draft = admin.locator('form.access-form').filter({ hasText: 'New permission set' });
   await draft.getByLabel('Name').fill(setName);
@@ -75,7 +77,7 @@ test('custom permission set: drafted, approved by another person, requested, app
   await expect(admin.locator(`li[data-set="${setName}"]`)).toContainText('someone else must approve');
 
   // The Developer approves it.
-  await dev.reload();
+  await dev.goto('/admin/access');
   await note(dev, 'approved for audit desk');
   await dev.locator(`li[data-set="${setName}"]`).getByRole('button', { name: 'Approve set' }).click();
   await expect(dev.getByRole('status').filter({ hasText: 'approved' })).toBeVisible();
@@ -97,8 +99,11 @@ test('custom permission set: drafted, approved by another person, requested, app
   // The clerk now opens the Admin dashboard and reads the audit log, with no account controls.
   await clerk.goto('/admin');
   await expect(clerk.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
-  await expect(clerk.getByRole('region', { name: 'Audit log (latest 50)' })).toContainText('access.assignment_approved');
-  await expect(clerk.locator('form.create')).toHaveCount(0);
+  await expect(clerk.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Accounts' })).toHaveCount(0);
+  await clerk.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Audit log' }).click();
+  await expect(clerk.getByRole('region', { name: 'Audit log (latest 100)' })).toContainText('access.assignment_approved');
+  await clerk.goto('/admin/accounts');
+  await expect(clerk.getByText('404')).toBeVisible();
 
   // Access options (DEC-16): standard values shown, every option available.
   const settings = dev.getByTestId('access-settings');
@@ -120,6 +125,7 @@ test('a payout releaser is told to turn on two-step sign-in, then to activate re
   const dev = await browser.newPage();
   await devSignIn(dev, 4 + (info.project.name === 'mobile' ? 1 : 0));
   await expect(dev).toHaveURL(/\/developer$/);
+  await dev.goto('/admin/accounts');
   const login = `e2e.releaser.${info.project.name}.${Date.now()}`.toLowerCase();
   const pw = await createAccount(dev, 'E2E Releaser', login, ['Payout releaser']);
   const rel = await browser.newPage();

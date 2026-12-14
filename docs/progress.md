@@ -3,7 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
-## Current: v0.7.0 · Phase 2 (tour catalogue and first booking journey), first slice
+## v0.8.0 · usable staff area (DEC-18)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Staff menu and split staff pages (overview, accounts, access, audit) | implemented, verified locally | `e2e/dashboards.spec.ts`, `e2e/access.spec.ts` |
+| Developer holds every control except one side of each duty pair | implemented, verified locally | `apps/api/test/staff-area.test.ts` |
+| Sent-back versions with note; duplicate-date guard; departure discount | implemented, verified locally | `staff-area.test.ts` |
+| Operator guide and gap review | written, checked against code and a browser walk | `docs/OPERATOR-GUIDE.md`, `docs/GAP-REVIEW-0.7.md` |
+
+## v0.7.0 · Phase 2 (tour catalogue and first booking journey), first slice
 
 | Build-plan item (Phase 2) | Status | Evidence |
 |---|---|---|
@@ -46,6 +55,7 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
+0. 0.9.0 "customer-ready storefront" from `docs/GAP-REVIEW-0.7.md` (items 9, 10, 20, 22, notification adapter for 4).
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
@@ -53,6 +63,13 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 5. Phase 2 follow-ups: waitlist offers, staff-created bookings, email/SMS booking notices (adapter).
 
 ## Hand-over notes
+- 0.8.0 (Claude): DEC-18. Staff pages share `components/StaffNav.tsx` (`STAFF_AREAS`: one entry per area with the
+  permission that opens it) and `lib/staff.ts` `requireStaff`; add new staff pages there. `AdminConsole.tsx` now exports
+  sections (accounts, access, audit, roles). Developer grants come from `0008`; keep the duty-pair exclusions in sync
+  with `CONFLICTS` (`staff-area.test.ts` fails otherwise). `TourAdmin.returned` carries a sent-back version.
+- 0.7.1 (Claude): docs only. `docs/OPERATOR-GUIDE.md` is the owner-facing guide: update it in the same pull request
+  whenever a screen, button, route, role default or script message it describes changes. `docs/GAP-REVIEW-0.7.md` lists
+  the proposed 0.8.0 / 0.9.0 work; items move into the task list only after the owner approves.
 - 0.7.0 (Claude): Phase 2, DEC-17. `apps/api/src/catalog/`: `CatalogService` (versions, departures, public view),
   `BookingService` (quote, hold, releaseExpired, checkout, desk). Capacity only changes through conditional updates on
   `departure` counters inside the transaction that changes the booking status; keep it that way. Guest access is the

@@ -53,6 +53,9 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(dev.getByRole('region', { name: 'System status' })).toContainText('connected');
   await expect(dev.getByRole('region', { name: 'Every dashboard' })).toContainText('/member/sign-in');
 
+  await expect(dev.getByRole('navigation', { name: 'Staff menu' })).toContainText('Tours'); // DEC-18: every control
+  await dev.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Accounts' }).click();
+  await expect(dev).toHaveURL(/\/admin\/accounts$/);
   const adminLogin = `e2e.admin.${tag}`.toLowerCase();
   const memberMobile = `+9179${String(Date.now()).slice(-7)}${info.project.name === 'mobile' ? 1 : 0}`;
   const adminPw = await createAccount(dev, 'E2E Office Admin', 'User ID', adminLogin, ['Administrator']);
@@ -60,7 +63,8 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(dev.locator(`tr[data-email="${memberMobile}"]`)).toContainText('Member');
   const memberId = (await dev.locator(`tr[data-email="${memberMobile}"] .member-id`).textContent())!.replace(/[·\s]/g, '');
   expect(memberId).toMatch(/^M\d{6}$/);
-  await expect(dev.getByRole('region', { name: 'Audit log (latest 50)' })).toContainText(memberMobile);
+  await dev.goto('/admin/audit');
+  await expect(dev.getByRole('region', { name: 'Audit log (latest 100)' })).toContainText(memberMobile);
 
   // Member on the member sign-in page with the mobile number → sets own password → member dashboard.
   const member = await browser.newPage();
@@ -86,6 +90,9 @@ test('developer → admin and member accounts → each on their own sign-in page
   await setOwnPassword(admin, adminPw, 'office-pass');
   await expect(admin).toHaveURL(/\/admin$/);
   await expect(admin.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
+  await expect(admin.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Tours' })).toHaveCount(0); // office admin: no tours
+  await admin.getByRole('list', { name: 'Staff areas' }).getByRole('link', { name: /Accounts/ }).click();
+  await expect(admin).toHaveURL(/\/admin\/accounts$/);
   await expect(admin.locator(`tr[data-email="${process.env.E2E_DEV_LOGIN}"]`)).toContainText('only a Developer can change it');
   await expect(admin.locator('form.create').getByLabel('Administrator', { exact: true })).toHaveCount(0);
   await expect(admin.locator('form.create').getByLabel('Developer', { exact: true })).toHaveCount(0);
