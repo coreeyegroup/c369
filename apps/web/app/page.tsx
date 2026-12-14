@@ -1,5 +1,5 @@
 /**
- * Home page (0.11.0 redesign, DEC-21; owner approved the design on 14 Dec 2026). In order: a photo banner with the
+ * Home page (0.11.0 redesign, DEC-21; classic look 0.12.0, DEC-22). In order: a photo banner with the
  * headline and a tour search, reasons to book, tours departing soon, destinations, holiday styles, who does what
  * (Connect369 sells, takes payment and answers for the trip; the named operator runs it), how booking works, and an
  * invitation to plan a custom trip. Every text is a Website setting with a standard default; an emptied list hides its
@@ -96,10 +96,10 @@ export default async function Home() {
           </form>
           {places.length > 1 && (
             <p className="popular">
-              <span>Popular:</span>
-              {places.slice(0, 6).map((p) => (
+              <span>Popular</span>
+              {places.slice(0, 5).map((p) => (
                 <Link key={p.name} href={`/tours?q=${encodeURIComponent(p.name)}`}>
-                  {p.name}
+                  {p.name.split(',')[0]}
                 </Link>
               ))}
             </p>
@@ -124,11 +124,9 @@ export default async function Home() {
         {site.featured_count > 0 && (
           <section aria-labelledby="featured">
             <div className="section-head">
-              <div>
-                <h2 id="featured">Departing soon</h2>
-                <p>Fixed dates with seats still open</p>
-              </div>
-              {list.length > featured.length && <Link href="/tours">See all {list.length} tours</Link>}
+              <p className="label">Journeys</p>
+              <h2 id="featured">Departing soon</h2>
+              <p>Fixed dates with seats still open</p>
             </div>
             {tours === null ? (
               <p className="error" role="alert">
@@ -145,12 +143,20 @@ export default async function Home() {
                 ))}
               </ul>
             )}
+            {list.length > featured.length && (
+              <p className="more">
+                <Link href="/tours">View all {list.length} journeys</Link>
+              </p>
+            )}
           </section>
         )}
 
         {places.length > 1 && (
           <section aria-labelledby="places">
-            <h2 id="places">Where would you like to go?</h2>
+            <div className="section-head">
+              <p className="label">Destinations</p>
+              <h2 id="places">Where would you like to go?</h2>
+            </div>
             <ul className="places">
               {places.slice(0, 8).map((p) => (
                 <li key={p.name}>
@@ -170,15 +176,18 @@ export default async function Home() {
 
         {site.holiday_styles.length > 0 && (
           <section aria-labelledby="styles-title" id="styles">
-            <h2 id="styles-title">Travel your way</h2>
+            <div className="section-head">
+              <p className="label">Ways to travel</p>
+              <h2 id="styles-title">Travel your way</h2>
+            </div>
             <ul className="style-chips">
               {site.holiday_styles.map((s) => {
                 const n = styleCount(s);
                 return (
                   <li key={s}>
                     <Link href={`/tours?style=${encodeURIComponent(s)}`}>
-                      {s}
-                      {n > 0 && <span className="count">{n}</span>}
+                      <span className="name">{s}</span>
+                      <span className="count">{n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'On request'}</span>
                     </Link>
                   </li>
                 );
@@ -189,6 +198,7 @@ export default async function Home() {
 
         {site.role_company.length > 0 && site.role_operator.length > 0 && (
           <section className="roles-band" aria-labelledby="roles">
+            <p className="label">Our promise</p>
             <h2 id="roles">Who does what on your trip</h2>
             <p>Local experts run each tour. We choose them, sell the trip, hold your payment and answer for the whole journey, so you always know who to call.</p>
             <div className="roles-cols">
@@ -213,7 +223,10 @@ export default async function Home() {
         )}
 
         <section aria-labelledby="how" className="how">
-          <h2 id="how">How booking works</h2>
+          <div className="section-head">
+            <p className="label">How it works</p>
+            <h2 id="how">How booking works</h2>
+          </div>
           <p>You never need an account to look around. Book as a guest, or keep an optional account.</p>
           <ol className="steps">
             <li>
@@ -231,6 +244,7 @@ export default async function Home() {
         {site.custom_trip_text && (
           <section className="custom" aria-labelledby="custom">
             <div>
+              <p className="label">Bespoke</p>
               <h2 id="custom">Want something made for you?</h2>
               <p>{site.custom_trip_text}</p>
             </div>

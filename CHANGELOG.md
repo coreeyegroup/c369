@@ -4,6 +4,22 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.12.0] · 2026-12-14 · Agent: Claude
+- **Classic look for the public website** (owner, 14 Dec: "It must and should feel elite, classic and must feel
+  trustworthy"; DEC-22). Visual change only: no feature, setting, route or data change, no migration.
+  - Type: a classic serif (Cormorant Garamond) for headings and the word mark, Inter for text; both packaged with the
+    app (no third-party font requests). Lining figures for prices.
+  - Palette: deep navy, warm ivory paper, muted gold accents and hairline rules; square edges; more white space.
+  - Home page: full-height photo banner with a centred headline and a square search bar; small gold section labels
+    (Journeys, Destinations, Ways to travel, Our promise, How it works, Bespoke) over centred serif headings; tour cards
+    with tall photos and serif titles; destination tiles; holiday styles as a ruled list with journey counts; the
+    promise ("Who does what") on a navy band; numbered steps; a quiet custom-trip invitation; navy footer.
+  - Header: upper-case tracked word mark, quiet browse links and a "Sign in" link; the phone menu is unchanged.
+- **Verified**: typecheck; web build; Playwright 26 passed, 2 skipped (fresh database); web and script unit tests;
+  screenshots on desktop and phone with sample tours. API tests not re-run (no API change; 92/92 at 0.11.0).
+- **Not verified**: the live server; real photos (sample photos used); browsers other than Chromium.
+- **Next**: owner's photos and legal details; marketplace saving (`WRITABLE_SELLING_MODELS`); operator records; W2.
+
 ## [0.11.0] · 2026-12-14 · Agent: Claude
 - **Home page redesign** (owner approved the design on 14 Dec 2026; DEC-21; migration `0011_home_redesign`, additive).
   - New look for every public page: brand colours, packaged fonts (no third-party font requests), a slim bar with the

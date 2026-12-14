@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.11.x)
+# Connect369 operator guide (v0.12.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.11.0 (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).

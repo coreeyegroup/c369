@@ -9,7 +9,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import '@fontsource-variable/inter';
-import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/cormorant-garamond';
 import { BrandName } from '../components/BrandName';
 import { SiteFooter } from '../components/SiteFooter';
 import { currentAccount, siteSettings } from '../lib/session';
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, // not public until the pilot release is approved
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#12302F' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#142233' };
 
 /** The browse links, shown in the header on wide screens and in the menu on phones. */
 const BROWSE = [
