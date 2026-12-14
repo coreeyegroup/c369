@@ -4,6 +4,34 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.14.0] · 2026-12-14 · Agent: Claude
+- **Signature effects: "Connect369, the connected universe"** (owner, 14 Dec: "I need more visual effects, global
+  connect 369, connect universe and its energy, which metaphor meaning"; DEC-24). Web only, no migration.
+  - **The 3-6-9 emblem**: three rings joined by a triangle, a hexagon and a nine-sided figure around one centre point.
+    It appears above the banner headline, over each home page section heading, by the footer word mark, as the site
+    icon, and large in a new section.
+  - **Turning globe**: a planet of light points rises under the banner headline and turns slowly. Gold arcs join
+    places on it, and a pulse of light travels along each arc. Faint stars twinkle behind. It is drawn on one canvas
+    with no library. Phones get fewer points. It stops while off screen or in a background tab.
+  - **"The meaning of 369"**: a dark section after the reasons to book. Three, six and nine are given meanings (three
+    hands joined, six clear steps, one full circle), each an editable Website setting. The emblem's rings light in turn.
+  - **Energy field**: drifting points joined by fine gold lines behind the "Our promise" band.
+  - **Scroll reveal**: sections rise gently into view the first time they reach the screen. Nothing is hidden without
+    script.
+  - New Website settings: `fx_globe`, `fx_field`, `fx_reveal`, `fx_motif` (each on by default), `fx_speed` (still,
+    calm by default, or lively) and `brand_meaning`. A visitor who asks for reduced motion gets no motion whatever is
+    set. Older releases ignore unknown settings.
+- **Verified**:
+  - typecheck and build;
+  - Playwright 28 passed, 2 skipped (fresh database, desktop and phone), including a new check that the globe is
+    hidden from screen readers, "The meaning of 369" shows and reduced motion leaves no section faded;
+  - API 92/92 (effect settings default on and refuse wrong values) and web 4/4;
+  - about 60 frames a second in headless Chromium on desktop, and no horizontal overflow at 390 px;
+  - screenshots and a short banner recording.
+- **Not verified**: frame rate on a low-end phone; the live server; real photos (sample photos used).
+- **Next**: owner to confirm or rewrite the three meanings; optional real destination points on the globe once tours
+  carry coordinates.
+
 ## [0.13.0] · 2026-12-14 · Agent: Claude
 - **The customer journey, end to end** (owner, 14 Dec: "What is the meaning of UiUX? Why are you not considering
   this"; DEC-23). 0.12.0 changed the look; this release changes how each step works. Web only, no migration.

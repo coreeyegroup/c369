@@ -4,22 +4,23 @@
  * Featured tours are typed as web addresses, one per line, in order; the tours on sale are listed to copy from.
  * 0.10.0: legal identity (company, offices, Grievance and Nodal Officers), complaint timers and hidden tours.
  * 0.11.0: home page headline, banner photo, reasons to book, holiday styles, operator credit, who does what, custom trip.
+ * 0.14.0: signature effects (globe, constellation, reveal, 3-6-9 emblem, speed) and the meaning of 369.
  * 0.13.0: tour list order, budget choices (typed in rupees, saved in paise), low-seat alert, steps after a request.
  * Must never: save without a reason, or send a value of the wrong kind (the API checks again).
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { FX_SPEEDS, FX_SPEED_LABELS, SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 
-const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text', 'budget_steps', 'next_steps'];
+const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text', 'budget_steps', 'next_steps', 'brand_meaning'];
 const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31], low_seats_alert: [0, 50] };
 /** Money lists typed in whole rupees, one per line, and saved in paise. */
 const RUPEE_LISTS: SiteSettingKey[] = ['budget_steps'];
 /** Lists of tour web addresses (lower case, one per line or comma) and lists of texts (one per line, case kept). */
 const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
-const TEXT_LISTS: SiteSettingKey[] = ['trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps'];
-const BOOLEANS: SiteSettingKey[] = ['show_operator'];
+const TEXT_LISTS: SiteSettingKey[] = ['trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps', 'brand_meaning'];
+const BOOLEANS: SiteSettingKey[] = ['show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {
@@ -32,6 +33,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
     const v = site[k];
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (RUPEE_LISTS.includes(k)) return (v as number[]).length ? (v as number[]).map((p) => `₹${(p / 100).toLocaleString('en-IN')}`).join(', ') : 'None (hidden)';
+    if (k === 'fx_speed') return FX_SPEED_LABELS[v as keyof typeof FX_SPEED_LABELS] ?? String(v);
     if (k === 'tour_sort_default') return TOUR_SORT_LABELS[v as keyof typeof TOUR_SORT_LABELS] ?? String(v);
     if (k === 'low_seats_alert' && v === 0) return 'Never shown';
     if (Array.isArray(v)) return v.length ? v.join(TEXT_LISTS.includes(k) ? ' · ' : ', ') : k === 'featured_tours' ? 'Automatic: the tours departing soonest' : 'None (hidden)';
@@ -92,6 +94,14 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                     {WRITABLE_SELLING_MODELS.map((m) => (
                       <option key={m} value={m}>
                         {SELLING_MODEL_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                ) : k === 'fx_speed' ? (
+                  <select name="value" defaultValue={String(site[k])}>
+                    {FX_SPEEDS.map((m) => (
+                      <option key={m} value={m}>
+                        {FX_SPEED_LABELS[m]}
                       </option>
                     ))}
                   </select>

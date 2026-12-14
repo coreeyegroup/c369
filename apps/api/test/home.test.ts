@@ -75,6 +75,15 @@ describe('0.11.0 home page redesign (PostgreSQL)', { skip: skipNoDb }, () => {
     const after = (await guest.call('GET', '/api/site')).body;
     assert.equal(after.tour_sort_default, 'price_low');
     assert.equal(after.low_seats_alert, 0);
+    // 0.14.0 (DEC-24): effects are on by default, each can be switched off, and speed takes only the listed values.
+    assert.deepEqual([site.fx_globe, site.fx_field, site.fx_reveal, site.fx_motif, site.fx_speed], [true, true, true, true, 'calm']);
+    assert.equal(site.brand_meaning.length, 3);
+    assert.equal((await put('fx_speed', 'fast')).status, 400);
+    assert.equal((await put('fx_globe', 'yes')).status, 400, 'a switch is a true or false value');
+    assert.equal((await put('brand_meaning', ['a | b', 'c | d', 'e | f', 'g | h'])).status, 400, 'three rings, three lines at most');
+    assert.equal((await put('fx_globe', false)).status, 200);
+    assert.equal((await guest.call('GET', '/api/site')).body.fx_globe, false);
+    await put('fx_globe', true);
     await put('tour_sort_default', 'recommended');
     await put('low_seats_alert', 5);
 

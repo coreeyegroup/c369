@@ -2,13 +2,15 @@
  * Footer of every page (0.10.0, DEC-20): help and legal links, the registered company name, office and registration
  * numbers, and the contact line, as the Consumer Protection (Direct Selling) Rules, 2021 ask a website to show.
  * Sign-in links show only to signed-out visitors. 0.11.0 (DEC-21): restyled with the word mark, and a line saying that
- * the named operators run the tours, while the Website shows operators.
+ * the named operators run the tours, while the Website shows operators. 0.14.0 (DEC-24): the 3-6-9 emblem by the
+ * word mark while fx_motif is on.
  * Must never: link to the Member Program from customer pages beyond the footer (owner, 14 Dec 2026: "Partner with
  * us" in the menu and footer only, once those pages exist), or show staff links beyond "Staff sign-in".
  */
 import Link from 'next/link';
 import type { SiteSettings } from '@c369/contracts';
 import { BrandName } from './BrandName';
+import { Emblem } from './Emblem';
 
 export const FOOTER_HELP = [
   { href: '/about', label: 'About us' },
@@ -33,6 +35,7 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
     <footer className="site">
       <div className="footer-cols">
         <div className="footer-brand">
+          {site.fx_motif && <Emblem size={44} className="footer-emblem" turning />}
           <BrandName name={site.brand_name} />
           {site.tagline && <p>{site.tagline}</p>}
         </div>

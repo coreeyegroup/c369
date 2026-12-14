@@ -1,5 +1,7 @@
 /**
- * Home page (0.11.0 redesign, DEC-21; classic look 0.12.0, DEC-22). In order: a photo banner with the
+ * Home page (0.11.0 redesign, DEC-21; classic look 0.12.0, DEC-22; connected-universe effects 0.14.0, DEC-24:
+ * turning globe in the banner, 3-6-9 emblem, "The meaning of 369", energy field behind the promise band, each a
+ * Website setting). In order: a photo banner with the
  * headline and a tour search, reasons to book, tours departing soon, destinations, holiday styles, who does what
  * (Connect369 sells, takes payment and answers for the trip; the named operator runs it), how booking works, and an
  * invitation to plan a custom trip. Every text is a Website setting with a standard default; an emptied list hides its
@@ -10,6 +12,8 @@
 import Link from 'next/link';
 import { mediaUrl, type SiteSettings, type TourPublic } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
+import { Emblem } from '../components/Emblem';
+import { Universe } from '../components/Universe';
 import { publicTours, siteSettings } from '../lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +66,9 @@ export default async function Home() {
           // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
           <img className="hero-photo" src={mediaUrl(hero.id)} alt="" fetchPriority="high" decoding="async" />
         )}
+        {site.fx_globe && <Universe mode="globe" speed={site.fx_speed} className="hero-universe" />}
         <div className="hero-inner wrap">
+          {site.fx_motif && <Emblem size={56} className="hero-emblem" turning glow />}
           {site.tagline && <p className="eyebrow">{site.tagline}</p>}
           <h1 id="hero-title">{site.hero_title}</h1>
           {site.intro && <p className="hero-text">{site.intro}</p>}
@@ -120,10 +126,36 @@ export default async function Home() {
         </section>
       )}
 
+
+      {site.brand_meaning.length > 0 && (
+        <section className="meaning" aria-labelledby="meaning-title">
+          <div className="wrap meaning-inner">
+            {site.fx_motif && (
+              <div className="meaning-art">
+                <Emblem size={300} turning glow />
+              </div>
+            )}
+            <div>
+              <p className="label">Our name</p>
+              <h2 id="meaning-title">The meaning of 369</h2>
+              <ol className="meaning-list">
+                {site.brand_meaning.map(point).map((p, i) => (
+                  <li key={p.title} className={`m${i + 1}`}>
+                    <strong>{p.title}</strong>
+                    {p.text && <span>{p.text}</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="wrap">
         {site.featured_count > 0 && (
           <section aria-labelledby="featured">
             <div className="section-head">
+              {site.fx_motif && <Emblem size={26} className="mark" />}
               <p className="label">Journeys</p>
               <h2 id="featured">Departing soon</h2>
               <p>Fixed dates with seats still open</p>
@@ -154,6 +186,7 @@ export default async function Home() {
         {places.length > 1 && (
           <section aria-labelledby="places">
             <div className="section-head">
+              {site.fx_motif && <Emblem size={26} className="mark" />}
               <p className="label">Destinations</p>
               <h2 id="places">Where would you like to go?</h2>
             </div>
@@ -177,6 +210,7 @@ export default async function Home() {
         {site.holiday_styles.length > 0 && (
           <section aria-labelledby="styles-title" id="styles">
             <div className="section-head">
+              {site.fx_motif && <Emblem size={26} className="mark" />}
               <p className="label">Ways to travel</p>
               <h2 id="styles-title">Travel your way</h2>
             </div>
@@ -198,6 +232,7 @@ export default async function Home() {
 
         {site.role_company.length > 0 && site.role_operator.length > 0 && (
           <section className="roles-band" aria-labelledby="roles">
+            {site.fx_field && <Universe mode="field" speed={site.fx_speed} className="band-universe" />}
             <p className="label">Our promise</p>
             <h2 id="roles">Who does what on your trip</h2>
             <p>Local experts run each tour. We choose them, sell the trip, hold your payment and answer for the whole journey, so you always know who to call.</p>
@@ -224,6 +259,7 @@ export default async function Home() {
 
         <section aria-labelledby="how" className="how">
           <div className="section-head">
+            {site.fx_motif && <Emblem size={26} className="mark" />}
             <p className="label">How it works</p>
             <h2 id="how">How booking works</h2>
           </div>

@@ -51,3 +51,16 @@ test('the menu button holds the browse links on a phone', async ({ page }, info)
   await main.locator('details.menu').getByRole('link', { name: 'International' }).click();
   await expect(page).toHaveURL(/\/tours\?category=international$/);
 });
+
+test('0.14.0 connected-universe effects: globe, emblem, meaning of 369; reduced motion hides nothing', async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.locator('canvas.universe.globe')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByRole('heading', { name: 'The meaning of 369' })).toBeVisible();
+  await expect(page.locator('.meaning-list li')).toHaveCount(3);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const faded = await page.evaluate(() => [...document.querySelectorAll('main section')].filter((s) => getComputedStyle(s).opacity !== '1').length);
+  expect(faded).toBe(0);
+  await ctx.close();
+});

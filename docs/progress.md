@@ -3,6 +3,15 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.14.0 · signature effects: the connected universe (DEC-24)
+
+| Item | Status | Evidence |
+|---|---|---|
+| 3-6-9 emblem (banner, headings, footer, site icon) and "The meaning of 369" | implemented, verified locally; meanings to be confirmed by the owner | `e2e/home.spec.ts`, screenshots |
+| Turning globe with arcs and pulses; energy field; scroll reveal | implemented, verified locally (desktop, phone, reduced motion) | `e2e/home.spec.ts`, recording |
+| Effect switches and speed in Website settings | implemented, verified locally | `apps/api/test/home.test.ts` |
+| Real destination points on the globe; first-visit emblem intro | designed (DEC-24 proposals), not built | |
+
 ## v0.13.0 · the customer journey, end to end (DEC-23)
 
 | Item | Status | Evidence |
@@ -129,6 +138,10 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.14.0 (Claude): DEC-24. `components/Emblem.tsx` (pure SVG), `components/Universe.tsx` (one canvas; modes `globe`
+  and `field`; seeded random so it is the same each visit; stops off screen and in background tabs; reduced motion or
+  `fx_speed: still` draws one frame), `components/Reveal.tsx` (adds `reveal-on` to the page, then `is-in` per block;
+  CSS hides only under `reveal-on`). `app/icon.svg` is the site icon. Styles: the "0.14.0 connected universe" block.
 - 0.13.0 (Claude): DEC-23. Search and order in `lib/tour-filter.ts` (pure; budget held in paise, typed in rupees in
   the address; `ORDERS` is typed against `TourSort`); tour list `app/tours/page.tsx`; tour page `app/tours/[code]/page.tsx`
   (`?departure=` preselects a date in `BookingForm`); checkout and after-request in `components/BookingView.tsx`
