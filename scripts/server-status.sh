@@ -26,4 +26,4 @@ else
   say "Recent errors (journal, last 10)"
 fi
 ERRS=$(sudo journalctl -u c369-api -u c369-web -p warning -n 10 --no-pager -q "${SINCE[@]}" 2>/dev/null)
-if [[ -n $ERRS ]]; then sed 's/^/    /' <<<"$ERRS"; else echo "    none"; fi
+if [[ -n $ERRS ]]; then printf '%s\n' "$ERRS" | sed 's/^/    /'; else echo "    none"; fi
