@@ -1,15 +1,18 @@
 /**
  * One tour as a card (home page and tour list, 0.9.0; restyled 0.11.0): cover photo with its alt text, destination and
  * length, title, the operator who runs it (when the Website shows operators), the next departures and the lowest
- * adult price. Without a photo the card shows a plain coloured band.
+ * adult price. Without a photo the card shows a plain coloured band. 0.13.0 (DEC-23): "Only N seats left" when the next
+ * open departure is at or below the Website's low-seat alert (0 = never), so scarcity is shown only when it is real.
  * Must never: show anything the public tour view does not contain, or compute a price (fromPrice comes from the API).
  */
 import Link from 'next/link';
 import { mediaUrl, type TourPublic } from '@c369/contracts';
 import { day, nightsText, rupees } from '../lib/format';
 
-export function TourCard({ t }: { t: TourPublic }) {
+export function TourCard({ t, lowSeats = 0 }: { t: TourPublic; lowSeats?: number }) {
   const next = t.departures.filter((d) => d.availability !== 'closed').slice(0, 2);
+  const open = t.departures.find((d) => d.availability === 'available');
+  const few = !!open && lowSeats > 0 && open.seatsLeft <= lowSeats;
   const cover = t.version.images[0];
   return (
     <Link className="card tour-card" href={`/tours/${t.code}`}>
@@ -27,6 +30,11 @@ export function TourCard({ t }: { t: TourPublic }) {
       <strong className="title">{t.version.title}</strong>
       {t.operator && <span className="operator">Operated by {t.operator}</span>}
       <span className="dates">{next.length ? `Next: ${next.map((d) => day(d.startDate) + (d.availability === 'sold_out' ? ' (sold out)' : '')).join(', ')}` : 'New dates coming soon'}</span>
+      {few && (
+        <span className="few">
+          Only {open!.seatsLeft} {open!.seatsLeft === 1 ? 'seat' : 'seats'} left on {day(open!.startDate)}
+        </span>
+      )}
       <span className="from">
         From <strong className="price">{rupees(t.fromPrice)}</strong> per person
       </span>

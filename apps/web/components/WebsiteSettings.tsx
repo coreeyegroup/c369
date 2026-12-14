@@ -4,18 +4,21 @@
  * Featured tours are typed as web addresses, one per line, in order; the tours on sale are listed to copy from.
  * 0.10.0: legal identity (company, offices, Grievance and Nodal Officers), complaint timers and hidden tours.
  * 0.11.0: home page headline, banner photo, reasons to book, holiday styles, operator credit, who does what, custom trip.
+ * 0.13.0: tour list order, budget choices (typed in rupees, saved in paise), low-seat alert, steps after a request.
  * Must never: save without a reason, or send a value of the wrong kind (the API checks again).
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { SELLING_MODEL_LABELS, SITE_SETTING_KEYS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 
-const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text'];
-const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31] };
+const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text', 'budget_steps', 'next_steps'];
+const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31], low_seats_alert: [0, 50] };
+/** Money lists typed in whole rupees, one per line, and saved in paise. */
+const RUPEE_LISTS: SiteSettingKey[] = ['budget_steps'];
 /** Lists of tour web addresses (lower case, one per line or comma) and lists of texts (one per line, case kept). */
 const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
-const TEXT_LISTS: SiteSettingKey[] = ['trust_points', 'holiday_styles', 'role_company', 'role_operator'];
+const TEXT_LISTS: SiteSettingKey[] = ['trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps'];
 const BOOLEANS: SiteSettingKey[] = ['show_operator'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
@@ -28,6 +31,9 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
   const shown = (k: SiteSettingKey) => {
     const v = site[k];
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+    if (RUPEE_LISTS.includes(k)) return (v as number[]).length ? (v as number[]).map((p) => `₹${(p / 100).toLocaleString('en-IN')}`).join(', ') : 'None (hidden)';
+    if (k === 'tour_sort_default') return TOUR_SORT_LABELS[v as keyof typeof TOUR_SORT_LABELS] ?? String(v);
+    if (k === 'low_seats_alert' && v === 0) return 'Never shown';
     if (Array.isArray(v)) return v.length ? v.join(TEXT_LISTS.includes(k) ? ' · ' : ', ') : k === 'featured_tours' ? 'Automatic: the tours departing soonest' : 'None (hidden)';
     if (k === 'hero_tour' && v === '') return 'Automatic: the first featured tour with a photo';
     if (k === 'default_selling_model') return SELLING_MODEL_LABELS[v as keyof typeof SELLING_MODEL_LABELS] ?? String(v);
@@ -43,6 +49,8 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
         ? Number(raw)
         : BOOLEANS.includes(k)
           ? raw === 'yes'
+          : RUPEE_LISTS.includes(k)
+            ? raw.split(/[\n,]/).map((x) => x.replace(/[^\d]/g, '')).filter(Boolean).map((x) => Number(x) * 100)
           : LISTS.includes(k)
             ? raw.split(/[\n,]/).map((x) => x.trim().toLowerCase()).filter(Boolean)
             : TEXT_LISTS.includes(k)
@@ -87,6 +95,14 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                       </option>
                     ))}
                   </select>
+                ) : k === 'tour_sort_default' ? (
+                  <select name="value" defaultValue={String(site[k])}>
+                    {TOUR_SORTS.map((m) => (
+                      <option key={m} value={m}>
+                        {TOUR_SORT_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
                 ) : BOOLEANS.includes(k) ? (
                   <select name="value" defaultValue={site[k] ? 'yes' : 'no'}>
                     <option value="yes">Yes</option>
@@ -95,7 +111,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                 ) : NUMBERS[k] ? (
                   <input name="value" type="number" min={NUMBERS[k]![0]} max={NUMBERS[k]![1]} defaultValue={String(site[k])} className="tiny" />
                 ) : LONG.includes(k) ? (
-                  <textarea name="value" rows={3} defaultValue={Array.isArray(site[k]) ? (site[k] as string[]).join('\n') : String(site[k])} />
+                  <textarea name="value" rows={3} defaultValue={RUPEE_LISTS.includes(k) ? (site[k] as number[]).map((p) => String(p / 100)).join('\n') : Array.isArray(site[k]) ? (site[k] as string[]).join('\n') : String(site[k])} />
                 ) : (
                   <input name="value" type={EMAILS.includes(k) ? 'email' : 'text'} defaultValue={String(site[k])} />
                 )}

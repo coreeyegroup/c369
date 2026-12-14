@@ -3,6 +3,19 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.13.0 · the customer journey, end to end (DEC-23)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Tour search: where, month, travellers, budget, length, style, order; removable filters; result count | implemented, verified locally | `tour-filter.test.mjs`, `e2e/home.spec.ts` |
+| Tour page as a decision page (facts, section menu, dates table, cancellation table, help box, phone bar) | implemented, verified locally (desktop and phone) | screenshots, `e2e/booking.spec.ts` |
+| Booking panel steps, room check, honest low-seat alert | implemented, verified locally | `e2e/booking.spec.ts` |
+| Checkout progress, error list, lead traveller as contact, hold warning | implemented, verified locally | `e2e/booking.spec.ts` |
+| After the request: next steps, save and print, help with reference, recovery after a hold ends | implemented, verified locally | screenshots |
+| Not found (404 kept) and error pages | implemented, verified locally | `e2e/access.spec.ts`, `e2e/dashboards.spec.ts` |
+| Journey settings (order, budgets, low-seat alert, next steps) | implemented, verified locally | `apps/api/test/home.test.ts` |
+| Departure calendar, shortlist, compare, reviews, screen-reader test by a person | designed (DEC-23 proposals), not built | |
+
 ## v0.12.0 · classic look for the public website (DEC-22)
 
 | Item | Status | Evidence |
@@ -116,6 +129,12 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.13.0 (Claude): DEC-23. Search and order in `lib/tour-filter.ts` (pure; budget held in paise, typed in rupees in
+  the address; `ORDERS` is typed against `TourSort`); tour list `app/tours/page.tsx`; tour page `app/tours/[code]/page.tsx`
+  (`?departure=` preselects a date in `BookingForm`); checkout and after-request in `components/BookingView.tsx`
+  (`Desk` props from `deskOf(site)` in `lib/session.ts`); `app/not-found.tsx`, `app/error.tsx`. Do not add a
+  `loading.tsx` above a route that calls `notFound()`: streaming would turn its 404 into 200. Styles: the
+  "0.13.0 journeys" block in `globals.css`.
 - 0.12.0 (Claude): DEC-22. Visual change only: the "0.12.0 classic look" block in `globals.css` (variables in
   `:root`), section labels in `app/page.tsx`, fonts `@fontsource-variable/inter` and `cormorant-garamond`.
 - 0.11.0 (Claude): DEC-21. Home page `app/page.tsx` (sections read Website settings; destinations come from the public

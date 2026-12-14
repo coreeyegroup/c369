@@ -91,7 +91,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await guest.goto('/tours');
   await guest.getByRole('link', { name: new RegExp(title) }).click();
   await expect(guest.getByRole('heading', { name: title })).toBeVisible();
-  await expect(guest.getByText('4 seats left')).toBeVisible();
+  await expect(guest.getByText('4 seats left').first()).toBeVisible();
   await guest.getByLabel(/Private guide/).check();
   await guest.getByRole('button', { name: 'Get price' }).click();
   const price = guest.getByRole('region', { name: 'Your price' });
@@ -100,14 +100,21 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await guest.getByRole('button', { name: 'Hold 2 seats' }).click();
   await expect(guest).toHaveURL(/\/booking\/C369-\d{6}\?t=/);
   await expect(guest.getByRole('status').first()).toContainText('Seats held');
+  // 0.13.0: sending an empty form lists what to fix, with links to the fields; the lead traveller is the contact.
+  await guest.getByRole('button', { name: 'Send booking request' }).click();
+  const fix = guest.locator('.error-summary');
+  await expect(fix).toContainText('Please fix these 3 things');
+  await expect(fix.getByRole('link', { name: /full name of traveller 1/ })).toBeVisible();
   await guest.getByLabel('Full name (as on ID)').nth(0).fill('Asha Rao');
   await guest.getByLabel('Full name (as on ID)').nth(1).fill('Kiran Rao');
-  await guest.getByLabel('Contact name').fill('Asha Rao');
+  await expect(guest.getByLabel('The lead traveller is the contact')).toBeChecked();
   await guest.getByLabel('Email').fill(`asha.${tag}@example.com`);
   await guest.getByRole('button', { name: 'Send booking request' }).click();
   await expect(guest.getByRole('status').first()).toContainText('Waiting for confirmation');
   await expect(guest.getByRole('region', { name: 'Cancellation policy agreed' })).toContainText('15 or more days before departure: 80% refund');
-  const reference = (await guest.getByRole('heading', { level: 1 }).textContent())!.replace('Booking ', '').trim();
+  await expect(guest.getByRole('heading', { level: 1 })).toHaveText('Request received');
+  await expect(guest.getByRole('list', { name: 'Booking progress' })).toContainText('Request sent');
+  const reference = new URL(guest.url()).pathname.split('/').pop()!;
 
   // 4. The desk confirms; the guest sees it, and can find it again with reference + email.
   await desk.goto('/admin/bookings?status=pending_confirmation');
@@ -122,7 +129,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await other.getByLabel('Booking reference').fill(reference);
   await other.getByLabel('Email').fill(`asha.${tag}@example.com`);
   await other.getByRole('button', { name: 'Find booking' }).click();
-  await expect(other.getByRole('heading', { name: `Booking ${reference}` })).toBeVisible();
+  await expect(other.getByText(`Booking ${reference}`)).toBeVisible();
   await expect(other.getByRole('button', { name: 'Cancel booking' })).toHaveCount(0); // lookup is read-only
   // Without the link's token, the booking stays private.
   await other.goto(`/booking/${reference}`);

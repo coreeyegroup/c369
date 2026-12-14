@@ -4,6 +4,41 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.13.0] · 2026-12-14 · Agent: Claude
+- **The customer journey, end to end** (owner, 14 Dec: "What is the meaning of UiUX? Why are you not considering
+  this"; DEC-23). 0.12.0 changed the look; this release changes how each step works. Web only, no migration.
+  - **Find a tour**: one search bar with where, month (only months with open dates), travellers, budget per person and
+    trip length; holiday style chips; a result count always shown; each active filter shown with an × to remove it
+    alone; sort by recommended, soonest, price either way or length; an empty result offers to widen the search or plan
+    a custom trip. Everything is in the address, so a search can be shared.
+  - **Decide**: tour page with breadcrumbs, key facts first (length, from price, next date, styles), a section menu with
+    price and "Check dates" that stays at the top, numbered itinerary, included and not included side by side, a dates
+    and prices table whose "Choose" picks that date in the booking panel, cancellation as a table, "How booking works"
+    in four steps, and a help box (call, WhatsApp with the tour named, email). Phones get a bottom bar with the price
+    and "Check dates".
+  - **Price and hold**: numbered steps, minus and plus buttons, a live check that rooms fit the adults exactly (the
+    API's rule) before "Get price", "Only N seats left" only when true, and plain words on what holding means.
+  - **Checkout**: progress line (choose, your details, request sent, confirmed, payment); summary beside the form; the
+    lead traveller is the contact by default; every field checked before sending, with a list of what to fix linking to
+    each field; a warning in the last five minutes of a hold.
+  - **After the request**: "Request received" with "What happens next" (a Website setting), copy link and print, the
+    tour desk's contacts with the reference, a complaint link, history folded away; a way back after a hold ends or a
+    booking is cancelled or not confirmed.
+  - **States**: a site-styled "page not found" (still status 404) with search and ways on; an error page with "Try
+    again"; a loading outline on the booking page.
+  - New Website settings: `tour_sort_default`, `budget_steps` (paise; typed in rupees), `low_seats_alert`, `next_steps`.
+    Older releases ignore unknown settings, so a rollback is safe.
+- **Fixed**: section headings on tour and booking pages were 16 px (smaller than body text); on phones the tour page's
+  body collapsed to zero width after the 0.12.0 layout (now one column); the booking progress line widened phone pages.
+- **Verified**: typecheck; build; Playwright 26 passed, 2 skipped (fresh database, desktop and phone; booking and home
+  specs updated for the new checkout and filters); API 92/92 (journey settings have defaults and refuse wrong values); web 4/4
+  (budget, length and order); scripts 18/18; colour contrast AA (gold 4.6:1, muted 5.5:1 on ivory); before and after
+  screenshots on desktop and phone.
+- **Not verified**: the live server; screen-reader run (structure and names checked by Playwright roles only); real
+  photos; browsers other than Chromium.
+- **Next**: online payment step (Phase 3) completes the progress line; customer account "My trips" polish; reviews
+  from completed bookings; a custom-trip request form (W2).
+
 ## [0.12.0] · 2026-12-14 · Agent: Claude
 - **Classic look for the public website** (owner, 14 Dec: "It must and should feel elite, classic and must feel
   trustworthy"; DEC-22). Visual change only: no feature, setting, route or data change, no migration.

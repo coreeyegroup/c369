@@ -61,6 +61,23 @@ describe('0.11.0 home page redesign (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.deepEqual(site.holiday_styles, DEFAULT_SITE_SETTINGS.holiday_styles);
     assert.equal(site.hero_title, DEFAULT_SITE_SETTINGS.hero_title);
 
+    // 0.13.0 (DEC-23): booking-journey settings have defaults, are checked and audited like every other setting.
+    assert.equal(site.tour_sort_default, 'recommended');
+    assert.deepEqual(site.budget_steps, [1500000, 2500000, 5000000, 10000000]);
+    assert.equal(site.low_seats_alert, 5);
+    assert.ok(site.next_steps.length > 0);
+    const put = (key: string, value: unknown) => dev.call('PUT', '/api/admin/site-settings', { key, value, reason: 'journey settings' });
+    assert.equal((await put('tour_sort_default', 'cheapest')).status, 400, 'only the listed orders');
+    assert.equal((await put('budget_steps', [2500000.5])).status, 400, 'money is whole paise');
+    assert.equal((await put('low_seats_alert', 51)).status, 400);
+    assert.equal((await put('tour_sort_default', 'price_low')).status, 200);
+    assert.equal((await put('low_seats_alert', 0)).status, 200);
+    const after = (await guest.call('GET', '/api/site')).body;
+    assert.equal(after.tour_sort_default, 'price_low');
+    assert.equal(after.low_seats_alert, 0);
+    await put('tour_sort_default', 'recommended');
+    await put('low_seats_alert', 5);
+
     // Marketplace is read from 0.11.0 but saved only from the next release (rollback to 0.10.x stays safe).
     const early = await desk.call('POST', '/api/admin/tours', { code: 'home-early', draft: { ...draft('Early'), contractingModel: 'marketplace' } });
     assert.equal(early.status, 400, 'marketplace is not saved yet');
