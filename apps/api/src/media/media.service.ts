@@ -4,7 +4,9 @@
  * second person publishes a version that shows it.
  * - The file type is read from the bytes, not trusted from the browser; the size limit is MEDIA_MAX_MB.
  * - Files are stored by their SHA-256, so the same photo uploaded twice is stored once.
- * Must never: serve a photo that no published version shows to someone without catalogue access, store anything
+ * - 0.15.0 (DEC-25): the photo chosen as the Private Travel banner (Website setting private_photo, set only by
+ *   system.settings.configure and audited) is public too.
+ * Must never: serve a photo that no published version shows (or the chosen banner) to someone without catalogue access, store anything
  * that is not one of the three image types, or let a version show another tour's photo.
  * Consumers: MediaController, CatalogService (checks a draft's photos).
  */
@@ -78,7 +80,8 @@ export class MediaService {
   async read(id: string, who: Principal | undefined): Promise<{ data: Buffer; contentType: string; isPublic: boolean; etag: string }> {
     const { rows } = await this.db.pool.query(
       `SELECT m.storage_key, m.content_type, encode(m.sha256, 'hex') AS sha,
-              EXISTS (SELECT 1 FROM tour_version v WHERE v.package_id = m.package_id AND v.status = 'published' AND v.images @> jsonb_build_array(jsonb_build_object('id', m.id::text))) AS is_public
+              EXISTS (SELECT 1 FROM tour_version v WHERE v.package_id = m.package_id AND v.status = 'published' AND v.images @> jsonb_build_array(jsonb_build_object('id', m.id::text)))
+              OR EXISTS (SELECT 1 FROM site_setting s WHERE s.key = 'private_photo' AND s.value = to_jsonb(m.id::text)) AS is_public
          FROM media_asset m WHERE m.id = $1`,
       [id],
     );

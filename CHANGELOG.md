@@ -4,6 +4,42 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.15.0] · 2026-12-14 · Agent: Claude
+- **Complete redesign in noir and gold, with the Private Travel & Experiences service** (owner, 14 Dec: "I need
+  complete re design with visual effects, add special service that features are as attached file … eligt visual
+  spect feel effects, metafer 369, connect universe energy", with four reference designs; DEC-25). Migration 0012.
+  - **Noir and gold theme, now the default**: near-black warm surfaces, champagne-bronze serif headings in a gold
+    gradient, letter-spaced small capitals, thin gold rules, gold buttons, cinematic warm tone on banner photos. Every
+    page follows it (public, booking and staff screens). The 0.12.0 ivory and navy look stays as a choice
+    (`site_theme`). Colours are now tokens, so a theme restates them in one place.
+  - **New structure and alignment**: centred crests (rules with a gap, small capitals, short rule, title, italic line),
+    side headings with a gold bar, centred italic taglines between rules, reasons to book as an icon row with gold
+    dividers, section heads closed by a short gold rule.
+  - **369 energy in the same language**: fine gold arcs sweep across the banner and dark sections in groups of three
+    and six, with a light travelling along them (`fx_arcs`); the globe, emblem and meaning sections restyled in gold.
+  - **Private Travel & Experiences** at `/private`, in the menu and featured on the home page: overview, philosophy
+    with six values (Discretion, Privacy, Individuality, Precision, Integrity, Continuity), the ten-item scope of
+    arrangements with fine-line icons, Privacy & Discretion, Private Engagement, taglines, the disclaimer that
+    specialist arrangements are coordinated through authorised independent providers, and a private consultation form.
+    Wording follows the owner's latest reference (the softer "Privacy", "Destination insight and travel advisory").
+  - **Consultation requests reach the staff desk**: new table `enquiry` with its history. The visitor gets a
+    reference (`P-XXXXXXX`) and nothing else back; consent to be contacted is required; a robot trap stores nothing.
+    New staff screen **Enquiries** (`/admin/enquiries`, cases.read to see, cases.update to move New, In conversation,
+    Closed with an internal note; each step audited).
+  - **Owner control**: 26 new Website settings: theme, arcs, the service on or off, its home feature, and every text
+    of the page (lists take an icon name per line, for example `lock | Discretion`), plus an optional banner photo.
+- **Verified**: typecheck and build; API 96/96 (new `private.test.ts`: defaults, wrong values refused, request to
+  desk, consent, robot trap, permissions, audit trail, banner photo made public, long queue); web 4/4; Playwright 32 passed, 2 skipped (new
+  `e2e/private.spec.ts` on desktop and phone); no horizontal overflow at 390 px on home, private, tour list, tour and
+  contact pages; light theme checked by screenshots; no console errors.
+- **Review fixes**: a photo chosen as the Private Travel banner is now served to visitors (and must exist in the
+  library, else the setting is refused); a status change on the Enquiries desk answers with that enquiry even when the
+  queue holds more than 500.
+- **Not verified**: the live server; real photography (sample drawings used; the private stage uses a drawn backdrop
+  until a photo is chosen); contrast of the gold gradient on every phone screen by a person.
+- **Next**: owner to supply a private-travel photo and confirm the texts; optional email acknowledgement of an
+  enquiry and a desk reply template; custom-trip requests through the same Enquiries desk.
+
 ## [0.14.0] · 2026-12-14 · Agent: Claude
 - **Signature effects: "Connect369, the connected universe"** (owner, 14 Dec: "I need more visual effects, global
   connect 369, connect universe and its energy, which metaphor meaning"; DEC-24). Web only, no migration.

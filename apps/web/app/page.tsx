@@ -6,14 +6,18 @@
  * (Connect369 sells, takes payment and answers for the trip; the named operator runs it), how booking works, and an
  * invitation to plan a custom trip. Every text is a Website setting with a standard default; an emptied list hides its
  * section. Destinations and counts come from the tours on sale, so nothing is typed twice.
+ * 0.15.0 (DEC-25) noir and gold redesign: crest-style banner with gold arcs, reasons to book as a fine-line values
+ * row with gold dividers, and the Private Travel & Experiences feature (private_home) after the meaning of 369.
  * Must never: imply that buying a tour is linked to joining, recruiting or earning (customers buy without joining),
  * show reviews, ratings or numbers that are not real, or link to the Member Program (menu and footer only).
  */
 import Link from 'next/link';
-import { mediaUrl, type SiteSettings, type TourPublic } from '@c369/contracts';
+import { iconLine, mediaUrl, type LineIcon as IconName, type SiteSettings, type TourPublic } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
 import { Emblem } from '../components/Emblem';
 import { Universe } from '../components/Universe';
+import { LineIcon, iconFor } from '../components/LineIcon';
+import { Arcs, Tagline } from '../components/Ornament';
 import { publicTours, siteSettings } from '../lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -50,6 +54,8 @@ const point = (line: string) => {
   const [title, ...rest] = line.split('|');
   return { title: title.trim(), text: rest.join('|').trim() };
 };
+/** Icons for the reasons to book when a line names none: checked, prices, one desk, terms, then any. */
+const TRUST_ICONS: IconName[] = ['shield', 'scales', 'bell', 'layers', 'compass', 'key'];
 
 export default async function Home() {
   const [site, tours] = await Promise.all([siteSettings(), publicTours()]);
@@ -67,10 +73,17 @@ export default async function Home() {
           <img className="hero-photo" src={mediaUrl(hero.id)} alt="" fetchPriority="high" decoding="async" />
         )}
         {site.fx_globe && <Universe mode="globe" speed={site.fx_speed} className="hero-universe" />}
+        {site.fx_arcs && <Arcs className="hero-arcs" />}
         <div className="hero-inner wrap">
+          <span className="crest-top" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
           {site.fx_motif && <Emblem size={56} className="hero-emblem" turning glow />}
           {site.tagline && <p className="eyebrow">{site.tagline}</p>}
-          <h1 id="hero-title">{site.hero_title}</h1>
+          <span className="crest-rule" aria-hidden="true" />
+          <h1 id="hero-title" className="gold-text">{site.hero_title}</h1>
           {site.intro && <p className="hero-text">{site.intro}</p>}
           <form className="search" action="/tours" method="get" role="search" aria-label="Search tours">
             <label className="where">
@@ -116,12 +129,17 @@ export default async function Home() {
       {site.trust_points.length > 0 && (
         <section className="trust" aria-label="Why book with us">
           <ul className="wrap">
-            {site.trust_points.map(point).map((p) => (
-              <li key={p.title}>
-                <strong>{p.title}</strong>
-                {p.text && <span>{p.text}</span>}
-              </li>
-            ))}
+            {site.trust_points.map((line, i) => {
+              const { icon, text } = iconLine(line);
+              const p = point(text);
+              return (
+                <li key={p.title}>
+                  <LineIcon name={icon ?? TRUST_ICONS[i] ?? iconFor(null, i)} size={30} />
+                  <strong>{p.title}</strong>
+                  {p.text && <span>{p.text}</span>}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -151,6 +169,63 @@ export default async function Home() {
         </section>
       )}
 
+      {site.private_enabled && site.private_home && (
+        <section className={`private-feature${site.private_photo ? ' has-photo' : ''}`} aria-labelledby="pf-title">
+          {site.private_photo && (
+            // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
+            <img className="pf-photo" src={mediaUrl(site.private_photo)} alt="" loading="lazy" decoding="async" />
+          )}
+          <span className="p-glow" aria-hidden="true" />
+          {site.fx_arcs && <Arcs />}
+          <div className="wrap pf-inner">
+            <div className="crest">
+              <span className="crest-top" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              {site.private_eyebrow && <p className="crest-eyebrow">{site.private_eyebrow}</p>}
+              <span className="crest-rule" aria-hidden="true" />
+              <h2 id="pf-title" className="crest-title">
+                {site.private_title}
+              </h2>
+              {site.private_motto && <p className="crest-line">{site.private_motto}</p>}
+              <span className="crest-rule" aria-hidden="true" />
+            </div>
+            {site.private_overview[0] && <p className="pf-text">{site.private_overview[0]}</p>}
+            {site.private_capabilities.length > 0 && (
+              <ul className="scope-list pf-scope">
+                {site.private_capabilities.map(iconLine).map((c, i) => (
+                  <li key={c.text}>
+                    <LineIcon name={iconFor(c.icon, i)} size={28} />
+                    <span>{c.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {site.private_values.length > 0 && (
+              <ul className="values-row" aria-label="Our values">
+                {site.private_values.map(iconLine).map((v, i) => (
+                  <li key={v.text}>
+                    <LineIcon name={iconFor(v.icon, i)} size={30} />
+                    <span>{v.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Tagline text={site.private_tagline} sub={site.private_tagline_sub} />
+            <p className="custom-actions">
+              <Link href="/private" className="button">
+                Discover private travel
+              </Link>
+              <Link href="/private#consult" className="button ghost">
+                Request a consultation
+              </Link>
+            </p>
+          </div>
+        </section>
+      )}
+
       <div className="wrap">
         {site.featured_count > 0 && (
           <section aria-labelledby="featured">
@@ -158,7 +233,7 @@ export default async function Home() {
               {site.fx_motif && <Emblem size={26} className="mark" />}
               <p className="label">Journeys</p>
               <h2 id="featured">Departing soon</h2>
-              <p>Fixed dates with seats still open</p>
+              <p className="head-line">Fixed dates with seats still open</p>
             </div>
             {tours === null ? (
               <p className="error" role="alert">

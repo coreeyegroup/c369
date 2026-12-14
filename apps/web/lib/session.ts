@@ -28,6 +28,7 @@ import {
   type Role,
   type AccessSettings,
   GrievanceStaffSchema,
+  EnquiryStaffSchema,
   SitePageAdminSchema,
   SitePagePublicSchema,
 } from '@c369/contracts';
@@ -173,6 +174,8 @@ export const waitlist = () => getJson('/api/admin/waitlist', (x) => x as Waitlis
 /** A website page as the public sees it today; null when the API is unreachable or the page does not exist. */
 export const sitePage = (slug: string) => getJson(`/api/site/pages/${encodeURIComponent(slug)}`, (x) => SitePagePublicSchema.parse(x));
 export const adminPages = () => getJson('/api/admin/pages', (x) => SitePageAdminSchema.array().parse(x));
+/** Private consultation enquiries for the staff desk (0.15.0, DEC-25). */
+export const adminEnquiries = (status?: string) => getJson(`/api/admin/enquiries${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => EnquiryStaffSchema.array().parse(x));
 export const adminGrievances = (status?: string) => getJson(`/api/admin/grievances${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => GrievanceStaffSchema.array().parse(x));
 
 /** The tour desk's public contacts and the steps after a booking request, for the booking pages (0.13.0, DEC-23). */

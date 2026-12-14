@@ -35,6 +35,9 @@ export class SiteService {
     const parsed = SITE_SETTING_SCHEMAS[key].safeParse(value);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ? `Not a valid value: ${parsed.error.issues[0].message}` : 'Not a valid value.');
     await this.db.tx(async (c) => {
+      // The Private Travel banner must be a photo in the library; choosing it makes it public (MediaService.read).
+      if (key === 'private_photo' && parsed.data && !(await c.query('SELECT 1 FROM media_asset WHERE id = $1', [parsed.data])).rowCount)
+        throw new BadRequestException('No photo in the library has this id. Upload it on a tour first, then copy its image address.');
       const before = await c.query('SELECT value FROM site_setting WHERE key = $1 FOR UPDATE', [key]);
       await c.query(
         `INSERT INTO site_setting (key, value, updated_by, updated_at) VALUES ($1, $2, $3, now())

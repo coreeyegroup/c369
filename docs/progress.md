@@ -3,6 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.15.0 · noir and gold redesign with Private Travel & Experiences (DEC-25)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Noir and gold theme (default), ivory theme kept as a setting | implemented, verified locally (desktop, phone, light theme screenshots) | `e2e/private.spec.ts`, screenshots |
+| New structure: crests, side headings, taglines, icon rows, gold arcs with travelling light | implemented, verified locally | screenshots |
+| Private Travel & Experiences page, menu link and home feature, all texts as settings | implemented, verified locally; owner to confirm texts and add a photo | `e2e/private.spec.ts`, `apps/api/test/private.test.ts` |
+| Private consultation request to the Enquiries desk (reference, consent, robot trap, audit) | implemented, verified locally | `apps/api/test/private.test.ts`, `e2e/private.spec.ts` |
+| Acknowledgement email, reply templates, assignment, separate permission | designed (DEC-25 proposals), not built | |
+
 ## v0.14.0 · signature effects: the connected universe (DEC-24)
 
 | Item | Status | Evidence |
@@ -138,6 +148,11 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.15.0 (Claude): DEC-25. Theme tokens at the top of `globals.css` (`--surface`, `--btn`, `--deep`, tints) restated
+  under `html[data-theme='noir']`; the "0.15.0 noir and gold" block holds crests, arcs, icon rows and the private page.
+  `components/Ornament.tsx` (Crest, SideHead, Tagline, Arcs), `components/LineIcon.tsx` (names in `LINE_ICONS`,
+  `iconLine()` in contracts), `app/private/page.tsx`, `components/PrivateEnquiry.tsx`; desk `app/admin/enquiries`,
+  `components/EnquiryDesk.tsx`; API `site/enquiry.service.ts` and `enquiry.controller.ts`; migration 0012.
 - 0.14.0 (Claude): DEC-24. `components/Emblem.tsx` (pure SVG), `components/Universe.tsx` (one canvas; modes `globe`
   and `field`; seeded random so it is the same each visit; stops off screen and in background tabs; reduced motion or
   `fx_speed: still` draws one frame), `components/Reveal.tsx` (adds `reveal-on` to the page, then `is-in` per block;
