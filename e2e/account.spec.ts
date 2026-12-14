@@ -23,9 +23,11 @@ function totp(secret: string, offset = 0): string {
 
 test('the website opens without signing in; sign-in links are optional', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Connect369' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
   await expect(page.getByText('You never need an account to look around.')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Member login' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Member login' })).toBeVisible();
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Staff sign-in' })).toBeVisible();
 });
 

@@ -1,12 +1,14 @@
 /**
  * Footer of every page (0.10.0, DEC-20): help and legal links, the registered company name, office and registration
  * numbers, and the contact line, as the Consumer Protection (Direct Selling) Rules, 2021 ask a website to show.
- * Sign-in links show only to signed-out visitors.
+ * Sign-in links show only to signed-out visitors. 0.11.0 (DEC-21): restyled with the word mark, and a line saying that
+ * the named operators run the tours, while the Website shows operators.
  * Must never: link to the Member Program from customer pages beyond the footer (owner, 14 Dec 2026: "Partner with
  * us" in the menu and footer only, once those pages exist), or show staff links beyond "Staff sign-in".
  */
 import Link from 'next/link';
 import type { SiteSettings } from '@c369/contracts';
+import { BrandName } from './BrandName';
 
 export const FOOTER_HELP = [
   { href: '/about', label: 'About us' },
@@ -30,6 +32,10 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
   return (
     <footer className="site">
       <div className="footer-cols">
+        <div className="footer-brand">
+          <BrandName name={site.brand_name} />
+          {site.tagline && <p>{site.tagline}</p>}
+        </div>
         <nav aria-label="Help">
           <h2>Help</h2>
           <ul>
@@ -76,6 +82,7 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
         {site.branch_offices && <p>Branch offices: {site.branch_offices.split('\n').filter(Boolean).join(' · ')}</p>}
         {site.registration_numbers && <p>{site.registration_numbers}</p>}
         {contact && <p className="contact-line">{contact}</p>}
+        {site.show_operator && <p>Tours are run by the independent operators named on each tour page. {site.brand_name} sells them and handles payment, support and complaints.</p>}
       </div>
     </footer>
   );

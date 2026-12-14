@@ -8,7 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { mediaUrl, type TourAdmin, type TourVersion } from '@c369/contracts';
+import { mediaUrl, SELLING_MODEL_LABELS, SELLING_MODELS, type SellingModel, type TourAdmin, type TourVersion } from '@c369/contracts';
 import { api, message } from './api';
 import { PhotoPicker } from './PhotoPicker';
 import { day, nightsText, rupees } from '../lib/format';
@@ -69,6 +69,7 @@ function readDraft(f: FormData) {
     }),
     policyText: String(f.get('policyText') ?? ''),
     images: JSON.parse(String(f.get('images') ?? '[]')) as { id: string; alt: string }[],
+    styles: f.getAll('styles').map(String),
   };
 }
 
@@ -132,15 +133,19 @@ function VersionSummary({ v }: { v: TourVersion }) {
           'None'
         )}
       </dd>
-      <dt>Supplier (internal)</dt>
+      <dt>Holiday styles</dt>
+      <dd>{v.styles.length ? v.styles.join(', ') : 'None'}</dd>
+      <dt>Operator (supplier)</dt>
       <dd>
-        {v.supplierName || 'Not given'} · sold as {v.contractingModel}
+        {v.supplierName || 'Not given'} · {SELLING_MODEL_LABELS[v.contractingModel].split(':')[0]}
       </dd>
     </dl>
   );
 }
 
-function DraftFields({ v, tourId }: { v: TourVersion | null; tourId?: string }) {
+function DraftFields({ v, tourId, styles, defaultModel }: { v: TourVersion | null; tourId?: string; styles: string[]; defaultModel: SellingModel }) {
+  // Styles on the version that are no longer in the Website list stay ticked, so saving never drops them silently.
+  const choices = [...styles, ...(v?.styles ?? []).filter((x) => !styles.includes(x))];
   return (
     <>
       <label>
@@ -221,16 +226,29 @@ function DraftFields({ v, tourId }: { v: TourVersion | null; tourId?: string }) 
         Policy text shown to customers
         <textarea name="policyText" rows={2} defaultValue={v?.policyText} />
       </label>
+      {choices.length > 0 && (
+        <fieldset className="styles">
+          <legend>Holiday styles</legend>
+          {choices.map((x) => (
+            <label key={x} className="check">
+              <input type="checkbox" name="styles" value={x} defaultChecked={v?.styles.includes(x)} /> {x}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="row2">
         <label>
-          Supplier (internal)
+          Tour operator (shown to customers as &quot;Operated by&quot; while the Website setting is on)
           <input name="supplierName" defaultValue={v?.supplierName} />
         </label>
         <label>
-          We sell as
-          <select name="contractingModel" defaultValue={v?.contractingModel ?? 'principal'}>
-            <option value="principal">Principal (we sell our own package)</option>
-            <option value="agent">Agent (we sell for the supplier)</option>
+          How this tour is sold
+          <select name="contractingModel" defaultValue={v?.contractingModel ?? defaultModel}>
+            {SELLING_MODELS.map((m) => (
+              <option key={m} value={m}>
+                {SELLING_MODEL_LABELS[m]}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -238,7 +256,7 @@ function DraftFields({ v, tourId }: { v: TourVersion | null; tourId?: string }) 
   );
 }
 
-export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: string[]; me: string }) {
+export function TourManager({ tours, can, me, styles = [], defaultModel = 'principal' }: { tours: TourAdmin[]; can: string[]; me: string; styles?: string[]; defaultModel?: SellingModel }) {
   const router = useRouter();
   const canEdit = can.includes('catalog.tours.update');
   const canPublish = can.includes('catalog.publish');
@@ -344,7 +362,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
             {canEdit && open?.status !== 'submitted' && (
               <form className="form" onSubmit={guard(async (f) => void (await run('PUT', `/api/admin/tours/${t.id}/draft`, readDraft(f), 'Draft saved.')))}>
                 <h3>{open ? `Edit draft v${open.versionNo}` : returned ? `Start v${nextNo} (copy of the version sent back)` : `Start v${nextNo} (copy of what is on sale)`}</h3>
-                <DraftFields v={open ?? returned ?? pub} tourId={t.id} />
+                <DraftFields v={open ?? returned ?? pub} tourId={t.id} styles={styles} defaultModel={defaultModel} />
                 <button type="submit" disabled={busy}>
                   Save draft
                 </button>
@@ -513,7 +531,7 @@ export function TourManager({ tours, can, me }: { tours: TourAdmin[]; can: strin
               Web address <small>/tours/… lower-case letters, digits and dashes, e.g. coorg-coffee-trails</small>
               <input name="code" required pattern="[a-z0-9][a-z0-9-]{1,58}[a-z0-9]" />
             </label>
-            <DraftFields v={null} />
+            <DraftFields v={null} styles={styles} defaultModel={defaultModel} />
             <button type="submit" disabled={busy}>
               Create draft
             </button>

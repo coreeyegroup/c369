@@ -3,6 +3,18 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.11.0 · home page redesign, operator credit, selling models (DEC-21)
+
+| Item | Status | Evidence |
+|---|---|---|
+| New public look, header with phone menu, footer | implemented, verified locally (desktop and phone) | `e2e/home.spec.ts`, screenshots |
+| Home page sections from Website settings (banner search, reasons, departing soon, destinations, styles, who does what, custom trip) | implemented, verified locally; owner's photos pending | `e2e/home.spec.ts`, `home.test.ts` |
+| Tour list search and filters (q, month, travellers, style, category) | implemented, verified locally | `tour-filter.test.mjs`, `e2e/home.spec.ts` |
+| Operator named on tour cards and pages (setting) | implemented, verified locally | `home.test.ts` |
+| Holiday styles on tour versions | implemented, verified locally | `home.test.ts` |
+| Selling model per tour: principal, agent, marketplace; default setting | implemented, verified locally; tax, contracts and payouts per model not built (counsel and CA) | `home.test.ts` |
+| Operator records (legal details, checks, contract, payouts), marketplace seller details | designed (DEC-21 proposals), not built | |
+
 ## v0.10.0 · trust and legal pages (DEC-20, website plan W1)
 
 | Item | Status | Evidence |
@@ -83,6 +95,9 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
+0. Operator records (owner: services are outsourced; DEC-21): operator accounts with legal name, GSTIN, address,
+   contacts, licences, checks before going live, contract, payout account and default selling model; marketplace
+   seller details on tour pages (E-Commerce Amendment Rules from 1 Jan 2027); tax treatment per model after counsel/CA.
 0. Website plan W2 (storefront quality: own photos, tour page facts strip and essential trip information, filters,
    destination and theme pages, custom trip request); owner fills the placeholders and gets counsel's texts.
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
@@ -94,6 +109,11 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.11.0 (Claude): DEC-21. Home page `app/page.tsx` (sections read Website settings; destinations come from the public
+  tour list); header in `app/layout.tsx` (browse links twice: inline on wide screens, `details.menu` on phones);
+  `components/BrandName.tsx`; tour search in `lib/tour-filter.ts` (pure, tested); `TourPublic.operator` and
+  `sellingModel` set in `CatalogService.publicList`; `tour_version.styles`; `SELLING_MODELS` in contracts. Fonts come
+  from `@fontsource-variable/*` packages. New public styles are the "0.11.0 redesign" block in `globals.css`.
 - 0.10.0 (Claude): DEC-20. `apps/api/src/site/pages.service.ts` (versions, `live()` picks the newest published
   version effective today in India, else `DEFAULT_PAGE_BODIES` in `pages.defaults.ts`), `grievance.service.ts`
   (ticket, timers fixed at arrival from the settings, events, emails via `NotifyService.enqueueGrievance`),

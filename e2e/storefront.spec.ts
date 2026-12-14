@@ -109,8 +109,8 @@ test('photo → review → home and tour page; website text; desk sees the custo
   const guest = await browser.newPage();
   await guest.goto('/');
   // Both browser projects run at once and change the same settings, so the home page shows one of their texts.
-  await expect(guest.getByText(/^Tours we know well/)).toBeVisible();
-  await expect(guest.getByRole('heading', { name: 'Tours on sale' })).toBeVisible();
+  await expect(guest.getByRole('main').getByText(/^Tours we know well/)).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Departing soon' })).toBeVisible();
   await guest.goto('/tours');
   const card = guest.getByRole('link', { name: new RegExp(title) }).first();
   await expect(card.getByRole('img', { name: 'Coffee estate in the hills' })).toBeVisible();

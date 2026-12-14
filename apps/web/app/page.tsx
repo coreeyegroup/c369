@@ -1,48 +1,142 @@
 /**
- * Home page (0.9.0, DEC-19): the business name and introduction, featured tours with photos, how booking works, and
- * how to reach the tour desk. Every text comes from the Website settings (staff change them without a release).
- * The technical system status moved to the Developer dashboard; /healthz still answers for monitoring.
- * Must never: imply that buying a tour is linked to joining, recruiting or earning (customers buy without joining).
+ * Home page (0.11.0 redesign, DEC-21; owner approved the design on 14 Dec 2026). In order: a photo banner with the
+ * headline and a tour search, reasons to book, tours departing soon, destinations, holiday styles, who does what
+ * (Connect369 sells, takes payment and answers for the trip; the named operator runs it), how booking works, and an
+ * invitation to plan a custom trip. Every text is a Website setting with a standard default; an emptied list hides its
+ * section. Destinations and counts come from the tours on sale, so nothing is typed twice.
+ * Must never: imply that buying a tour is linked to joining, recruiting or earning (customers buy without joining),
+ * show reviews, ratings or numbers that are not real, or link to the Member Program (menu and footer only).
  */
 import Link from 'next/link';
+import { mediaUrl, type SiteSettings, type TourPublic } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
 import { publicTours, siteSettings } from '../lib/session';
 
 export const dynamic = 'force-dynamic';
 
+/** The next twelve months as YYYY-MM with a label, counted in India time. */
+function months(): { value: string; label: string }[] {
+  const now = new Date(Date.now() + 5.5 * 3_600_000);
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+    return { value: d.toISOString().slice(0, 7), label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) };
+  });
+}
+
+/** Destinations with their tour count and the first cover photo found, most tours first. */
+function destinations(tours: TourPublic[]) {
+  const by = new Map<string, { name: string; count: number; photo: { id: string; alt: string } | null }>();
+  for (const t of tours) {
+    const name = t.version.destination.trim();
+    const d = by.get(name.toLowerCase()) ?? { name, count: 0, photo: null };
+    d.count += 1;
+    d.photo ??= t.version.images[0] ?? null;
+    by.set(name.toLowerCase(), d);
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** The banner photo: the chosen tour's cover, else the first featured tour that has a photo. */
+function heroPhoto(site: SiteSettings, tours: TourPublic[], featured: TourPublic[]) {
+  const chosen = site.hero_tour ? tours.find((t) => t.code === site.hero_tour) : undefined;
+  return (chosen ?? featured.find((t) => t.version.images.length) ?? tours.find((t) => t.version.images.length))?.version.images[0] ?? null;
+}
+
+const point = (line: string) => {
+  const [title, ...rest] = line.split('|');
+  return { title: title.trim(), text: rest.join('|').trim() };
+};
+
 export default async function Home() {
   const [site, tours] = await Promise.all([siteSettings(), publicTours()]);
-  const featured = tours ? pickFeatured(tours, site.featured_tours, site.featured_count) : [];
-  const contact = [
-    site.contact_phone && { label: 'Phone', value: site.contact_phone, href: `tel:${site.contact_phone.replace(/[^\d+]/g, '')}` },
-    site.contact_whatsapp && { label: 'WhatsApp', value: site.contact_whatsapp, href: `https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}` },
-    site.contact_email && { label: 'Email', value: site.contact_email, href: `mailto:${site.contact_email}` },
-  ].filter((x): x is { label: string; value: string; href: string } => !!x);
+  const list = tours ?? [];
+  const featured = pickFeatured(list, site.featured_tours, site.featured_count);
+  const hero = heroPhoto(site, list, featured);
+  const places = destinations(list);
+  const styleCount = (s: string) => list.filter((t) => t.version.styles.includes(s)).length;
+  const wa = site.contact_whatsapp ? `https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}` : '';
   return (
-    <main className="wide home">
-      <header className="hero">
-        <h1>{site.brand_name}</h1>
-        {site.tagline && <p className="tagline">{site.tagline}</p>}
-        {site.intro && <p className="lead">{site.intro}</p>}
-        <p className="actions">
-          <Link href="/tours" className="button">
-            Browse tours
-          </Link>{' '}
-          <Link href="/tours?category=domestic">Domestic</Link> · <Link href="/tours?category=international">International</Link> · <Link href="/booking/lookup">Find your booking</Link>
-        </p>
-      </header>
-
-      {site.featured_count > 0 && (
-        <section aria-labelledby="featured">
-          <h2 id="featured">Tours on sale</h2>
-          {tours === null ? (
-            <p className="error" role="alert">
-              Tours could not be loaded. Please try again in a minute.
+    <main className="home">
+      <section className={`hero${hero ? ' has-photo' : ''}`} aria-labelledby="hero-title">
+        {hero && (
+          // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
+          <img className="hero-photo" src={mediaUrl(hero.id)} alt="" fetchPriority="high" decoding="async" />
+        )}
+        <div className="hero-inner wrap">
+          {site.tagline && <p className="eyebrow">{site.tagline}</p>}
+          <h1 id="hero-title">{site.hero_title}</h1>
+          {site.intro && <p className="hero-text">{site.intro}</p>}
+          <form className="search" action="/tours" method="get" role="search" aria-label="Search tours">
+            <label className="where">
+              <span>Where to</span>
+              <input name="q" type="search" placeholder={places.length ? `${places.slice(0, 3).map((p) => p.name).join(', ')}…` : 'Destination or tour'} autoComplete="off" />
+            </label>
+            <label>
+              <span>When</span>
+              <select name="month" defaultValue="">
+                <option value="">Any month</option>
+                {months().map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Travellers</span>
+              <select name="travellers" defaultValue="2">
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'traveller' : 'travellers'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit">Find tours</button>
+          </form>
+          {places.length > 1 && (
+            <p className="popular">
+              <span>Popular:</span>
+              {places.slice(0, 6).map((p) => (
+                <Link key={p.name} href={`/tours?q=${encodeURIComponent(p.name)}`}>
+                  {p.name}
+                </Link>
+              ))}
             </p>
-          ) : featured.length === 0 ? (
-            <p className="empty">New tours are coming soon.</p>
-          ) : (
-            <>
+          )}
+        </div>
+      </section>
+
+      {site.trust_points.length > 0 && (
+        <section className="trust" aria-label="Why book with us">
+          <ul className="wrap">
+            {site.trust_points.map(point).map((p) => (
+              <li key={p.title}>
+                <strong>{p.title}</strong>
+                {p.text && <span>{p.text}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="wrap">
+        {site.featured_count > 0 && (
+          <section aria-labelledby="featured">
+            <div className="section-head">
+              <div>
+                <h2 id="featured">Departing soon</h2>
+                <p>Fixed dates with seats still open</p>
+              </div>
+              {list.length > featured.length && <Link href="/tours">See all {list.length} tours</Link>}
+            </div>
+            {tours === null ? (
+              <p className="error" role="alert">
+                Tours could not be loaded. Please try again in a minute.
+              </p>
+            ) : featured.length === 0 ? (
+              <p className="empty">New tours are coming soon.</p>
+            ) : (
               <ul className="cards tours">
                 {featured.map((t) => (
                   <li key={t.code}>
@@ -50,50 +144,109 @@ export default async function Home() {
                   </li>
                 ))}
               </ul>
-              {tours.length > featured.length && (
-                <p>
-                  <Link href="/tours">See all {tours.length} tours →</Link>
-                </p>
-              )}
-            </>
-          )}
-        </section>
-      )}
-
-      <section aria-labelledby="how">
-        <h2 id="how">How booking works</h2>
-        <p>You never need an account to look around. Book as a guest, or keep an optional account.</p>
-        <ol className="steps">
-          <li>
-            <strong>Choose a tour and a date.</strong> Prices are per person and shown before you book.
-          </li>
-          <li>
-            <strong>Hold your seats and name the travellers.</strong> Your seats are held for a short time while you finish.
-          </li>
-          <li>
-            <strong>Our tour desk confirms.</strong> We confirm with the tour operator and let you know. Check the status any time with your booking reference.
-          </li>
-        </ol>
-      </section>
-
-      <section aria-labelledby="contact">
-        <h2 id="contact">Talk to our tour desk</h2>
-        {contact.length > 0 ? (
-          <ul className="contact">
-            {contact.map((c) => (
-              <li key={c.label}>
-                {c.label}: <a href={c.href}>{c.value}</a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>
-            Already booked? <Link href="/booking/lookup">Find your booking</Link> with your reference and email.
-          </p>
+            )}
+          </section>
         )}
-        {site.office_hours && <p className="note">{site.office_hours}</p>}
-        {site.address && <p className="note address">{site.address}</p>}
-      </section>
+
+        {places.length > 1 && (
+          <section aria-labelledby="places">
+            <h2 id="places">Where would you like to go?</h2>
+            <ul className="places">
+              {places.slice(0, 8).map((p) => (
+                <li key={p.name}>
+                  <Link href={`/tours?q=${encodeURIComponent(p.name)}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching */}
+                    {p.photo && <img src={mediaUrl(p.photo.id)} alt="" loading="lazy" decoding="async" />}
+                    <span>
+                      <strong>{p.name}</strong>
+                      {p.count} {p.count === 1 ? 'tour' : 'tours'}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {site.holiday_styles.length > 0 && (
+          <section aria-labelledby="styles-title" id="styles">
+            <h2 id="styles-title">Travel your way</h2>
+            <ul className="style-chips">
+              {site.holiday_styles.map((s) => {
+                const n = styleCount(s);
+                return (
+                  <li key={s}>
+                    <Link href={`/tours?style=${encodeURIComponent(s)}`}>
+                      {s}
+                      {n > 0 && <span className="count">{n}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {site.role_company.length > 0 && site.role_operator.length > 0 && (
+          <section className="roles-band" aria-labelledby="roles">
+            <h2 id="roles">Who does what on your trip</h2>
+            <p>Local experts run each tour. We choose them, sell the trip, hold your payment and answer for the whole journey, so you always know who to call.</p>
+            <div className="roles-cols">
+              <div>
+                <h3>{site.brand_name}</h3>
+                <ul>
+                  {site.role_company.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3>Your tour operator</h3>
+                <ul>
+                  {site.role_operator.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section aria-labelledby="how" className="how">
+          <h2 id="how">How booking works</h2>
+          <p>You never need an account to look around. Book as a guest, or keep an optional account.</p>
+          <ol className="steps">
+            <li>
+              <strong>Choose a tour and a date.</strong> Prices are per person and shown in full before you book.
+            </li>
+            <li>
+              <strong>Hold your seats and name the travellers.</strong> Your seats are held for a short time while you finish.
+            </li>
+            <li>
+              <strong>Our tour desk confirms.</strong> We confirm with the tour operator and let you know. Check the status any time with your booking reference.
+            </li>
+          </ol>
+        </section>
+
+        {site.custom_trip_text && (
+          <section className="custom" aria-labelledby="custom">
+            <div>
+              <h2 id="custom">Want something made for you?</h2>
+              <p>{site.custom_trip_text}</p>
+            </div>
+            <p className="custom-actions">
+              <Link href="/contact" className="button">
+                Plan a custom trip
+              </Link>
+              {wa && (
+                <a href={wa} className="button ghost">
+                  WhatsApp the tour desk
+                </a>
+              )}
+            </p>
+          </section>
+        )}
+      </div>
     </main>
   );
 }
