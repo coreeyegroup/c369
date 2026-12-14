@@ -14,6 +14,7 @@ import {
   BOOKING_SETTING_KEYS, BOOKING_SETTING_SCHEMAS, type BookingSettingKey, type BookingSettings, type Departure, type TourAdmin, type TourDraft, type TourPublic, type TourVersion,
 } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { loadSiteSettings } from '../site/site.service';
 import { DatabaseService } from '../db/database.service';
 import { checkTourImages } from '../media/media.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -214,12 +215,14 @@ export class CatalogService {
 
   /* ---------- Public ---------- */
 
+  /** Tours on sale; tours in the website setting hidden_tours (for example test tours) are left out (0.10.0). */
   async publicList(category?: string): Promise<TourPublic[]> {
     const s = await this.settings();
+    const hidden = (await loadSiteSettings(this.db.pool)).hidden_tours;
     const { rows } = await this.db.pool.query(
       `SELECT p.code, p.id AS pkg_id, ${VERSION_COLUMNS} FROM tour_package p JOIN tour_version v ON v.package_id = p.id AND v.status = 'published'
-        WHERE p.status = 'active' AND ($1::text IS NULL OR v.category = $1) ORDER BY v.title`,
-      [category ?? null],
+        WHERE p.status = 'active' AND ($1::text IS NULL OR v.category = $1) AND NOT (p.code = ANY($2::text[])) ORDER BY v.title`,
+      [category ?? null, hidden],
     );
     const ds = await this.db.pool.query(
       `${DEPARTURE_SQL.replace('$CUTOFF', '$1')}

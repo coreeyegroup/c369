@@ -3,6 +3,17 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.10.0 · trust and legal pages (DEC-20, website plan W1)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Footer on every page: help and legal links, registered company details | implemented, verified locally (desktop and phone) | `e2e/trust.spec.ts` |
+| Legal identity settings with marked placeholders and a staff warning | implemented, verified locally; real values pending (owner) | `apps/api/test/trust.test.ts` |
+| Versioned legal and help pages, effective dates, second-person publishing | implemented, verified locally; legal texts are placeholders until counsel approves (owner) | `trust.test.ts`, `e2e/trust.spec.ts` |
+| Complaints: ticket, email, tracking, staff queue, 48-hour and 30-day timers, overdue flags | implemented, verified locally (sandbox email) | `trust.test.ts`, `e2e/trust.spec.ts` |
+| Hidden tours (off the public site and not bookable) | implemented, verified locally | `trust.test.ts` |
+| Website plan W2 to W5 (storefront quality, Partner zone, pay and prepare, discovery) | designed (project doc), not built | |
+
 ## v0.9.0 · customer-ready storefront (DEC-19)
 
 | Item | Status | Evidence |
@@ -72,6 +83,8 @@ Phase 0 (business decisions: sample offers, margin sheets, roles, legal and fina
 business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
+0. Website plan W2 (storefront quality: own photos, tour page facts strip and essential trip information, filters,
+   destination and theme pages, custom trip request); owner fills the placeholders and gets counsel's texts.
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
@@ -81,6 +94,12 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.10.0 (Claude): DEC-20. `apps/api/src/site/pages.service.ts` (versions, `live()` picks the newest published
+  version effective today in India, else `DEFAULT_PAGE_BODIES` in `pages.defaults.ts`), `grievance.service.ts`
+  (ticket, timers fixed at arrival from the settings, events, emails via `NotifyService.enqueueGrievance`),
+  `pages.controller.ts`. Page slugs live in `SITE_PAGES` (contracts); the web route `app/[page]` serves only those.
+  `hidden_tours` is checked in `CatalogService.publicList` and `BookingService.quote`. Footer: `components/SiteFooter.tsx`.
+  Notification rows now have either `booking_id` or `grievance_id`; "Send again" is for booking emails only.
 - 0.9.0 (Claude): DEC-19. `apps/api/src/media/` (MediaStore adapter, upload, visibility), `apps/api/src/site/`
   (website settings), `apps/api/src/notify/` (outbox: `enqueue` inside the booking transaction, `dispatch` worker,
   SMTP/sandbox senders, templates). New booking events that should email the customer call `notify.enqueue` in the

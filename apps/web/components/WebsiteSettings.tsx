@@ -2,6 +2,7 @@
 /**
  * Website settings form (0.9.0, DEC-19): one row per setting with its current value, an input and a reason.
  * Featured tours are typed as web addresses, one per line, in order; the tours on sale are listed to copy from.
+ * 0.10.0: legal identity (company, offices, Grievance and Nodal Officers), complaint timers and hidden tours.
  * Must never: save without a reason, or send a value of the wrong kind (the API checks again).
  */
 import { useRouter } from 'next/navigation';
@@ -9,7 +10,10 @@ import { useState, type FormEvent } from 'react';
 import { SITE_SETTING_KEYS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 
-const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours'];
+const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers'];
+const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31] };
+const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
+const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {
   const router = useRouter();
@@ -19,7 +23,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
 
   const shown = (k: SiteSettingKey) => {
     const v = site[k];
-    if (Array.isArray(v)) return v.length ? v.join(', ') : 'Automatic: the tours departing soonest';
+    if (Array.isArray(v)) return v.length ? v.join(', ') : k === 'featured_tours' ? 'Automatic: the tours departing soonest' : 'None';
     return v === '' ? 'Not shown' : String(v);
   };
 
@@ -28,7 +32,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       const raw = String(f.get('value') ?? '');
-      const value = k === 'featured_count' ? Number(raw) : k === 'featured_tours' ? raw.split(/[\n,]/).map((x) => x.trim().toLowerCase()).filter(Boolean) : raw;
+      const value = NUMBERS[k] ? Number(raw) : LISTS.includes(k) ? raw.split(/[\n,]/).map((x) => x.trim().toLowerCase()).filter(Boolean) : raw;
       setBusy(true);
       setError('');
       setDone('');
@@ -60,12 +64,12 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
             <form className="form" onSubmit={save(k)} aria-label={SITE_SETTING_LABELS[k]}>
               <label>
                 {SITE_SETTING_LABELS[k]}
-                {k === 'featured_count' ? (
-                  <input name="value" type="number" min={0} max={24} defaultValue={site[k]} className="tiny" />
+                {NUMBERS[k] ? (
+                  <input name="value" type="number" min={NUMBERS[k]![0]} max={NUMBERS[k]![1]} defaultValue={String(site[k])} className="tiny" />
                 ) : LONG.includes(k) ? (
                   <textarea name="value" rows={3} defaultValue={Array.isArray(site[k]) ? (site[k] as string[]).join('\n') : String(site[k])} />
                 ) : (
-                  <input name="value" type={k === 'contact_email' ? 'email' : 'text'} defaultValue={String(site[k])} />
+                  <input name="value" type={EMAILS.includes(k) ? 'email' : 'text'} defaultValue={String(site[k])} />
                 )}
               </label>
               <p className="note">Now: {shown(k)}</p>

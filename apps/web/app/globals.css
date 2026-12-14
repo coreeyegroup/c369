@@ -216,3 +216,25 @@ nav.tabs .count { display: inline-block; min-width: 18px; padding: 0 6px; margin
 .notice-failed { color: var(--bad); font-weight: 600; }
 .notice-sent { color: var(--ok); }
 pre.mail { white-space: pre-wrap; background: #f3f5f9; padding: 8px 10px; border-radius: 6px; font: 13px/1.5 system-ui, sans-serif; }
+
+/* 0.10.0 (DEC-20): footer with help and legal links and the company details; website pages; complaints. */
+footer.site { border-top: 1px solid var(--line); padding-top: 16px; }
+footer.site nav { display: block; background: none; border: 0; padding: 0; }
+footer.site .footer-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 24px; }
+footer.site h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 6px; color: var(--muted); }
+footer.site ul { list-style: none; margin: 0 0 8px; padding: 0; }
+footer.site li { margin: 0 0 6px; }
+footer.site a { color: var(--fg); }
+footer.site .legal-identity { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+footer.site .legal-identity p { margin: 2px 0; }
+.site-page .page-body h2 { font-size: 18px; margin: 24px 0 8px; }
+.site-page .page-body p, .site-page .page-body li { line-height: 1.6; }
+pre.page-text { white-space: pre-wrap; font: inherit; background: var(--bg); padding: 8px; border-radius: 6px; max-height: 320px; overflow: auto; }
+.officers { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.officers .panel { margin-top: 8px; }
+.officers h3 { margin: 0 0 4px; font-size: 15px; }
+.pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; background: var(--bg); border: 1px solid var(--line); }
+.pill.bad { color: var(--bad); border-color: var(--bad); background: #fdecec; }
+blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); background: var(--bg); white-space: pre-wrap; }
+ol.timeline { padding-left: 20px; margin: 8px 0; font-size: 14px; }
+.banner.warn { background: #fdecec; border-color: #f3b1b1; }

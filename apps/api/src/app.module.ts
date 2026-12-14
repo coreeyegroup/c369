@@ -18,6 +18,9 @@ import { MediaService } from './media/media.service';
 import { LocalDiskStore, MEDIA_STORE } from './media/media.store';
 import { EMAIL_SENDER, emailSender } from './notify/email.adapter';
 import { NotifyService } from './notify/notify.service';
+import { GrievanceService } from './site/grievance.service';
+import { PagesController } from './site/pages.controller';
+import { PagesService } from './site/pages.service';
 import { SiteController } from './site/site.controller';
 import { SiteService } from './site/site.service';
 import { HealthController } from './health/health.controller';
@@ -33,12 +36,12 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
         { provide: EMAIL_SENDER, useValue: emailSender(cfg) },
-        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService,
+        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService,
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
     };

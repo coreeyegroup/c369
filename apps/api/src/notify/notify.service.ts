@@ -10,7 +10,9 @@
  *   EMAIL_PROVIDER=off writes nothing; the booking option customer_emails switches booking emails off.
  * Must never: send inside the booking transaction, show a message to staff outside their bookings.read scope, or
  * log a recipient's address with an error.
- * Consumers: BookingService (enqueue), BookingController (list, retry).
+ * Grievance emails (0.10.0, DEC-20) use the same outbox; they ignore the booking option customer_emails (a complaint
+ * must always be answered) but respect EMAIL_PROVIDER=off.
+ * Consumers: BookingService (enqueue), GrievanceService (enqueueGrievance), BookingController (list, retry).
  */
 import { ConflictException, Inject, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { PoolClient } from 'pg';
@@ -23,7 +25,7 @@ import { inScope } from '../identity/policy';
 import { loadBookingSettings } from '../catalog/catalog.service';
 import { loadSiteSettings } from '../site/site.service';
 import { EMAIL_SENDER, type EmailSender } from './email.adapter';
-import { renderBooking, toHtml, type BookingTemplate } from './templates';
+import { renderBooking, renderGrievance, toHtml, type BookingTemplate, type GrievanceTemplate } from './templates';
 
 export const MAX_ATTEMPTS = 6;
 
@@ -71,6 +73,22 @@ export class NotifyService implements OnModuleInit, OnModuleDestroy {
       `INSERT INTO notification (dedupe_key, channel, template, booking_id, recipient, subject, body_text) VALUES ($1, 'email', $2, $3, $4, $5, $6)
        ON CONFLICT (dedupe_key) DO NOTHING`,
       [`booking:${bookingId}:${template}`, template, bookingId, b.email, m.subject, m.text],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /** Writes one complaint email into the outbox, inside the caller's transaction. */
+  async enqueueGrievance(c: PoolClient, grievanceId: string, template: GrievanceTemplate, note = ''): Promise<boolean> {
+    if (this.cfg.email.provider === 'off') return false;
+    const { rows } = await c.query('SELECT ticket, name, email, ack_due_at, resolve_due_at FROM grievance WHERE id = $1', [grievanceId]);
+    const g = rows[0];
+    if (!g) return false;
+    const site = await loadSiteSettings(c);
+    const m = renderGrievance(template, { ticket: g.ticket, name: g.name, note, ackDueAt: g.ack_due_at, resolveDueAt: g.resolve_due_at }, site, this.cfg.publicUrl);
+    const r = await c.query(
+      `INSERT INTO notification (dedupe_key, channel, template, grievance_id, recipient, subject, body_text) VALUES ($1, 'email', $2, $3, $4, $5, $6)
+       ON CONFLICT (dedupe_key) DO NOTHING`,
+      [`grievance:${grievanceId}:${template}`, template, grievanceId, g.email, m.subject, m.text],
     );
     return (r.rowCount ?? 0) > 0;
   }
@@ -124,7 +142,7 @@ export class NotifyService implements OnModuleInit, OnModuleDestroy {
     const row = await this.db.tx(async (c) => {
       const { rows } = await c.query('SELECT n.*, b.customer_id::text AS owner FROM notification n LEFT JOIN booking b ON b.id = n.booking_id WHERE n.id = $1 FOR UPDATE OF n', [id]);
       const n = rows[0];
-      if (!n || !inScope(by.scopes['bookings.update'], by.id, { ownerId: n.owner })) throw new NotFoundException('Message not found.');
+      if (!n || !n.booking_id || !inScope(by.scopes['bookings.update'], by.id, { ownerId: n.owner })) throw new NotFoundException('Message not found.');
       if (!['failed', 'sandboxed'].includes(n.status)) throw new ConflictException(`This message is ${n.status}; only a failed or sandboxed message can be sent again.`);
       const u = await c.query(`UPDATE notification SET status = 'pending', attempts = 0, next_attempt_at = now(), last_error = NULL WHERE id = $1 RETURNING *`, [id]);
       await audit(c, { actorType: 'user', actorId: by.id, action: 'notification.resent', entityType: 'notification', entityId: id, requestId: meta.requestId, details: { template: n.template, bookingId: n.booking_id, before: n.status } });

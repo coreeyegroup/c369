@@ -4,6 +4,36 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.10.0] · 2026-12-14 · Agent: Claude
+- **Trust and legal pages** (website plan W1; owner, 14 Dec: "Partner with us" in menu and footer, "Keep dummy now,
+  I'll update later" for legal details; DEC-20; migration `0010_trust_pages`, additive).
+  - **Footer on every page** with Help links (About, How booking works, Help, Contact, Find your booking, Complaints) and
+    Legal links (Terms, Booking conditions, Cancellation and refund, Privacy, Direct selling disclosures,
+    Accessibility), the registered company name, offices and registration numbers. Sign-in links only when signed out.
+  - **Legal identity settings** on Website: company name, registered and branch offices, registration numbers,
+    Grievance and Nodal Officers (name, designation, email, phone), complaint timers (48 hours, 30 days) and **hidden
+    tours**. Defaults are marked placeholders; the Website page warns until all are replaced.
+  - **Legal and help pages** (`/about`, `/how-it-works`, `/help`, `/terms`, `/booking-conditions`,
+    `/cancellation-refund`, `/privacy`, `/direct-selling`, `/accessibility`; staff screen `/admin/pages`): versioned,
+    effective date, written by `site.pages.edit` (Admin, Developer), published or returned by a different person with
+    `site.pages.publish` (Owner, Independent approver, Developer). Standard texts ship with the release; legal ones are
+    marked placeholders for counsel.
+  - **Complaints**: `/grievance` (officers, timelines, form), ticket number at once with an email, `/grievance/track`
+    by ticket and email; staff queue `/admin/grievances` ("Complaints") with due dates and overdue flags; acknowledge
+    (`cases.update`) and resolve (`cases.close`) with notes emailed to the customer. Support can now use staff sign-in.
+  - **Hidden tours** leave the home page, tour list and tour page and cannot be quoted (for test tours or a pause).
+  - Contact page `/contact`.
+- Verified: `npm run typecheck`, `npm test` (API suite on PostgreSQL 16 including the new `trust.test.ts`: placeholders,
+  two-person publish incl. a Developer holding both permissions, future effective date, returned versions, complaint
+  ticket, email, lookup by ticket and email, 48-hour overdue flag, acknowledge and resolve, hidden tour refused for
+  list, page and quote), `npm run build`, Playwright desktop and phone (`e2e/trust.spec.ts`: footer, legal page,
+  complaint to ticket, support acknowledges, customer tracks; page drafted by Admin and published by Owner; earlier
+  specs still pass).
+- Not verified: the live server (owner deploys); counsel review of any text; real email delivery of complaint emails
+  (sandbox, same outbox as 0.9.0).
+- Next: owner replaces the placeholders on Website and has counsel approve the legal pages; website plan W2
+  (storefront quality: own photos, richer tour pages, filters, destinations, custom trip request).
+
 ## [0.9.0] · 2026-12-14 · Agent: Claude
 - **Customer-ready storefront** (owner, 14 Dec: "ok proceed"; DEC-19; migration `0009_storefront`, additive). Gap
   review items 4 (email), 9, 10, 20, 22.

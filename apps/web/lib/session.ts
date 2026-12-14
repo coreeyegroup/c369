@@ -27,6 +27,9 @@ import {
   type PermissionSet,
   type Role,
   type AccessSettings,
+  GrievanceStaffSchema,
+  SitePageAdminSchema,
+  SitePagePublicSchema,
 } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
@@ -164,3 +167,10 @@ export type WaitlistRow = {
   createdAt: string;
 };
 export const waitlist = () => getJson('/api/admin/waitlist', (x) => x as WaitlistRow[]);
+
+/* ---------- Website pages and complaints (0.10.0, DEC-20) ---------- */
+
+/** A website page as the public sees it today; null when the API is unreachable or the page does not exist. */
+export const sitePage = (slug: string) => getJson(`/api/site/pages/${encodeURIComponent(slug)}`, (x) => SitePagePublicSchema.parse(x));
+export const adminPages = () => getJson('/api/admin/pages', (x) => SitePageAdminSchema.array().parse(x));
+export const adminGrievances = (status?: string) => getJson(`/api/admin/grievances${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => GrievanceStaffSchema.array().parse(x));
