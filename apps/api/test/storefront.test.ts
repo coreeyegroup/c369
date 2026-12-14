@@ -237,3 +237,33 @@ describe('0.9.0 storefront (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.match(calls[0].html, /<p>Body<\/p>/);
   });
 });
+
+describe('LocalDiskStore', () => {
+  it('concurrent writes in the same millisecond never mix their bytes', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { createHash } = await import('node:crypto');
+    const { LocalDiskStore, keyFor } = await import('../src/media/media.store');
+    const store = new LocalDiskStore(mkdtempSync(join(tmpdir(), 'c369-store-')));
+    const now = Date.now;
+    Date.now = () => 1_700_000_000_000; // the same "millisecond" for every write
+    try {
+      // Two different files whose keys share the same two-character folder.
+      const files: Buffer[] = [];
+      const keys: string[] = [];
+      for (let i = 0; files.length < 2; i++) {
+        const b = Buffer.from(`photo-${i}`);
+        const h = createHash('sha256').update(b).digest('hex');
+        if (!keys.length || h.slice(0, 2) === keys[0].slice(0, 2)) {
+          files.push(b);
+          keys.push(keyFor(h, 'png'));
+        }
+      }
+      await Promise.all(files.map((b, i) => store.put(keys[i], b)));
+      for (let i = 0; i < 2; i++) assert.ok((await store.get(keys[i]))!.equals(files[i]));
+    } finally {
+      Date.now = now;
+    }
+  });
+});

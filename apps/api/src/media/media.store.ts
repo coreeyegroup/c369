@@ -7,6 +7,7 @@
  * Consumers: MediaService.
  */
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve, sep } from 'node:path';
 
 export interface MediaStore {
@@ -41,8 +42,8 @@ export class LocalDiskStore implements MediaStore {
     const existing = await stat(p).catch(() => null);
     if (existing?.size === data.length) return; // content-addressed: same key, same bytes
     await mkdir(dirname(p), { recursive: true, mode: 0o750 });
-    const tmp = join(dirname(p), `.${process.pid}.${Date.now()}.tmp`);
-    await writeFile(tmp, data, { mode: 0o640 });
+    const tmp = join(dirname(p), `.${randomUUID()}.tmp`); // unique per write: two uploads never share a temporary file
+    await writeFile(tmp, data, { mode: 0o640, flag: 'wx' });
     await rename(tmp, p); // atomic on the same file system: a reader never sees half a file
   }
 
