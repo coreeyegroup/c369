@@ -1,13 +1,15 @@
 /**
  * Tour detail (Phase 2): itinerary, inclusions, policy, departures with live availability, and the quote/hold form.
  * Photos (0.9.0) are those of the published version, in the order staff chose, each with its alt text.
+ * 0.11.0 (DEC-21): names the operator who runs the trip and, by the tour's selling model (principal, agent or
+ * marketplace), who sells it and who answers for what, when the Website shows operators.
  * Must never: show internal fields, or compute the price (the API quotes it).
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { mediaUrl } from '@c369/contracts';
 import { BookingForm } from '../../../components/BookingForm';
-import { publicTour } from '../../../lib/session';
+import { publicTour, siteSettings } from '../../../lib/session';
 import { nightsText, rupees } from '../../../lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 }
 
 export default async function Tour({ params }: { params: Promise<{ code: string }> }) {
-  const t = await publicTour((await params).code);
+  const [t, site] = await Promise.all([publicTour((await params).code), siteSettings()]);
   if (t === 'missing') notFound();
   if (t === null)
     return (
@@ -46,6 +48,24 @@ export default async function Tour({ params }: { params: Promise<{ code: string 
       <p>
         {v.destination} · {nightsText(v.nights)} · {v.category === 'domestic' ? 'Domestic' : 'International'}
       </p>
+      {t.operator && (
+        <p className="operator-line">
+          {t.sellingModel === 'marketplace' ? (
+            <>
+              Sold and run by <strong>{t.operator}</strong> through {site.brand_name}. We take your payment and handle support and complaints.
+            </>
+          ) : t.sellingModel === 'agent' ? (
+            <>
+              Operated by <strong>{t.operator}</strong>. We sell this tour on their behalf, take your payment and are your contact for the whole trip.
+            </>
+          ) : (
+            <>
+              A {site.brand_name} package, operated by <strong>{t.operator}</strong>. We answer for the whole trip.
+            </>
+          )}{' '}
+          <Link href="/how-it-works">How this works</Link>
+        </p>
+      )}
       {v.summary && <p className="lead">{v.summary}</p>}
       {v.images.length > 0 && (
         <ul className={`gallery n${Math.min(v.images.length, 5)}`} aria-label="Photos">

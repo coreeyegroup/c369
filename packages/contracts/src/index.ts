@@ -482,6 +482,25 @@ export type MediaAsset = z.infer<typeof MediaAssetSchema>;
 export const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 /** What staff edit in a draft version of a tour. */
+/**
+ * How a tour is sold (0.11.0, DEC-21; owner: keep agent and marketplace both open). Set on each tour version, with
+ * the Website setting default_selling_model for new tours. It decides the seller named to the customer; tax treatment,
+ * contracts and payouts follow it in the operator work (each needs counsel and finance sign-off before go-live).
+ */
+export const SELLING_MODELS = ['principal', 'agent', 'marketplace'] as const;
+export type SellingModel = (typeof SELLING_MODELS)[number];
+/**
+ * Models staff may save now. Marketplace is read everywhere from 0.11.0 but saved only from the next release, so the
+ * release before (0.10.x, which knows principal and agent only) can still read every tour if the owner rolls back
+ * (AGENTS.md: expand, deploy, then use). The next release adds 'marketplace' here.
+ */
+export const WRITABLE_SELLING_MODELS = ['principal', 'agent'] as const satisfies readonly SellingModel[];
+export const SELLING_MODEL_LABELS: Record<SellingModel, string> = {
+  principal: 'Principal: we sell our own package and answer for it as the seller',
+  agent: 'Agent: we sell on behalf of the named operator, who supplies the trip',
+  marketplace: 'Marketplace: the operator sells through our site; we run the platform, payment and complaints',
+};
+
 export const TourDraftSchema = z
   .object({
     title: z.string().trim().min(3).max(120),
@@ -493,7 +512,7 @@ export const TourDraftSchema = z
     inclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
     exclusions: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
     supplierName: z.string().trim().max(120).default(''),
-    contractingModel: z.enum(['principal', 'agent']).default('principal'),
+    contractingModel: z.enum(WRITABLE_SELLING_MODELS).default('principal'),
     priceSingle: paise.positive().nullable().default(null),
     priceDouble: paise.positive().nullable().default(null),
     priceTriple: paise.positive().nullable().default(null),
@@ -506,6 +525,8 @@ export const TourDraftSchema = z
     cancellation: z.array(CancellationTierSchema).max(10).default([]),
     policyText: z.string().trim().max(4000).default(''),
     images: z.array(TourImageSchema).max(20).default([]),
+    /** Holiday styles this tour belongs to (0.11.0), picked from the Website setting holiday_styles; used for browsing. */
+    styles: z.array(z.string().trim().min(2).max(40)).max(12).default([]),
   })
   .refine((t) => new Set(t.images.map((i) => i.id)).size === t.images.length, 'Each photo can be shown once.')
   .refine((t) => t.priceSingle !== null || t.priceDouble !== null || t.priceTriple !== null, 'Give at least one adult price (single, double or triple room).')
@@ -527,7 +548,7 @@ export const TourVersionSchema = z.object({
   inclusions: z.array(z.string()),
   exclusions: z.array(z.string()),
   supplierName: z.string(),
-  contractingModel: z.enum(['principal', 'agent']),
+  contractingModel: z.enum(SELLING_MODELS),
   priceSingle: z.number().nullable(),
   priceDouble: z.number().nullable(),
   priceTriple: z.number().nullable(),
@@ -546,6 +567,8 @@ export const TourVersionSchema = z.object({
   decisionNote: z.string().nullable().default(null),
   /** Photos in order; the first is the cover (0.9.0). */
   images: z.array(TourImageSchema).default([]),
+  /** Holiday styles (0.11.0). */
+  styles: z.array(z.string()).default([]),
 });
 export type TourVersion = z.infer<typeof TourVersionSchema>;
 
@@ -581,7 +604,16 @@ export const TourAdminSchema = z.object({
 export type TourAdmin = z.infer<typeof TourAdminSchema>;
 
 /** Public view: the published version and bookable departures only. */
-export const TourPublicSchema = z.object({ code: z.string(), version: TourVersionSchema.omit({ note: true, submittedBy: true, decidedBy: true, decisionNote: true, supplierName: true, contractingModel: true }), fromPrice: z.number(), departures: z.array(DepartureSchema) });
+export const TourPublicSchema = z.object({
+  code: z.string(),
+  version: TourVersionSchema.omit({ note: true, submittedBy: true, decidedBy: true, decisionNote: true, supplierName: true, contractingModel: true }),
+  /** The operator who runs the trip (0.11.0, DEC-21): the supplier name, shown while the Website setting show_operator is on; null when off or not given. */
+  operator: z.string().nullable().default(null),
+  /** How this tour is sold (0.11.0): decides the seller wording on the tour page. */
+  sellingModel: z.enum(SELLING_MODELS).default('principal'),
+  fromPrice: z.number(),
+  departures: z.array(DepartureSchema),
+});
 export type TourPublic = z.infer<typeof TourPublicSchema>;
 
 export const NewDepartureSchema = z
@@ -790,6 +822,23 @@ export const SITE_SETTING_SCHEMAS = {
   /** Complaint timers: acknowledge within this many hours, resolve within this many days (Rules: 48 working hours, one month). */
   grievance_ack_hours: z.number().int().min(1).max(168),
   grievance_resolve_days: z.number().int().min(1).max(31),
+  // Home page (0.11.0, DEC-21). The tagline is the small line above the headline; the introduction is the text under it.
+  hero_title: text(120).min(3),
+  /** Tour web address whose cover photo fills the home page banner; empty = the first featured tour with a photo. */
+  hero_tour: z.union([z.literal(''), z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,60}$/)]),
+  /** Reasons to book, one per line as "Title | text"; shown under the banner. Empty = section hidden. */
+  trust_points: z.array(z.string().trim().min(3).max(200)).max(6),
+  /** Holiday styles staff can tag tours with; shown on the home page and as filters on the tour list. */
+  holiday_styles: z.array(z.string().trim().min(2).max(40)).max(20),
+  /** Name the tour operator who runs each trip on tour cards and pages (the supplier name on the tour). */
+  show_operator: z.boolean(),
+  /** Selling model a new tour starts with (each tour can differ). */
+  default_selling_model: z.enum(WRITABLE_SELLING_MODELS),
+  /** "Who does what" section: what the company does and what the operator does, one point per line. Either empty = hidden. */
+  role_company: z.array(z.string().trim().min(3).max(200)).max(8),
+  role_operator: z.array(z.string().trim().min(3).max(200)).max(8),
+  /** Closing invitation for a custom trip; empty = hidden. */
+  custom_trip_text: text(300),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -820,6 +869,26 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   nodal_officer_phone: '[Placeholder] phone',
   grievance_ack_hours: 48,
   grievance_resolve_days: 30,
+  hero_title: 'The right trip, with operators we have checked',
+  hero_tour: '',
+  trust_points: [
+    'Checked operators | Licence, insurance and past trips reviewed before a tour goes on sale',
+    'All-in prices up front | Taxes and fees shown before you book',
+    'One desk for everything | We answer for the whole trip, even when the operator runs it',
+    'Clear cancellation terms | Every tour shows its refund rules before you pay',
+  ],
+  holiday_styles: ['Family holidays', 'Honeymoon', 'Pilgrimage', 'Weekend getaways', 'Adventure and treks', 'Senior-friendly', 'Group and corporate'],
+  show_operator: true,
+  default_selling_model: 'agent',
+  role_company: [
+    'Checks and approves each operator and itinerary',
+    'Shows the full price and cancellation rules',
+    'Takes your payment and issues refunds',
+    'Your single contact before, during and after the trip',
+    'Named Grievance Officer with fixed reply times',
+  ],
+  role_operator: ['Named on every tour page', 'Runs the trip: hotels, transport and guides', 'Confirms your seats through our tour desk', 'Bound by our operator standard and service terms'],
+  custom_trip_text: 'Tell us where, when and who is travelling. Our tour desk replies with options.',
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -828,8 +897,8 @@ const isPlaceholderValue = (v: unknown) => typeof v === 'string' && (v.includes(
 export const placeholderKeys = (s: SiteSettings): SiteSettingKey[] => SITE_SETTING_KEYS.filter((k) => isPlaceholderValue(s[k]));
 export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   brand_name: 'Business name',
-  tagline: 'Tagline (under the name on the home page)',
-  intro: 'Introduction (home page)',
+  tagline: 'Tagline (small line above the home page headline)',
+  intro: 'Introduction (under the home page headline)',
   contact_email: 'Contact email (shown to customers, used as reply-to)',
   contact_phone: 'Contact phone',
   contact_whatsapp: 'WhatsApp number',
@@ -852,6 +921,15 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   nodal_officer_phone: 'Nodal Officer: phone',
   grievance_ack_hours: 'Acknowledge complaints within (hours)',
   grievance_resolve_days: 'Resolve complaints within (days)',
+  hero_title: 'Home page headline',
+  hero_tour: 'Banner photo: web address of the tour whose cover photo to use (empty = first featured tour with a photo)',
+  trust_points: 'Reasons to book (one per line: Title | text)',
+  holiday_styles: 'Holiday styles (one per line; tours are tagged with them)',
+  show_operator: 'Name the tour operator on tour cards and pages',
+  default_selling_model: 'How new tours are sold (each tour can be changed)',
+  role_company: 'Who does what: what we do (one per line)',
+  role_operator: 'Who does what: what the tour operator does (one per line)',
+  custom_trip_text: 'Custom trip invitation (empty = hidden)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 

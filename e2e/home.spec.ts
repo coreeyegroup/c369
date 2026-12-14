@@ -1,0 +1,36 @@
+/**
+ * 0.11.0 home page redesign in a real browser (DEC-21): the banner search leads to the tour list with the search kept
+ * in the address, holiday styles filter the list, a search with no match offers a custom trip, and on a phone the
+ * browse links sit behind a menu button that works with the keyboard.
+ * Must never: depend on tours another spec created (it works with any catalogue, including an empty one).
+ */
+import { expect, test } from '@playwright/test';
+
+test('banner search, holiday styles and the empty search', async ({ page }) => {
+  await page.goto('/');
+  const search = page.getByRole('search', { name: 'Search tours' });
+  await search.getByLabel('Where to').fill('zzqx-nowhere');
+  await search.getByLabel('Travellers').selectOption('3');
+  await search.getByRole('button', { name: 'Find tours' }).click();
+  await expect(page).toHaveURL(/\/tours\?q=zzqx-nowhere&month=&travellers=3$/);
+  await expect(page.getByRole('status')).toContainText('0 tours matching “zzqx-nowhere”, with seats for 3');
+  await expect(page.getByText('No tour on sale matches this search yet.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Plan a custom trip' })).toBeVisible();
+
+  await page.goto('/');
+  await page.locator('#styles').getByRole('link', { name: /^Honeymoon/ }).click();
+  await expect(page).toHaveURL(/\/tours\?style=Honeymoon$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Honeymoon');
+  await expect(page.getByRole('navigation', { name: 'Holiday style' }).getByRole('link', { name: 'Honeymoon' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the menu button holds the browse links on a phone', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'phone layout only');
+  await page.goto('/');
+  const main = page.getByRole('navigation', { name: 'Main' });
+  await expect(main.getByRole('link', { name: 'International' }).first()).toBeHidden();
+  await main.getByText('Menu', { exact: true }).or(main.locator('summary')).first().click();
+  await expect(main.locator('details.menu').getByRole('link', { name: 'International' })).toBeVisible();
+  await main.locator('details.menu').getByRole('link', { name: 'International' }).click();
+  await expect(page).toHaveURL(/\/tours\?category=international$/);
+});

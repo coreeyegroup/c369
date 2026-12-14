@@ -4,6 +4,38 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.11.0] · 2026-12-14 · Agent: Claude
+- **Home page redesign** (owner approved the design on 14 Dec 2026; DEC-21; migration `0011_home_redesign`, additive).
+  - New look for every public page: brand colours, packaged fonts (no third-party font requests), a slim bar with the
+    tour desk's hours and numbers, a header with India, International, Holiday styles, All tours and Plan a custom trip
+    (a menu button on phones), and a dark footer with the word mark.
+  - Home page: photo banner (`hero_tour`, else the first featured tour with a photo) with headline and a tour search
+    (where, month, travellers); reasons to book; tours departing soon; destinations built from the tours on sale;
+    holiday styles with tour counts; "Who does what on your trip"; how booking works; a custom-trip invitation.
+    Every text is a Website setting; an emptied list hides its section. No invented reviews, ratings or numbers.
+  - Tour list: search and filters in the address (`q`, `month`, `travellers`, `style`, `category`), a result line,
+    and an empty state that offers a custom trip.
+  - Tour cards and pages name the operator who runs the trip (`show_operator`, on by default).
+- **Holiday styles on tours**: staff tick styles from the Website list in the tour editor; reviewed and published with
+  the version.
+- **Three selling models kept open** (owner: "Keep option Open for both"): each tour is sold as principal, agent or
+  marketplace; new tours start with the Website setting `default_selling_model` (agent). The tour page names the seller
+  accordingly. Marketplace is read and shown everywhere from this release but can be saved only from the next one, so
+  rolling back to 0.10.x stays safe (expand, deploy, then use). Tax, contracts and payouts per model wait for the
+  operator work and counsel and CA sign-off.
+- Verified: `npm run typecheck`; `npm test` (API 92/92 on PostgreSQL 16 including the new `home.test.ts`: styles
+  stored once, operator shown and hidden by the setting, marketplace read and shown but not yet saved, unknown models
+  refused, setting validation; web 3/3 including `tour-filter.test.mjs`; scripts 18/18); `npm run build`; Playwright desktop and phone
+  on a fresh database, 26 passed, 2 skipped (new `e2e/home.spec.ts`: banner search to results with the search in the
+  address, empty search offers a custom trip, holiday style filter, phone menu); no sideways scrolling at 390 and
+  1440 px; screenshots with sample tours and pictures.
+- Not verified: the live server (owner deploys); the owner's own photos (the banner uses a tour's cover photo).
+- Review fixes: marketplace saving deferred a release (rollback safety); choosing "1 traveller" now also needs an open
+  departure with a seat.
+- Next: allow saving marketplace (next release); owner adds photos and operator names to tours and checks the
+  Website texts; operator records (legal details,
+  checks, contracts, payouts) and marketplace seller details; website plan W2.
+
 ## [0.10.0] · 2026-12-14 · Agent: Claude
 - **Trust and legal pages** (website plan W1; owner, 14 Dec: "Partner with us" in menu and footer, "Keep dummy now,
   I'll update later" for legal details; DEC-20; migration `0010_trust_pages`, additive).

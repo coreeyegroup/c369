@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.10.x)
+# Connect369 operator guide (v0.11.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.10.0 (sections 8.10 to 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.11.0 (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
@@ -299,8 +299,8 @@ Which sign-in page to use:
 |---|---|---|
 | Developer | `/developer/sign-in` | `/developer` |
 | Owner and office staff | `/admin/sign-in` ("Staff sign-in" in the footer) | `/admin` |
-| Member | `/member/sign-in` ("Member login" at the top) | `/member` |
-| Customer (optional account) | `/sign-in` ("Customer account" in the footer) | `/customer` |
+| Member | `/member/sign-in` ("Member login" in the footer) | `/member` |
+| Customer (optional account) | `/sign-in` ("Sign in" at the top, "Customer account" in the footer) | `/customer` |
 
 Each page only lets in accounts that belong there; otherwise it says "This account has no … access" and signs out.
 Five wrong passwords lock the account for 15 minutes. The top bar shows **Dashboards** (every dashboard you can open)
@@ -521,8 +521,13 @@ a different one who publishes (Owner or independent approver).
    `guide | Private guide | 1200 | booking`.
 9. **Cancellation refunds**: one tier per line, `days before departure | refund %`, for example `30 | 90` and
    `7 | 50`.
-10. **Policy text shown to customers**, **Supplier (internal**, never shown to customers), **We sell as** (Principal
-    or Agent).
+10. **Policy text shown to customers**. **Holiday styles**: tick the styles the tour belongs to (the list comes from
+    the Website setting "Holiday styles"); customers browse by them. **Tour operator**: the company that runs the
+    trip; customers see "Operated by …" on the tour card and page while the Website setting "Name the tour operator"
+    is Yes. **How this tour is sold**: Principal (we sell our own package and answer for it), Agent (we sell on behalf
+    of the operator) or Marketplace (the operator sells through our site; we run the platform, payment and
+    complaints). New tours start with the Website setting "How new tours are sold" (Agent). Ask counsel and your CA
+    which model fits each operator before selling to real customers.
 11. Press **Create draft**. A green message "Tour created as a draft. Open … above to add departures and submit it."
     appears, the form closes, and the tour appears in the list as **Not on sale · v1 draft**.
 12. Photos are added after creating the tour (the form says so): see 8.2a.
@@ -710,15 +715,23 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 
 | Setting | Standard value | Where it shows |
 |---|---|---|
-| Business name | Connect369 | Top of every page, home page title, end of emails |
-| Tagline | Domestic and international tour packages | Under the name on the home page |
-| Introduction | Handpicked tours with clear prices… | Home page |
+| Business name | Connect369 | Top and foot of every page (digits at the end show in orange), end of emails |
+| Tagline | Domestic and international tour packages | Small line above the home page headline; footer |
+| Introduction | Handpicked tours with clear prices… | Under the home page headline |
 | Contact email | empty (not shown) | Home page, footer, emails; replies to booking emails go here |
 | Contact phone, WhatsApp number | empty (not shown) | Home page (tap to call or open WhatsApp), footer, emails |
 | Office hours | Monday to Saturday, 10 AM to 6 PM IST | Home page, emails |
 | Office address | empty (not shown) | Home page, Contact page |
-| Featured tours | empty: the tours departing soonest | Home page "Tours on sale". Type web addresses, one per line, in the order you want; the page lists the tours on sale to copy from. Tours not listed follow, soonest first |
+| Featured tours | empty: the tours departing soonest | Home page "Departing soon". Type web addresses, one per line, in the order you want; the page lists the tours on sale to copy from. Tours not listed follow, soonest first |
 | How many tours the home page shows | 6 | Home page; 0 hides the section. "See all n tours" links to `/tours` |
+| Home page headline | The right trip, with operators we have checked | Large headline on the home page banner |
+| Banner photo | empty: the cover photo of the first featured tour that has one | Type a tour's web address to use its cover photo (its first photo) behind the headline. Upload your best wide photo to that tour first |
+| Reasons to book | four lines, for example `Checked operators \| Licence, insurance and past trips reviewed…` | Strip under the banner; one per line as `Title \| text`; empty hides it. Write only what is true |
+| Holiday styles | Family holidays, Honeymoon, Pilgrimage, Weekend getaways, Adventure and treks, Senior-friendly, Group and corporate | Home page "Travel your way" (with the number of tours in each), filters on the tour list, and the tick boxes in the tour form |
+| Name the tour operator | Yes | "Operated by …" on tour cards and pages, and a line in the footer |
+| How new tours are sold | Agent | The starting choice in the tour form; each tour can differ |
+| Who does what: what we do / what the tour operator does | five and four lines | The dark "Who does what on your trip" section; either list empty hides it |
+| Custom trip invitation | Tell us where, when and who is travelling… | The "Want something made for you?" box with a **Plan a custom trip** button (Contact page) and, when a WhatsApp number is set, **WhatsApp the tour desk**; empty hides it |
 
 From 0.10.0 the same page holds the company details the law asks a direct-selling website to show. Until you change
 them they are **marked placeholders** ("[Placeholder] …", or an address ending in `placeholder@example.com`), and the

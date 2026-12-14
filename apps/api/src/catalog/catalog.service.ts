@@ -37,7 +37,7 @@ export async function loadBookingSettings(q: Pool | PoolClient): Promise<Booking
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export const VERSION_COLUMNS = `v.id, v.version_no, v.status, v.title, v.summary, v.category, v.destination, v.nights, v.itinerary, v.inclusions, v.exclusions,
   v.supplier_name, v.contracting_model, v.price_single, v.price_double, v.price_triple, v.price_child_bed, v.price_child_no_bed, v.price_infant,
-  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note, v.images`;
+  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note, v.images, v.styles`;
 
 export function toVersion(r: Record<string, any>): TourVersion {
   return {
@@ -47,7 +47,7 @@ export function toVersion(r: Record<string, any>): TourVersion {
     priceChildBed: num(r.price_child_bed), priceChildNoBed: num(r.price_child_no_bed), priceInfant: num(r.price_infant),
     childMaxAge: r.child_max_age, infantMaxAge: r.infant_max_age, addons: r.addons.map((a: any) => ({ ...a, price: Number(a.price) })),
     cancellation: r.cancellation, policyText: r.policy_text, note: r.note, submittedBy: r.submitted_by, decidedBy: r.decided_by,
-    decisionNote: r.decision_note ?? null, images: r.images ?? [],
+    decisionNote: r.decision_note ?? null, images: r.images ?? [], styles: r.styles ?? [],
   };
 }
 
@@ -72,10 +72,11 @@ const draftParams = (d: TourDraft) => [
   d.title, d.summary, d.category, d.destination, d.nights, JSON.stringify(d.itinerary), d.inclusions, d.exclusions, d.supplierName, d.contractingModel,
   d.priceSingle, d.priceDouble, d.priceTriple, d.priceChildBed, d.priceChildNoBed, d.priceInfant, d.childMaxAge, d.infantMaxAge,
   JSON.stringify(d.addons), JSON.stringify([...d.cancellation].sort((a, b) => b.daysBefore - a.daysBefore)), d.policyText, JSON.stringify(d.images ?? []),
+  [...new Set(d.styles ?? [])],
 ];
 const DRAFT_COLS = `title, summary, category, destination, nights, itinerary, inclusions, exclusions, supplier_name, contracting_model,
-  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text, images`;
-const DRAFT_VALS = Array.from({ length: 22 }, (_, i) => `$${i + 3}`).join(', ');
+  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text, images, styles`;
+const DRAFT_VALS = Array.from({ length: 23 }, (_, i) => `$${i + 3}`).join(', ');
 
 @Injectable()
 export class CatalogService {
@@ -218,7 +219,8 @@ export class CatalogService {
   /** Tours on sale; tours in the website setting hidden_tours (for example test tours) are left out (0.10.0). */
   async publicList(category?: string): Promise<TourPublic[]> {
     const s = await this.settings();
-    const hidden = (await loadSiteSettings(this.db.pool)).hidden_tours;
+    const site = await loadSiteSettings(this.db.pool);
+    const hidden = site.hidden_tours;
     const { rows } = await this.db.pool.query(
       `SELECT p.code, p.id AS pkg_id, ${VERSION_COLUMNS} FROM tour_package p JOIN tour_version v ON v.package_id = p.id AND v.status = 'published'
         WHERE p.status = 'active' AND ($1::text IS NULL OR v.category = $1) AND NOT (p.code = ANY($2::text[])) ORDER BY v.title`,
@@ -231,10 +233,11 @@ export class CatalogService {
     );
     return rows.map((r) => {
       const { note, submittedBy, decidedBy, decisionNote, supplierName, contractingModel, ...version } = toVersion(r);
-      void note; void submittedBy; void decidedBy; void decisionNote; void supplierName; void contractingModel;
+      void note; void submittedBy; void decidedBy; void decisionNote;
+      const operator = site.show_operator && supplierName.trim() ? supplierName.trim() : null;
       const prices = [version.priceTriple, version.priceDouble, version.priceSingle].filter((p): p is number => p !== null);
       const deps = ds.rows.filter((d) => d.package_id === r.pkg_id).map(toDeparture);
-      return { code: r.code, version, fromPrice: Math.min(...prices), departures: deps };
+      return { code: r.code, version, operator, sellingModel: contractingModel, fromPrice: Math.min(...prices), departures: deps };
     });
   }
 

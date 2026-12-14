@@ -63,8 +63,8 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await expect(desk.getByRole('status')).toContainText('Tour created');
   const tour = desk.locator('details.tour', { hasText: title });
   await tour.locator('summary').click();
-  await tour.getByLabel('Start').fill(inDays(30));
-  await tour.getByLabel('End').fill(inDays(32));
+  await tour.getByLabel('Start', { exact: true }).fill(inDays(30));
+  await tour.getByLabel('End', { exact: true }).fill(inDays(32));
   await tour.getByLabel('Seats', { exact: true }).fill('4');
   await tour.getByLabel('Rooms', { exact: true }).fill('2');
   await tour.getByRole('button', { name: 'Add departure' }).click();
