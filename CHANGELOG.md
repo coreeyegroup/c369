@@ -28,6 +28,7 @@ Rules: `AGENTS.md`.
   - API 92/92 (effect settings default on and refuse wrong values) and web 4/4;
   - about 60 frames a second in headless Chromium on desktop, and no horizontal overflow at 390 px;
   - screenshots and a short banner recording.
+- **Review fixes**: the "still" speed also stops the emblem; printing shows every block even before it was scrolled to.
 - **Not verified**: frame rate on a low-end phone; the live server; real photos (sample photos used).
 - **Next**: owner to confirm or rewrite the three meanings; optional real destination points on the globe once tours
   carry coordinates.

@@ -702,3 +702,10 @@ ol.meaning-list span { color: #cfd6de; line-height: 1.65; font-size: 16px; }
   .reveal-on [data-reveal] { opacity: 1 !important; transform: none !important; transition: none; }
 }
 @media print { .universe { display: none; } }
+/* The speed setting governs CSS motion as well as the canvas; print always shows every block. */
+[data-fx-speed='still'] .emblem.turning, [data-fx-speed='still'] .emblem .r3, [data-fx-speed='still'] .emblem .r6, [data-fx-speed='still'] .emblem .r9 { animation: none; }
+[data-fx-speed='lively'] .emblem.turning { animation-duration: 80s; }
+[data-fx-speed='lively'] .emblem .r3, [data-fx-speed='lively'] .emblem .r6, [data-fx-speed='lively'] .emblem .r9 { animation-duration: 4.5s; }
+[data-fx-speed='lively'] .emblem .r6 { animation-delay: 1.5s; }
+[data-fx-speed='lively'] .emblem .r9 { animation-delay: 3s; }
+@media print { [data-reveal] { opacity: 1 !important; transform: none !important; transition: none !important; } }
