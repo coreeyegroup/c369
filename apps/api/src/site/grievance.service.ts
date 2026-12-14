@@ -5,8 +5,10 @@
  * - Anyone may file one; the complainant follows it with the ticket and the same email address.
  * - Staff with cases.read see the queue with overdue flags; cases.update acknowledges; cases.close resolves.
  * - Every step writes an event (its public text shows on the tracking page), an audit entry and an email.
+ * - Record scope: a complaint has no owner, region or branch yet, so only an "all" grant of the permission covers it;
+ *   an own, region or branch grant sees and changes none (fails closed, as identity/policy.ts asks).
  * Must never: show a complaint to someone who does not give its ticket and email, tell a caller whether a ticket
- * exists, or let a resolved complaint change again.
+ * exists, let a scoped grant reach complaints outside it, or let a resolved complaint change again.
  * Consumers: GrievanceController.
  */
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
@@ -14,6 +16,7 @@ import { randomInt } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { GrievanceCategory, GrievancePublic, GrievanceStaff, GrievanceStatus } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { inScope } from '../identity/policy';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
 import { NotifyService } from '../notify/notify.service';
@@ -68,7 +71,8 @@ export class GrievanceService {
     return this.publicView(await this.load(this.db.pool, rows[0].id));
   }
 
-  async list(status?: GrievanceStatus): Promise<GrievanceStaff[]> {
+  async list(by: Principal, status?: GrievanceStatus): Promise<GrievanceStaff[]> {
+    if (!inScope(by.scopes['cases.read'], by.id, {})) return [];
     const { rows } = await this.db.pool.query(
       `SELECT id FROM grievance WHERE ($1::text IS NULL OR status = $1)
         ORDER BY (status = 'resolved'), least(CASE WHEN status = 'received' THEN ack_due_at END, resolve_due_at), created_at LIMIT 500`,
@@ -78,14 +82,16 @@ export class GrievanceService {
   }
 
   async acknowledge(by: Principal, id: string, note: string, meta: RequestMeta): Promise<GrievanceStaff> {
-    return this.step(by, id, note, meta, ['received'], 'acknowledged');
+    return this.step(by, id, note, meta, ['received'], 'acknowledged', 'cases.update');
   }
 
   async resolve(by: Principal, id: string, note: string, meta: RequestMeta): Promise<GrievanceStaff> {
-    return this.step(by, id, note, meta, ['received', 'acknowledged'], 'resolved');
+    return this.step(by, id, note, meta, ['received', 'acknowledged'], 'resolved', 'cases.close');
   }
 
-  private async step(by: Principal, id: string, note: string, meta: RequestMeta, from: GrievanceStatus[], to: 'acknowledged' | 'resolved'): Promise<GrievanceStaff> {
+  private async step(by: Principal, id: string, note: string, meta: RequestMeta, from: GrievanceStatus[], to: 'acknowledged' | 'resolved', perm: 'cases.update' | 'cases.close'): Promise<GrievanceStaff> {
+    // Same answer as an unknown id, so a scoped grant learns nothing about complaints outside it.
+    if (!inScope(by.scopes[perm], by.id, {}) || !inScope(by.scopes['cases.read'], by.id, {})) throw new NotFoundException('Complaint not found.');
     await this.db.tx(async (c) => {
       const { rows } = await c.query('SELECT status, ticket FROM grievance WHERE id = $1 FOR UPDATE', [id]);
       if (!rows[0]) throw new NotFoundException('Complaint not found.');

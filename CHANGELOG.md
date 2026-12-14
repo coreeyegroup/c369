@@ -21,11 +21,13 @@ Rules: `AGENTS.md`.
   - **Complaints**: `/grievance` (officers, timelines, form), ticket number at once with an email, `/grievance/track`
     by ticket and email; staff queue `/admin/grievances` ("Complaints") with due dates and overdue flags; acknowledge
     (`cases.update`) and resolve (`cases.close`) with notes emailed to the customer. Support can now use staff sign-in.
+    Complaints carry no owner, region or branch yet, so only an "all" grant of `cases.*` reaches them; an own, region
+    or branch grant lists none and cannot act (fails closed, DEC-16).
   - **Hidden tours** leave the home page, tour list and tour page and cannot be quoted (for test tours or a pause).
   - Contact page `/contact`.
 - Verified: `npm run typecheck`, `npm test` (API suite on PostgreSQL 16 including the new `trust.test.ts`: placeholders,
   two-person publish incl. a Developer holding both permissions, future effective date, returned versions, complaint
-  ticket, email, lookup by ticket and email, 48-hour overdue flag, acknowledge and resolve, hidden tour refused for
+  ticket, email, lookup by ticket and email, 48-hour overdue flag, acknowledge and resolve, scoped `cases.*` grants see and change nothing, hidden tour refused for
   list, page and quote), `npm run build`, Playwright desktop and phone (`e2e/trust.spec.ts`: footer, legal page,
   complaint to ticket, support acknowledges, customer tracks; page drafted by Admin and published by Owner; earlier
   specs still pass).

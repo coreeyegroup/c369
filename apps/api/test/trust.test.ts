@@ -12,6 +12,7 @@ import { DEFAULT_SITE_SETTINGS, placeholderKeys } from '@c369/contracts';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { IdentityService } from '../src/identity/identity.service';
+import { GrievanceService } from '../src/site/grievance.service';
 import { MIGRATIONS, client, resetDb, skipNoDb, testConfig } from './helpers';
 
 const PW = 'test-pass-1';
@@ -164,6 +165,21 @@ describe('0.10.0 trust and legal pages (PostgreSQL)', { skip: skipNoDb }, () => 
     assert.deepEqual(end.updates.map((u: { status: string }) => u.status), ['received', 'acknowledged', 'resolved']);
     const sent = await pool.query(`SELECT template FROM notification n JOIN grievance g ON g.id = n.grievance_id WHERE g.ticket = $1 ORDER BY n.created_at`, [t]);
     assert.deepEqual(sent.rows.map((r) => r.template), ['grievance_received', 'grievance_acknowledged', 'grievance_resolved']);
+  });
+
+  it('complaints follow the cases.* scope: an own, region or branch grant sees and changes none (fails closed)', async () => {
+    const g = app.get(GrievanceService);
+    const id = (await pool.query('SELECT id FROM grievance LIMIT 1')).rows[0].id;
+    const meta = { requestId: 'scope-test' } as never;
+    for (const sc of ['own', 'region:South', 'branch:Mysuru']) {
+      const narrow = { id: '00000000-0000-4000-8000-000000000003', scopes: { 'cases.read': [sc], 'cases.update': [sc], 'cases.close': [sc] } } as never;
+      assert.equal((await g.list(narrow)).length, 0, `${sc} lists nothing`);
+      await assert.rejects(g.acknowledge(narrow, id, 'out of scope', meta), /not found/i);
+      await assert.rejects(g.resolve(narrow, id, 'out of scope', meta), /not found/i);
+    }
+    const readOnlyAll = { id: '00000000-0000-4000-8000-000000000004', scopes: { 'cases.read': ['all'], 'cases.close': ['own'] } } as never;
+    assert.ok((await g.list(readOnlyAll)).length > 0, 'an all grant lists them');
+    await assert.rejects(g.resolve(readOnlyAll, id, 'own close only', meta), /not found/i);
   });
 
   it('hidden tours leave the list, the tour page and booking; staff still see them', async () => {

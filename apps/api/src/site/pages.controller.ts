@@ -93,9 +93,9 @@ export class PagesController {
 
   @Get('admin/grievances')
   @Can('cases.read')
-  list(@Query('status') status?: string): Promise<GrievanceStaff[]> {
+  list(@CurrentUser() p: Principal, @Query('status') status?: string): Promise<GrievanceStaff[]> {
     const s = (GRIEVANCE_STATUSES as readonly string[]).includes(status ?? '') ? (status as GrievanceStatus) : undefined;
-    return this.grievances.list(s);
+    return this.grievances.list(p, s);
   }
 
   @Post('admin/grievances/:id/acknowledge')
