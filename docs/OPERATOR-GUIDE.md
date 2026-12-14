@@ -1,10 +1,10 @@
-# Connect369 operator guide (v0.14.x)
+# Connect369 operator guide (v0.15.x)
 
 This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
-Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site; 0.13.0 adds the booking-journey settings in 8.10; 0.14.0 adds the effect settings there (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
+Everything here was checked against the code at v0.11.0; 0.12.0 changes only the look of the public site; 0.13.0 adds the booking-journey settings in 8.10; 0.14.0 adds the effect settings there; 0.15.0 adds the theme, the gold arcs and the Private Travel settings there and the Enquiries desk in 8.13 (section 8.10 grew in 0.11.0 with the home page settings; 8.11 and 8.12 are new in 0.10.0) and walked through in a browser on a fresh copy of the app
 (14 Dec 2026): staff accounts were created, a tour was drafted with photos, published by a second person, shown on the
 home page, booked by a guest and confirmed at the booking desk, and the booking emails were checked in sandbox mode
 and against a real mail server. Where something is not built yet, the guide says so plainly (section 10).
@@ -317,6 +317,7 @@ Every staff page has the same menu under its title. It only shows the areas your
 | **Bookings** | `/admin/bookings` | Booking desk with counts per status, the emails sent to each customer, waitlist and booking options (section 8) |
 | **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
 | **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
+| **Enquiries** | `/admin/enquiries` | Private consultation requests from the Private Travel page; move New, In conversation, Closed with internal notes (section 8.13). Support, Compliance and Auditor (read), Developer |
 | **Complaints** | `/admin/grievances` | Complaints from the public with their ticket, due dates and overdue flags; acknowledge and resolve (section 8.12). Support, Compliance (read), Developer |
 | **Website** | `/admin/website` | Business name, contact details, featured tours, company details, Grievance and Nodal Officers, complaint timers, hidden tours (section 8.10). Owner and Developer |
 | **Legal and help pages** | `/admin/pages` | About, help and legal pages: write a version, a second person publishes it (section 8.11). Admin and Developer write; Owner, Independent approver and Developer publish |
@@ -738,6 +739,12 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Effects: globe, constellation, reveal, 3-6-9 emblem (0.14.0) | Yes, each | The turning globe in the home banner, the drifting points behind "Our promise", sections rising into view, and the emblem in headings, the footer and "The meaning of 369". Choose No to switch one off. Visitors who ask their device for reduced motion never see motion |
 | Effects: how they move (0.14.0) | Calm | Still (drawn, not moving), Calm or Lively |
 | The meaning of 369 (0.14.0) | Three, Six, Nine with a line each | The dark section after the reasons to book; three lines as `Title \| text`; empty hides it. Rewrite them in your own words |
+| Colour theme (0.15.0) | Noir and gold (dark) | The whole site, staff screens included. Ivory and navy (light) brings back the earlier look |
+| Effects: gold arcs (0.15.0) | Yes | Fine gold arcs across the corners of the banner and the dark sections, with a slow light along them |
+| Private Travel: show the page, menu link and form (0.15.0) | Yes | `/private`, the "Private travel" menu link and the consultation form; No hides all three (the page answers "not found") |
+| Private Travel: feature on the home page (0.15.0) | Yes | The dark Private Travel section after "The meaning of 369" |
+| Private Travel texts (0.15.0) | the owner's reference wording | Menu link text, small line, title, italic line, overview, philosophy, values row, scope heading and introduction, scope of arrangements, Privacy & Discretion, Private Engagement, two taglines with the lines under them, form introduction, disclaimer. Paragraph lists take one paragraph per line; an empty list hides its section. In the values row, the scope list and the reasons to book you may start a line with an icon name and a bar, for example `plane \| Private air and sea travel arrangements`; the page lists the icon names |
+| Private Travel: banner photo (0.15.0) | empty: a drawn backdrop | Upload a photo on any tour, then paste its image address (right-click the photo, Copy image address) or its id. It shows, toned warm and dark, behind the Private Travel banner and the home feature |
 | Custom trip invitation | Tell us where, when and who is travelling… | The "Want something made for you?" box with a **Plan a custom trip** button (Contact page) and, when a WhatsApp number is set, **WhatsApp the tour desk**; empty hides it |
 
 From 0.10.0 the same page holds the company details the law asks a direct-selling website to show. Until you change
@@ -802,6 +809,21 @@ it, and follows the complaint at `/grievance/track` with the ticket and the same
 Who: the Support role holds all three steps; Compliance and Auditor can read the queue; the Developer can do
 everything. Complaint emails go through the same outbox as booking emails (8.9), so in sandbox mode they are written
 but not sent. They are sent even when the booking option "Email the customer about their booking" is off.
+
+### 8.13 Enquiries: private consultation requests (Support)
+
+Visitors ask for a private consultation on `/private` (the form at the foot of the page). Name, email, a few lines
+and consent to be contacted are required; phone, preferred way to be contacted, the kind of arrangement, places,
+timing and number of travellers are optional. They get a reference at once (for example `P-7KQ2M9X`) and no email.
+
+1. Choose **Enquiries** in the staff menu (`/admin/enquiries`). New requests come first. Each shows the reference,
+   status, when it came, how the person prefers to be contacted, their details and their own words.
+2. Contact the person in the way they asked. Write an internal note (never sent) and press **Mark in conversation**.
+   Later notes: **Add note**. When it is settled or declined: **Close**. A closed enquiry can be **Reopened**.
+
+Who: the same people as complaints. Support works them (cases.update); Compliance and Auditor can read them; the
+Developer can do everything. Every step is in the audit log. Treat these requests as confidential: do not copy them
+outside the desk, and share details with a provider only to fulfil the arrangement.
 
 ---
 

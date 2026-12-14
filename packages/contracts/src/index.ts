@@ -794,6 +794,28 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 export const FX_SPEEDS = ['still', 'calm', 'lively'] as const;
 export const FX_SPEED_LABELS: Record<(typeof FX_SPEEDS)[number], string> = { still: 'Still (drawn, not moving)', calm: 'Calm', lively: 'Lively' };
 
+/** Site colour themes (0.15.0, DEC-25): noir and gold (dark, default) or ivory and navy (light, 0.12.0 look). */
+export const SITE_THEMES = ['noir', 'ivory'] as const;
+export type SiteTheme = (typeof SITE_THEMES)[number];
+export const SITE_THEME_LABELS: Record<SiteTheme, string> = { noir: 'Noir and gold (dark)', ivory: 'Ivory and navy (light)' };
+
+/**
+ * Fine-line icons the owner can name at the start of a list line ("lock | Discretion"), 0.15.0. A line without a known
+ * icon name keeps its whole text and gets an icon by position.
+ */
+export const LINE_ICONS = [
+  'suitcase', 'people', 'car', 'mountain', 'plane', 'home', 'columns', 'bell', 'shield', 'layers', 'lock', 'target',
+  'scales', 'infinity', 'compass', 'globe', 'ship', 'star', 'key', 'leaf',
+] as const;
+export type LineIcon = (typeof LINE_ICONS)[number];
+/** Splits "icon | text" into a known icon (or null) and the text. */
+export const iconLine = (line: string): { icon: LineIcon | null; text: string } => {
+  const [head, ...rest] = line.split('|');
+  const name = head.trim().toLowerCase();
+  if (rest.length && (LINE_ICONS as readonly string[]).includes(name)) return { icon: name as LineIcon, text: rest.join('|').trim() };
+  return { icon: null, text: line.trim() };
+};
+
 /** Orders for the public tour list (0.13.0, DEC-23): staff picks, soonest departure, price, length. */
 export const TOUR_SORTS = ['recommended', 'soonest', 'price_low', 'price_high', 'shortest', 'longest'] as const;
 export type TourSort = (typeof TOUR_SORTS)[number];
@@ -878,6 +900,40 @@ export const SITE_SETTING_SCHEMAS = {
   fx_speed: z.enum(FX_SPEEDS),
   /** "The meaning of 369" on the home page, one line per ring as "Title | text"; empty = hidden. */
   brand_meaning: z.array(z.string().trim().min(3).max(200)).max(3),
+  // 0.15.0 (DEC-25): noir and gold redesign, gold arcs, and the Private Travel & Experiences service.
+  /** Colour theme of the whole site: noir and gold (dark) or ivory and navy (light). */
+  site_theme: z.enum(SITE_THEMES),
+  /** Fine gold arcs sweeping across the corners of the banner and the dark sections, with a slow light along them. */
+  fx_arcs: z.boolean(),
+  /** Private Travel & Experiences: its page, the menu link and the consultation form. Off = page answers "not found". */
+  private_enabled: z.boolean(),
+  /** Private Travel & Experiences feature on the home page (needs private_enabled). */
+  private_home: z.boolean(),
+  private_menu_label: text(40).min(2),
+  private_eyebrow: text(80),
+  private_title: text(120).min(3),
+  private_motto: text(160),
+  /** Overview paragraphs, one per line. */
+  private_overview: z.array(z.string().trim().min(3).max(600)).max(4),
+  private_philosophy: text(400),
+  /** Values row under the philosophy, one per line as "icon | Value"; empty = hidden. */
+  private_values: z.array(z.string().trim().min(2).max(60)).max(9),
+  private_scope_title: text(80),
+  private_scope_intro: text(200),
+  /** Scope of arrangements, one per line as "icon | text"; empty = hidden. */
+  private_capabilities: z.array(z.string().trim().min(3).max(120)).max(16),
+  /** Privacy & Discretion paragraphs, one per line; empty = hidden. */
+  private_privacy: z.array(z.string().trim().min(3).max(600)).max(4),
+  /** Private Engagement paragraphs, one per line; empty = hidden. */
+  private_engagement: z.array(z.string().trim().min(3).max(600)).max(4),
+  private_tagline: text(160),
+  private_tagline_sub: text(200),
+  private_closing: text(160),
+  private_closing_sub: text(200),
+  private_form_intro: text(400),
+  private_disclaimer: text(600),
+  /** Photo from the photo library behind the Private Travel banner and home feature (its id); empty = drawn backdrop. */
+  private_photo: z.union([z.literal(''), z.string().uuid()]),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -946,6 +1002,48 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'Six | Choose, price, hold, confirm, pay and travel: six clear steps from first look to the journey home',
     'Nine | One full circle: we stay connected with you before, during and after the trip',
   ],
+  site_theme: 'noir',
+  fx_arcs: true,
+  private_enabled: true,
+  private_home: true,
+  private_menu_label: 'Private travel',
+  private_eyebrow: 'Private travel arrangements',
+  private_title: 'Private Travel & Experiences',
+  private_motto: 'Discretion · Precision · Individuality',
+  private_overview: [
+    'A private travel and mobility offering shaped around individually considered journeys, personal travel requirements and distinctive destination experiences, undertaken through a discreet, relationship-led approach.',
+    'Each arrangement is approached independently, with careful regard for individual preferences, privacy, timing and expectations.',
+  ],
+  private_philosophy: 'The quality of a service lies not in its visibility, but in the understanding, precision and discretion with which it is delivered.',
+  private_values: ['lock | Discretion', 'shield | Privacy', 'layers | Individuality', 'target | Precision', 'scales | Integrity', 'infinity | Continuity'],
+  private_scope_title: 'Scope of arrangements',
+  private_scope_intro: 'Private arrangements shaped around individual requirements.',
+  private_capabilities: [
+    'suitcase | Individually arranged journeys',
+    'people | Private family travel',
+    'car | Executive and personal travel',
+    'mountain | Destination and lifestyle experiences',
+    'plane | Private air and sea travel arrangements',
+    'home | Private stays and retreats',
+    'columns | Cultural, heritage and specialised experiences',
+    'bell | Personal concierge and destination coordination',
+    'shield | Destination insight and travel advisory',
+    'layers | Alternative arrangements and journey support',
+  ],
+  private_privacy: [
+    'Privacy remains fundamental to every arrangement we undertake. Personal information, individual preferences and travel arrangements are handled with discretion and shared only where necessary for the fulfilment of an engagement or as required by applicable law.',
+    'Client relationships remain independent of publicity, promotional association and unnecessary visibility.',
+  ],
+  private_engagement: [
+    'Arrangements are undertaken through private consultation and by private arrangement, with careful regard for the circumstances and requirements of each engagement.',
+  ],
+  private_tagline: 'Private by nature. Considered in every detail.',
+  private_tagline_sub: 'Private consultation · By private arrangement · Discreet coordination',
+  private_closing: 'Defined by service, not visibility.',
+  private_closing_sub: 'Quiet in presence. Precise in execution.',
+  private_form_intro: 'Share as much or as little as you wish. A senior member of our desk reads every request personally and replies in the way you prefer.',
+  private_disclaimer: 'All arrangements are individually considered and subject to availability, applicable regulations and agreed terms. Where appropriate, specialist arrangements are coordinated through authorised independent providers.',
+  private_photo: '',
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -997,6 +1095,29 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   fx_motif: 'Effects: the 3-6-9 emblem in headings, the meaning section and the footer',
   fx_speed: 'Effects: how they move',
   brand_meaning: 'Home page "The meaning of 369" (three lines: Title | text; empty = hidden)',
+  site_theme: 'Colour theme of the whole site',
+  fx_arcs: 'Effects: fine gold arcs across the corners of the banner and dark sections, with a slow light along them',
+  private_enabled: 'Private Travel & Experiences: show the page, the menu link and the consultation form',
+  private_home: 'Private Travel & Experiences: feature it on the home page',
+  private_menu_label: 'Private Travel: menu link text',
+  private_eyebrow: 'Private Travel: small line above the title',
+  private_title: 'Private Travel: title',
+  private_motto: 'Private Travel: italic line under the title',
+  private_overview: 'Private Travel: overview (one paragraph per line)',
+  private_philosophy: 'Private Travel: philosophy statement (empty = hidden)',
+  private_values: 'Private Travel: values row (one per line: icon | Value; empty = hidden)',
+  private_scope_title: 'Private Travel: scope heading',
+  private_scope_intro: 'Private Travel: scope introduction',
+  private_capabilities: 'Private Travel: scope of arrangements (one per line: icon | text; empty = hidden)',
+  private_privacy: 'Private Travel: Privacy & Discretion (one paragraph per line; empty = hidden)',
+  private_engagement: 'Private Travel: Private Engagement (one paragraph per line; empty = hidden)',
+  private_tagline: 'Private Travel: tagline (empty = hidden)',
+  private_tagline_sub: 'Private Travel: line under the tagline',
+  private_closing: 'Private Travel: closing line (empty = hidden)',
+  private_closing_sub: 'Private Travel: line under the closing line',
+  private_form_intro: 'Private Travel: text above the consultation form',
+  private_disclaimer: 'Private Travel: disclaimer at the foot of the page (empty = hidden)',
+  private_photo: 'Private Travel: banner photo id from the photo library (empty = drawn backdrop)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 
@@ -1114,3 +1235,55 @@ export const GrievanceStaffSchema = GrievancePublicSchema.extend({
   resolveOverdue: z.boolean(),
 });
 export type GrievanceStaff = z.infer<typeof GrievanceStaffSchema>;
+
+
+/* ---------- Private consultation enquiries (0.15.0, DEC-25): the Private Travel form, worked by the staff desk. ---------- */
+
+/** Which service an enquiry is about; more services join this list later (custom trips, products). */
+export const ENQUIRY_SERVICES = ['private_travel'] as const;
+export type EnquiryService = (typeof ENQUIRY_SERVICES)[number];
+export const ENQUIRY_SERVICE_WORDS: Record<EnquiryService, string> = { private_travel: 'Private Travel & Experiences' };
+export const ENQUIRY_STATUSES = ['new', 'in_progress', 'closed'] as const;
+export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
+export const ENQUIRY_STATUS_WORDS: Record<EnquiryStatus, string> = { new: 'New', in_progress: 'In conversation', closed: 'Closed' };
+export const ENQUIRY_CONTACT_WAYS = ['phone', 'whatsapp', 'email'] as const;
+export type EnquiryContactWay = (typeof ENQUIRY_CONTACT_WAYS)[number];
+export const ENQUIRY_CONTACT_WORDS: Record<EnquiryContactWay, string> = { phone: 'A phone call', whatsapp: 'WhatsApp', email: 'Email' };
+
+export const EnquiryCreateSchema = z.object({
+  service: z.enum(ENQUIRY_SERVICES).default('private_travel'),
+  name: z.string().trim().min(2, 'Please give your name.').max(120),
+  email: z.string().trim().toLowerCase().email('Please give a valid email address.').max(254),
+  phone: z.string().trim().max(30).default(''),
+  contactWay: z.enum(ENQUIRY_CONTACT_WAYS).default('email'),
+  interest: z.string().trim().max(120).default(''),
+  destinations: z.string().trim().max(300).default(''),
+  timing: z.string().trim().max(120).default(''),
+  travellers: z.number().int().min(1).max(500).nullable().default(null),
+  message: z.string().trim().min(10, 'Please tell us a little more (10 characters or more).').max(3000),
+  consent: z.literal(true, { error: 'Please agree that we may contact you about this request.' }),
+  /** Left empty by people; filled by form robots. */
+  website: z.string().max(200).default(''),
+});
+export type EnquiryCreate = z.infer<typeof EnquiryCreateSchema>;
+export const EnquiryReceiptSchema = z.object({ reference: z.string() });
+export const EnquiryActionSchema = z.object({ status: z.enum(ENQUIRY_STATUSES), note: z.string().trim().min(3).max(2000) });
+export const EnquiryEventSchema = z.object({ at: z.string(), status: z.enum(ENQUIRY_STATUSES), note: z.string(), by: z.string() });
+export const EnquiryStaffSchema = z.object({
+  id: z.string(),
+  reference: z.string(),
+  service: z.enum(ENQUIRY_SERVICES),
+  status: z.enum(ENQUIRY_STATUSES),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  contactWay: z.enum(ENQUIRY_CONTACT_WAYS),
+  interest: z.string(),
+  destinations: z.string(),
+  timing: z.string(),
+  travellers: z.number().nullable(),
+  message: z.string(),
+  createdAt: z.string(),
+  events: z.array(EnquiryEventSchema),
+});
+export type EnquiryStaff = z.infer<typeof EnquiryStaffSchema>;

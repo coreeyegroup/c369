@@ -5,6 +5,8 @@
  * Fonts are served from this site (packaged with the app), never from a third-party font service. 0.14.0 (DEC-24):
  * the scroll reveal joins every page while the Website setting fx_reveal is on; the body carries fx_speed so CSS
  * motion (the emblem) obeys "still" and "lively" too.
+ * 0.15.0 (DEC-25): the html element carries the colour theme (site_theme: noir and gold by default, or ivory and
+ * navy), the phone browser bar follows it, and the Private Travel link joins the browse links while it is switched on.
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the header beyond
  * the menu (owner, 14 Dec 2026: "Partner with us" in the menu and footer only, once those pages exist).
  */
@@ -24,7 +26,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, // not public until the pilot release is approved
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#142233' };
+export async function generateViewport(): Promise<Viewport> {
+  const site = await siteSettings();
+  return { width: 'device-width', initialScale: 1, themeColor: site.site_theme === 'noir' ? '#0b0a08' : '#142233', colorScheme: site.site_theme === 'noir' ? 'dark' : 'light' };
+}
 
 /** The browse links, shown in the header on wide screens and in the menu on phones. */
 const BROWSE = [
@@ -40,8 +45,9 @@ const wa = (n: string) => `https://wa.me/${n.replace(/\D/g, '')}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [account, site] = await Promise.all([currentAccount(), siteSettings()]);
+  const browse = site.private_enabled ? [...BROWSE.slice(0, 3), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(3)] : BROWSE;
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" data-theme={site.site_theme}>
       <body data-fx-speed={site.fx_speed}>
         <a className="skip" href="#content">
           Skip to content
@@ -74,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <BrandName name={site.brand_name} />
             </Link>
             <ul className="browse">
-              {BROWSE.map((l) => (
+              {browse.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href}>{l.label}</Link>
                 </li>
@@ -102,7 +108,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </svg>
               </summary>
               <ul>
-                {BROWSE.map((l) => (
+                {browse.map((l) => (
                   <li key={l.href}>
                     <Link href={l.href}>{l.label}</Link>
                   </li>
