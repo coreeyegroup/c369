@@ -1,14 +1,13 @@
 /**
- * 0.15.0 noir and gold redesign with Private Travel & Experiences (DEC-25) in a real browser: the dark theme is the
- * default, the home page features the service, the private page shows every section from the Website settings, and a
+ * Private Travel & Experiences (0.15.0, DEC-25) in a real browser (0.16.0, DEC-26: colour modes are tested in
+ * home.spec.ts): the home page features the service, the private page shows every section from the Website settings, and a
  * private consultation request returns a reference without exposing anything back.
  * Must never: depend on tours or enquiries another spec created.
  */
 import { expect, test } from '@playwright/test';
 
-test('noir theme by default, private travel featured on the home page and in the menu', async ({ page }, info) => {
+test('private travel featured on the home page and in the menu', async ({ page }, info) => {
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'noir');
   const feature = page.locator('section.private-feature');
   await expect(feature.getByRole('heading', { level: 2, name: 'Private Travel & Experiences' })).toBeVisible();
   await expect(feature.getByRole('list', { name: 'Our values' }).getByRole('listitem')).toHaveCount(6);

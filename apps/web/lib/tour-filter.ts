@@ -4,9 +4,10 @@
  * search can be shared as a link. Pure functions; no network.
  * Must never: trust the address (every value is checked and bounded), treat a sold-out or closed departure as a match,
  * or do price arithmetic beyond comparing the API's own "from" price with the budget asked.
+ * 0.16.0 (DEC-26): world region (India, Asia, Europe…) read from the destination's country.
  * Consumers: app/tours/page.tsx; tested by tour-filter.test.mjs.
  */
-import type { TourPublic, TourSort } from '@c369/contracts';
+import { regionOf, WORLD_REGIONS, type TourPublic, type TourSort, type WorldRegion } from '@c369/contracts';
 
 /** Trip lengths offered as a filter, by nights. */
 export const LENGTHS = {
@@ -16,9 +17,9 @@ export const LENGTHS = {
 } as const;
 export type LengthKey = keyof typeof LENGTHS;
 
-export type TourFilter = { q: string; month: string; travellers: number; style: string; budget: number; length: LengthKey | ''; sort: TourSort | '' };
+export type TourFilter = { q: string; month: string; travellers: number; style: string; budget: number; length: LengthKey | ''; sort: TourSort | ''; region: WorldRegion | '' };
 type V = string | string[] | undefined;
-type Raw = { q?: V; month?: V; travellers?: V; style?: V; budget?: V; length?: V; sort?: V };
+type Raw = { q?: V; month?: V; travellers?: V; style?: V; budget?: V; length?: V; sort?: V; region?: V };
 
 const one = (v: V) => (Array.isArray(v) ? v[0] : v) ?? '';
 
@@ -27,6 +28,7 @@ export function readFilter(p: Raw): TourFilter {
   const budget = Number.parseInt(one(p.budget).replace(/\D/g, ''), 10);
   const length = one(p.length);
   const sort = one(p.sort);
+  const region = one(p.region);
   return {
     q: one(p.q).trim().slice(0, 80),
     month: /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : '',
@@ -37,11 +39,12 @@ export function readFilter(p: Raw): TourFilter {
     budget: Number.isFinite(budget) && budget > 0 ? Math.min(budget, 1e9) * 100 : 0,
     length: length in LENGTHS ? (length as LengthKey) : '',
     sort: Object.hasOwn(ORDERS, sort) ? (sort as TourSort) : '',
+    region: (WORLD_REGIONS as readonly string[]).includes(region) ? (region as WorldRegion) : '',
   };
 }
 
 /** True when any filter narrows the list (the order alone does not). */
-export const isFiltered = (f: TourFilter) => !!(f.q || f.month || f.travellers > 0 || f.style || f.budget || f.length);
+export const isFiltered = (f: TourFilter) => !!(f.q || f.month || f.travellers > 0 || f.style || f.budget || f.length || f.region);
 
 /** Every word of q in the title, destination or summary; the style ticked; budget and length; an open departure that month with the seats. */
 export function matches(t: TourPublic, f: TourFilter): boolean {
@@ -50,6 +53,7 @@ export function matches(t: TourPublic, f: TourFilter): boolean {
     if (!f.q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w))) return false;
   }
   if (f.style && !t.version.styles.includes(f.style)) return false;
+  if (f.region && regionOf(t.version.destination, t.version.category) !== f.region) return false;
   if (f.budget && t.fromPrice > f.budget) return false;
   if (f.length) {
     const L = LENGTHS[f.length];

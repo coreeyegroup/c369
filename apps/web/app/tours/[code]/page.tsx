@@ -7,9 +7,11 @@
  * and prices table whose "Choose" link selects that date in the booking panel (?departure=), cancellation as a clear
  * table, how booking works, and a help box with the tour desk (call, WhatsApp with the tour named, email). The booking
  * panel is one click away from anywhere on the page: in the section menu on wide screens, a bottom bar on phones.
+ * 0.16.0 (DEC-26): traveller wording throughout, and a drawn scene as the banner while a tour has no photo.
  * Must never: show internal fields, or compute the price (the API quotes it; supplements are shown as given).
  */
 import Link from 'next/link';
+import { Scene } from '../../../components/Scene';
 import { notFound } from 'next/navigation';
 import { mediaUrl } from '@c369/contracts';
 import { BookingForm } from '../../../components/BookingForm';
@@ -36,7 +38,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
           <p>This tour could not be loaded. Please try again in a minute.</p>
           <p>
             <Link href="/tours">See all tours</Link>
-            {site.contact_phone && <> · or call the tour desk on {site.contact_phone}</>}
+            {site.contact_phone && <> · or call us on {site.contact_phone}</>}
           </p>
         </div>
       </main>
@@ -100,21 +102,22 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
           <p className="operator-line">
             {t.sellingModel === 'marketplace' ? (
               <>
-                Sold and run by <strong>{t.operator}</strong> through {site.brand_name}. We take your payment and handle support and complaints.
+                Hosted by <strong>{t.operator}</strong> and booked securely through {site.brand_name}, who look after your payment and support.
               </>
             ) : t.sellingModel === 'agent' ? (
               <>
-                Operated by <strong>{t.operator}</strong>. We sell this tour on their behalf, take your payment and are your contact for the whole trip.
+                Hosted on the ground by <strong>{t.operator}</strong>. You book with {site.brand_name}, and we stay with you for the whole journey.
               </>
             ) : (
               <>
-                A {site.brand_name} package, operated by <strong>{t.operator}</strong>. We answer for the whole trip.
+                A {site.brand_name} journey, hosted on the ground by <strong>{t.operator}</strong>.
               </>
             )}{' '}
-            <Link href="/how-it-works">How this works</Link>
+            <Link href="/how-it-works">Learn more</Link>
           </p>
         )}
       </header>
+      {v.images.length === 0 && <Scene seed={t.code} className="tour-scene" />}
       {v.images.length > 0 && (
         <ul className={`gallery n${Math.min(v.images.length, 5)}`} aria-label="Photos">
           {v.images.map((im, i) => (
@@ -198,7 +201,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
             <h2 id="dates-h">Dates and prices</h2>
             {t.departures.length === 0 ? (
               <p>
-                New dates are coming soon. <Link href="/contact">Ask the tour desk</Link> about your dates.
+                New dates are coming soon. <Link href="/contact">Ask us</Link> about your dates.
               </p>
             ) : (
               <div className="table-wrap">
@@ -292,32 +295,32 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                 </tbody>
               </table>
             )}
-            {v.policyText ? <p>{v.policyText}</p> : tiers.length === 0 && <p>Ask the tour desk about cancellation terms before you book.</p>}
+            {v.policyText ? <p>{v.policyText}</p> : tiers.length === 0 && <p>Ask us about cancellation terms before you book.</p>}
             <p className="note">
               The policy and price at the time you book stay with your booking. <Link href="/cancellation-refund">Cancellation and refund rules</Link>
             </p>
           </section>
           <section aria-labelledby="how-h" className="how-book">
-            <h2 id="how-h">How booking works</h2>
+            <h2 id="how-h">Booking is simple</h2>
             <ol>
               <li>
-                <strong>Choose a date and get your price.</strong> Every line is shown, with taxes.
+                <strong>Pick your date.</strong> See the full price, taxes included.
               </li>
               <li>
-                <strong>Hold your seats.</strong> Free, for a short time, while you add traveller details.
+                <strong>Hold your seats.</strong> Free while you add who is travelling.
               </li>
               <li>
-                <strong>The tour desk confirms</strong> with the operator and tells you by email or phone.
+                <strong>We confirm.</strong> You hear from us by email or phone.
               </li>
               <li>
-                <strong>Then you pay.</strong> Nothing is charged before your booking is confirmed.
+                <strong>Then you pay.</strong> Nothing is charged before that.
               </li>
             </ol>
           </section>
         </div>
         <aside className="book-panel" aria-labelledby="book-h" id="book">
           <div className="book-card">
-            <h2 id="book-h">Book this tour</h2>
+            <h2 id="book-h">Book this journey</h2>
             <p className="from-line">
               From <strong className="price">{rupees(t.fromPrice)}</strong> per person
             </p>
@@ -325,8 +328,8 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
           </div>
           {(site.contact_phone || wa || site.contact_email) && (
             <div className="help-box">
-              <h2>Questions about this trip?</h2>
-              <p>Our tour desk knows this tour. Quote {t.code} when you call.</p>
+              <h2>Talk to a travel specialist</h2>
+              <p>Ask us anything about this journey, from rooms to the right season.</p>
               <ul>
                 {site.contact_phone && (
                   <li>
@@ -336,7 +339,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                 {wa && (
                   <li>
                     <a href={wa} rel="noopener">
-                      WhatsApp the tour desk
+                      Chat on WhatsApp
                     </a>
                   </li>
                 )}

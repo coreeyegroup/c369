@@ -1,7 +1,7 @@
 /**
  * 0.11.0 home page redesign in a real browser (DEC-21): the banner search leads to the tour list with the search kept
  * in the address (0.13.0: active filters can be removed one at a time), holiday styles filter the list, a search with no match offers a custom trip, and on a phone the
- * browse links sit behind a menu button that works with the keyboard.
+ * browse links sit behind a menu button that works with the keyboard. 0.16.0 (DEC-26): colour modes, regions, symbols.
  * Must never: depend on tours another spec created (it works with any catalogue, including an empty one).
  */
 import { expect, test } from '@playwright/test';
@@ -11,7 +11,7 @@ test('banner search, holiday styles and the empty search', async ({ page }) => {
   const search = page.getByRole('search', { name: 'Search tours' });
   await search.getByLabel('Where to').fill('zzqx-nowhere');
   await search.getByLabel('Travellers').selectOption('3');
-  await search.getByRole('button', { name: 'Find tours' }).click();
+  await search.getByRole('button', { name: 'Find journeys' }).click();
   await expect(page).toHaveURL(/\/tours\?q=zzqx-nowhere&month=&travellers=3$/);
   await expect(page.getByRole('status')).toContainText('0 tours match your search');
   const active = page.getByRole('list', { name: 'Active filters' });
@@ -52,15 +52,42 @@ test('the menu button holds the browse links on a phone', async ({ page }, info)
   await expect(page).toHaveURL(/\/tours\?category=international$/);
 });
 
-test('0.14.0 connected-universe effects: globe, emblem, meaning of 369; reduced motion hides nothing', async ({ browser }) => {
+test('0.16.0 symbols, not text: globe and orbits show, the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.goto('/');
   await expect(page.locator('canvas.universe.globe')).toHaveAttribute('aria-hidden', 'true');
-  await expect(page.getByRole('heading', { name: 'The meaning of 369' })).toBeVisible();
-  await expect(page.locator('.meaning-list li')).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: 'The meaning of 369' })).toHaveCount(0);
+  await expect(page.locator('svg.orbits').first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const faded = await page.evaluate(() => [...document.querySelectorAll('main section')].filter((s) => getComputedStyle(s).opacity !== '1').length);
   expect(faded).toBe(0);
   await ctx.close();
+});
+
+test('0.16.0 light, dark and device modes: the choice applies at once and survives a reload', async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: 'dark' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const html = page.locator('html');
+  // Default: follow the device (dark here).
+  await expect(html).toHaveAttribute('data-mode', 'system');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const modes = page.getByRole('group', { name: 'Colour mode' });
+  await modes.getByRole('button', { name: 'Light mode' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(modes.getByRole('button', { name: 'Light mode' })).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await modes.getByRole('button', { name: 'Match my device' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await ctx.close();
+});
+
+test('0.16.0 browse by region: the region tab filters the journeys and can be removed', async ({ page }) => {
+  await page.goto('/tours?region=Europe');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Europe');
+  await expect(page.getByRole('navigation', { name: 'Region' }).getByRole('link', { name: 'Europe' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: 'Remove filter: Europe' }).click();
+  await expect(page).toHaveURL(/\/tours$/);
 });

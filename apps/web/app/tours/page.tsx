@@ -2,24 +2,25 @@
  * Public tour list (Phase 2; search and styles 0.11.0, DEC-21; full search 0.13.0, DEC-23): published tours with
  * their lowest adult price, the operator who runs them and the next departures. Filters, all optional and combinable,
  * read from the address so a search can be shared: category, q (words), month (an open departure that month),
- * travellers (seats left), budget (top "from" price per person, rupees), length (nights), style and sort (order).
+ * travellers (seats left), budget (top "from" price per person, rupees), length (nights), style, sort (order) and
+ * region (0.16.0, DEC-26: India, Asia, Europe… from the destination's country).
  * The visitor always sees how many tours match, each active filter with a way to remove it, and a way out when
  * nothing matches. The forms are keyed on the filters, so after a chip or link changes the address they show exactly
  * what is applied (an uncontrolled select keeps its old choice otherwise). Anyone may browse and book; no account or programme is needed.
  * Must never: show drafts, internal notes or fields the API's public route leaves out.
  */
 import Link from 'next/link';
-import { TOUR_CATEGORIES, TOUR_SORT_LABELS, TOUR_SORTS, rupees } from '@c369/contracts';
+import { TOUR_CATEGORIES, TOUR_SORT_LABELS, TOUR_SORTS, WORLD_REGIONS, rupees } from '@c369/contracts';
 import { publicTours, siteSettings } from '../../lib/session';
 import { TourCard } from '../../components/TourCard';
 import { AutoSubmitSelect } from '../../components/AutoSubmit';
 import { LENGTHS, isFiltered, matches, monthName, monthsOnSale, readFilter, sortTours, type LengthKey } from '../../lib/tour-filter';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Tours · Connect369' };
+export const metadata = { title: 'Journeys · Connect369' };
 
 const LABEL = { '': 'All tours', domestic: 'India', international: 'International' } as const;
-type Params = { category?: string; q?: string; month?: string; travellers?: string; style?: string; budget?: string; length?: string; sort?: string };
+type Params = { category?: string; q?: string; month?: string; travellers?: string; style?: string; budget?: string; length?: string; sort?: string; region?: string };
 
 export default async function Tours({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
@@ -30,7 +31,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
   const tours = all ? sortTours(all.filter((t) => matches(t, f)), sort, site.featured_tours) : null;
   const months = all ? monthsOnSale(all) : [];
   const filtered = isFiltered(f);
-  const state = { category, q: f.q, month: f.month, travellers: f.travellers > 0 ? String(f.travellers) : '', style: f.style, budget: f.budget ? String(f.budget / 100) : '', length: f.length, sort: f.sort };
+  const state = { category, q: f.q, month: f.month, travellers: f.travellers > 0 ? String(f.travellers) : '', style: f.style, budget: f.budget ? String(f.budget / 100) : '', length: f.length, sort: f.sort, region: f.region as string };
   const keep = (over: Partial<typeof state>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...state, ...over })) if (v) u.set(k, v);
@@ -41,6 +42,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
   const chips: Chip[] = [];
   if (f.q) chips.push([`“${f.q}”`, { q: '' }]);
   if (f.style) chips.push([f.style, { style: '' }]);
+  if (f.region) chips.push([f.region, { region: '' }]);
   if (f.month) chips.push([monthName(f.month), { month: '' }]);
   if (f.travellers > 0) chips.push([`${f.travellers} ${f.travellers === 1 ? 'traveller' : 'travellers'}`, { travellers: '' }]);
   if (f.budget) chips.push([`Up to ${rupees(f.budget)}`, { budget: '' }]);
@@ -57,8 +59,8 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           </>
         )}
       </nav>
-      <h1>{f.style || (category ? `${LABEL[category]} tours` : 'Tour packages')}</h1>
-      <p className="lead">Prices are per person. You see the full price before you hold seats, and nothing is charged until the tour desk confirms.</p>
+      <h1>{f.style || f.region || (category ? `${LABEL[category]} journeys` : 'Journeys')}</h1>
+      <p className="lead">Every price is per person and includes taxes.</p>
       <nav className="tabs" aria-label="Tour type">
         {(Object.keys(LABEL) as (keyof typeof LABEL)[]).map((k) => (
           <Link key={k} href={keep({ category: k })} aria-current={k === category ? 'page' : undefined}>
@@ -68,6 +70,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
       </nav>
       <form key={JSON.stringify(state)} className="finder" action="/tours" method="get" role="search" aria-label="Search tours">
         {category && <input type="hidden" name="category" value={category} />}
+        {f.region && <input type="hidden" name="region" value={f.region} />}
         {f.style && <input type="hidden" name="style" value={f.style} />}
         <label className="where">
           <span>Where to</span>
@@ -122,6 +125,13 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
         {f.sort && <input type="hidden" name="sort" value={f.sort} />}
         <button type="submit">Search</button>
       </form>
+      <nav className="tabs regions" aria-label="Region">
+        {WORLD_REGIONS.map((r) => (
+          <Link key={r} href={keep({ region: r === f.region ? '' : r })} aria-current={r === f.region ? 'page' : undefined}>
+            {r}
+          </Link>
+        ))}
+      </nav>
       {site.holiday_styles.length > 0 && (
         <nav className="tabs styles" aria-label="Holiday style">
           {site.holiday_styles.map((s) => (

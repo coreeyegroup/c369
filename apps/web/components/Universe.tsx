@@ -8,6 +8,7 @@
  * capped at 2; drawing stops while the canvas is off screen or the tab is hidden; a visitor who asks for reduced
  * motion (or the "still" setting) gets one drawn frame and no animation.
  * Must never: hold focus, catch clicks, carry meaning a screen reader needs, or run while nobody can see it.
+ * 0.16.0 (DEC-26): layout "side" draws the whole globe beside the headline on wide screens (a rising planet on phones).
  * Consumers: home page banner (globe) and the "Our promise" band (field).
  */
 import { useEffect, useRef } from 'react';
@@ -40,7 +41,7 @@ function slerp(a: V3, b: V3, t: number): V3 {
   return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
 }
 
-export function Universe({ mode, speed = 'calm', className = '' }: { mode: Mode; speed?: Speed; className?: string }) {
+export function Universe({ mode, speed = 'calm', className = '', layout = 'rise' }: { mode: Mode; speed?: Speed; className?: string; layout?: 'rise' | 'side' }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function Universe({ mode, speed = 'calm', className = '' }: { mode: Mode;
           return [Math.cos(g * i) * r, y, Math.sin(g * i) * r] as V3;
         });
         // Arc ends sit in the upper latitudes, the part of the rising planet that is on screen.
-        const upper = dots.filter((d) => d[1] > 0.5);
+        const upper = layout === 'side' && !small ? dots.filter((d) => d[1] > -0.6) : dots.filter((d) => d[1] > 0.5);
         const pick = () => upper[Math.floor(rnd() * upper.length)];
         arcs = Array.from({ length: small ? 6 : 12 }, () => {
           const a = pick();
@@ -104,9 +105,11 @@ export function Universe({ mode, speed = 'calm', className = '' }: { mode: Mode;
         ctx!.fill();
       }
       // A planet rising under the headline: large, centred, its upper arc behind the search, so the words stay clear.
-      const R = small ? w * 0.95 : Math.max(w * 0.42, h * 0.8);
-      const cx = w / 2;
-      const cy = h + R * (small ? 0.5 : 0.58);
+      // 0.16.0 (DEC-26) "side": the whole world turning beside the headline on wide screens.
+      const side = layout === 'side' && !small;
+      const R = side ? Math.min(h * 0.4, w * 0.27) : small ? w * 0.95 : Math.max(w * 0.42, h * 0.8);
+      const cx = side ? w * 0.73 : w / 2;
+      const cy = side ? h * 0.5 : h + R * (small ? 0.5 : 0.58);
       const turn = t * 0.00005 * rate;
       const tilt = 0.38;
       const ct = Math.cos(tilt);
@@ -255,7 +258,7 @@ export function Universe({ mode, speed = 'calm', className = '' }: { mode: Mode;
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [mode, speed]);
+  }, [mode, speed, layout]);
 
   return <canvas ref={ref} className={`universe ${mode} ${className}`.trim()} aria-hidden="true" />;
 }

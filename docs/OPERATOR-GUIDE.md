@@ -524,7 +524,7 @@ a different one who publishes (Owner or independent approver).
    `7 | 50`.
 10. **Policy text shown to customers**. **Holiday styles**: tick the styles the tour belongs to (the list comes from
     the Website setting "Holiday styles"); customers browse by them. **Tour operator**: the company that runs the
-    trip; customers see "Operated by …" on the tour card and page while the Website setting "Name the tour operator"
+    trip; customers see "Hosted by …" on the tour page while the Website setting "Name the tour operator"
     is Yes. **How this tour is sold**: Principal (we sell our own package and answer for it), Agent (we sell on behalf
     of the operator) or Marketplace (the operator sells through our site; we run the platform, payment and
     complaints). New tours start with the Website setting "How new tours are sold" (Agent). Ask counsel and your CA
@@ -717,21 +717,21 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Setting | Standard value | Where it shows |
 |---|---|---|
 | Business name | Connect369 | Top and foot of every page (digits at the end show in orange), end of emails |
-| Tagline | Domestic and international tour packages | Small line above the home page headline; footer |
-| Introduction | Handpicked tours with clear prices… | Under the home page headline |
+| Tagline | Journeys across India and the world | Small line above the home page headline; footer |
+| Introduction | Handpicked journeys to the places you have always meant to see… | Under the home page headline |
 | Contact email | empty (not shown) | Home page, footer, emails; replies to booking emails go here |
 | Contact phone, WhatsApp number | empty (not shown) | Home page (tap to call or open WhatsApp), footer, emails |
 | Office hours | Monday to Saturday, 10 AM to 6 PM IST | Home page, emails |
 | Office address | empty (not shown) | Home page, Contact page |
 | Featured tours | empty: the tours departing soonest | Home page "Departing soon". Type web addresses, one per line, in the order you want; the page lists the tours on sale to copy from. Tours not listed follow, soonest first |
 | How many tours the home page shows | 6 | Home page; 0 hides the section. "See all n tours" links to `/tours` |
-| Home page headline | The right trip, with operators we have checked | Large headline on the home page banner |
+| Home page headline | The world, connected. | Large headline on the home page banner |
 | Banner photo | empty: the cover photo of the first featured tour that has one | Type a tour's web address to use its cover photo (its first photo) behind the headline. Upload your best wide photo to that tour first |
 | Reasons to book | four lines, for example `Checked operators \| Licence, insurance and past trips reviewed…` | Strip under the banner; one per line as `Title \| text`; empty hides it. Write only what is true |
 | Holiday styles | Family holidays, Honeymoon, Pilgrimage, Weekend getaways, Adventure and treks, Senior-friendly, Group and corporate | Home page "Travel your way" (with the number of tours in each), filters on the tour list, and the tick boxes in the tour form |
-| Name the tour operator | Yes | "Operated by …" on tour cards and pages, and a line in the footer |
+| Name the tour operator | Yes | "Hosted by …" on the tour page (0.16.0: no longer on every card), and a line in the footer |
 | How new tours are sold | Agent | The starting choice in the tour form; each tour can differ |
-| Who does what: what we do / what the tour operator does | five and four lines | The dark "Who does what on your trip" section; either list empty hides it |
+| Who does what: what we do / what the tour operator does | five and four lines | The "Who looks after your trip" band, shown only while "Home page: who does what" is Yes (0.16.0); either list empty hides it |
 | Tour list: order shown first (0.13.0) | Recommended (featured tours first, then the soonest departures) | The tour list's "Sort by" starts here; visitors can pick Departing soonest, Price low to high or high to low, Shortest or Longest first |
 | Budget choices (0.13.0) | 15,000, 25,000, 50,000 and 1,00,000 rupees | The "Budget per person" filter on the tour list, one amount per line in whole rupees, lowest first; empty hides the filter. A tour matches when its "From" price is at or below the amount |
 | Low-seat alert (0.13.0) | 5 | "Only N seats left" on tour cards, the tour page and the booking panel when a departure has this many seats or fewer; 0 never shows it. It always uses the real count |
@@ -739,10 +739,15 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 | Effects: globe, constellation, reveal, 3-6-9 emblem (0.14.0) | Yes, each | The turning globe in the home banner, the drifting points behind "Our promise", sections rising into view, and the emblem in headings, the footer and "The meaning of 369". Choose No to switch one off. Visitors who ask their device for reduced motion never see motion |
 | Effects: how they move (0.14.0) | Calm | Still (drawn, not moving), Calm or Lively |
 | The meaning of 369 (0.14.0) | Three, Six, Nine with a line each | The dark section after the reasons to book; three lines as `Title \| text`; empty hides it. Rewrite them in your own words |
-| Colour theme (0.15.0) | Noir and gold (dark) | The whole site, staff screens included. Ivory and navy (light) brings back the earlier look |
+| Colour theme (0.15.0) | Noir and gold (dark) | Retired in 0.16.0: use Colour mode. Kept only so older saved values stay readable |
+| Colour mode (0.16.0) | Match each visitor's device | The whole site, staff screens included: follow the device (light by day, dark at night if the visitor's phone does so), or always Light, or always Dark |
+| Header: let visitors switch modes (0.16.0) | Yes | The sun, moon and screen buttons in the header; each visitor's choice is kept in their own browser |
+| Home page: browse by world region (0.16.0) | Yes | "Where in the world?" with tabs for the regions that have journeys on sale. The region comes from the last part of a tour's destination, for example `Bali, Indonesia` is Asia; India tours are India |
+| Home page: the meaning of 369, who does what, how booking works (0.16.0) | No, each | Brings back each older home section. The same facts stay on tour pages, the footer and the help pages |
+| Home page: closing invitation title (0.16.0) | Where will the world take you next? | The night-sky section at the foot of the home page, above the custom trip text; empty hides the title |
 | Effects: gold arcs (0.15.0) | Yes | Fine gold arcs across the corners of the banner and the dark sections, with a slow light along them |
 | Private Travel: show the page, menu link and form (0.15.0) | Yes | `/private`, the "Private travel" menu link and the consultation form; No hides all three (the page answers "not found") |
-| Private Travel: feature on the home page (0.15.0) | Yes | The dark Private Travel section after "The meaning of 369" |
+| Private Travel: feature on the home page (0.15.0) | Yes | The Private Travel tile that leads "Travel your way" (0.16.0) |
 | Private Travel texts (0.15.0) | the owner's reference wording | Menu link text, small line, title, italic line, overview, philosophy, values row, scope heading and introduction, scope of arrangements, Privacy & Discretion, Private Engagement, two taglines with the lines under them, form introduction, disclaimer. Paragraph lists take one paragraph per line; an empty list hides its section. In the values row, the scope list and the reasons to book you may start a line with an icon name and a bar, for example `plane \| Private air and sea travel arrangements`; the page lists the icon names |
 | Private Travel: banner photo (0.15.0) | empty: a drawn backdrop | Upload a photo on any tour, then paste its image address (right-click the photo, Copy image address) or its id. It shows, toned warm and dark, behind the Private Travel banner and the home feature |
 | Custom trip invitation | Tell us where, when and who is travelling… | The "Want something made for you?" box with a **Plan a custom trip** button (Contact page) and, when a WhatsApp number is set, **WhatsApp the tour desk**; empty hides it |
@@ -765,7 +770,7 @@ page shows a red note listing every one still to replace.
 
 A new due time applies to complaints that arrive after the change; complaints already received keep their dates.
 
-From 0.13.0 the contact phone, WhatsApp number and email also appear in a "Questions about this trip?" box on every
+From 0.13.0 the contact phone, WhatsApp number and email also appear in a "Talk to a travel specialist" box (0.16.0 wording) on every
 tour page (WhatsApp opens with the tour's name and web address typed in) and in a "Need help with this booking?" box on
 each booking page (with the booking reference). Customers quote those to the desk.
 

@@ -3,6 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.16.0 · the public website rebuilt for travellers (DEC-26)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Light, dark and device modes with a header switch; device by default | implemented, verified locally | `e2e/home.spec.ts`, `apps/api/test/private.test.ts`, screenshots |
+| New home page: night-sky banner and globe, promises, regions, departing soon, ways to travel, closing orbits | implemented, verified locally (desktop and phone, both modes) | screenshots, `e2e/home.spec.ts` |
+| Region browsing on the home page and the tour list | implemented, verified locally | `tour-filter.test.mjs`, `e2e/home.spec.ts` |
+| Traveller copy on home, tour, help and about pages; seeded old texts replaced (0013) | implemented, verified locally; owner to read and adjust | screenshots |
+| Prices in other currencies, other languages, region photos | designed (DEC-26 proposals), not built | |
+
 ## v0.15.0 · noir and gold redesign with Private Travel & Experiences (DEC-25)
 
 | Item | Status | Evidence |

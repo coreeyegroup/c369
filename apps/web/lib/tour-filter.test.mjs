@@ -12,8 +12,8 @@ const tour = (over = {}) => ({
 });
 
 test('readFilter bounds and checks every value from the address', () => {
-  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 0, style: '', budget: 0, length: '', sort: '' });
-  assert.deepEqual(readFilter({ q: ['  kerala  ', 'x'], month: '2027-13', travellers: '500', style: 'Honeymoon' }), { q: 'kerala', month: '', travellers: 100, style: 'Honeymoon', budget: 0, length: '', sort: '' });
+  assert.deepEqual(readFilter({}), { q: '', month: '', travellers: 0, style: '', budget: 0, length: '', sort: '', region: '' });
+  assert.deepEqual(readFilter({ q: ['  kerala  ', 'x'], month: '2027-13', travellers: '500', style: 'Honeymoon' }), { q: 'kerala', month: '', travellers: 100, style: 'Honeymoon', budget: 0, length: '', sort: '', region: '' });
   assert.equal(readFilter({ travellers: 'abc' }).travellers, 1);
   assert.equal(isFiltered(readFilter({ travellers: '1' })), true, 'one traveller asked is a filter');
   assert.equal(readFilter({ month: '2027-01' }).month, '2027-01');
@@ -56,4 +56,15 @@ test('budget (rupees in the address, paise inside), length and order', async () 
   assert.equal(codes('longest'), 'cab');
   assert.equal(codes('recommended', ['c']), 'cba', 'featured first, then soonest');
   assert.deepEqual(monthsOnSale([a, b, tour({ departures: [dep('2027-04-01', 0, 'sold_out')] })]), ['2027-01', '2027-03']);
+});
+
+test('0.16.0 region: read from the address, matched from the destination country', () => {
+  assert.equal(readFilter({ region: 'Asia' }).region, 'Asia');
+  assert.equal(readFilter({ region: 'Atlantis' }).region, '');
+  const bali = tour({ version: { ...tour().version, destination: 'Bali, Indonesia', category: 'international' } });
+  const kerala = tour({ version: { ...tour().version, category: 'domestic' } });
+  assert.equal(matches(bali, readFilter({ region: 'Asia' })), true);
+  assert.equal(matches(bali, readFilter({ region: 'Europe' })), false);
+  assert.equal(matches(kerala, readFilter({ region: 'India' })), true);
+  assert.equal(isFiltered(readFilter({ region: 'India' })), true);
 });
