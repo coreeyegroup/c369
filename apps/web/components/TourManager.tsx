@@ -4,11 +4,13 @@
  * (a different person with catalog.publish), and manage departures with their seats, rooms and status.
  * Prices are typed in rupees and sent in paise. Lists use one line per item so the editor works on any screen.
  * Each control follows its own permission; the API checks the same permissions.
+ * 0.17.0 (DEC-27): trip facts (start and end, group size, guide, meals, fitness, best season), where travellers
+ * stay ("nights | place | hotel" per line), travel documents and questions ("question | answer" per line).
  * Must never: publish a version its submitter is reviewing (the API refuses), or send a floating-point amount.
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { mediaUrl, SELLING_MODEL_LABELS, SELLING_MODELS, WRITABLE_SELLING_MODELS, type SellingModel, type TourAdmin, type TourVersion } from '@c369/contracts';
+import { FITNESS_LEVELS, FITNESS_WORDS, mediaUrl, SELLING_MODEL_LABELS, SELLING_MODELS, WRITABLE_SELLING_MODELS, type SellingModel, type TourAdmin, type TourVersion } from '@c369/contracts';
 import { api, message } from './api';
 import { PhotoPicker } from './PhotoPicker';
 import { day, nightsText, rupees } from '../lib/format';
@@ -70,6 +72,24 @@ function readDraft(f: FormData) {
     policyText: String(f.get('policyText') ?? ''),
     images: JSON.parse(String(f.get('images') ?? '[]')) as { id: string; alt: string }[],
     styles: f.getAll('styles').map(String),
+    details: {
+      startPoint: String(f.get('startPoint') ?? ''),
+      endPoint: String(f.get('endPoint') ?? ''),
+      groupSize: String(f.get('groupSize') ?? ''),
+      guide: String(f.get('guide') ?? ''),
+      meals: String(f.get('meals') ?? ''),
+      fitness: String(f.get('fitness') ?? ''),
+      bestSeason: String(f.get('bestSeason') ?? ''),
+      stays: lines(f.get('stays')).map((l) => {
+        const [nights, place, hotel = ''] = parts(l);
+        return { nights: Number(nights), place: place ?? '', hotel };
+      }),
+      documents: String(f.get('documents') ?? ''),
+      faqs: lines(f.get('faqs')).map((l) => {
+        const [q, ...a] = parts(l);
+        return { q, a: a.join(' | ') };
+      }),
+    },
   };
 }
 
@@ -135,6 +155,26 @@ function VersionSummary({ v }: { v: TourVersion }) {
       </dd>
       <dt>Holiday styles</dt>
       <dd>{v.styles.length ? v.styles.join(', ') : 'None'}</dd>
+      <dt>At a glance</dt>
+      <dd>
+        {[
+          v.details.startPoint && `Starts: ${v.details.startPoint}`,
+          v.details.endPoint && `Ends: ${v.details.endPoint}`,
+          v.details.groupSize && `Group: ${v.details.groupSize}`,
+          v.details.guide && `Guide: ${v.details.guide}`,
+          v.details.meals && `Meals: ${v.details.meals}`,
+          v.details.fitness && `Fitness: ${v.details.fitness}`,
+          v.details.bestSeason && `Season: ${v.details.bestSeason}`,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'None given'}
+      </dd>
+      <dt>Stays</dt>
+      <dd>{v.details.stays.length ? v.details.stays.map((x) => `${x.nights} night${x.nights === 1 ? '' : 's'} ${x.place}${x.hotel ? ` (${x.hotel})` : ''}`).join(' · ') : 'None given'}</dd>
+      <dt>Travel documents</dt>
+      <dd>{v.details.documents || (v.category === 'international' ? 'Standard passport and visa note' : 'None')}</dd>
+      <dt>Questions</dt>
+      <dd>{v.details.faqs.length ? v.details.faqs.map((x) => x.q).join(' · ') : 'None'}</dd>
       <dt>Operator (supplier)</dt>
       <dd>
         {v.supplierName || 'Not given'} · {SELLING_MODEL_LABELS[v.contractingModel].split(':')[0]}
@@ -226,6 +266,57 @@ function DraftFields({ v, tourId, styles, defaultModel }: { v: TourVersion | nul
         Policy text shown to customers
         <textarea name="policyText" rows={2} defaultValue={v?.policyText} />
       </label>
+      <fieldset className="details">
+        <legend>At a glance (shown on the tour page when filled in)</legend>
+        <div className="row2">
+          <label>
+            Starts (place and time)
+            <input name="startPoint" maxLength={160} defaultValue={v?.details.startPoint} placeholder="Kochi airport, 12 noon" />
+          </label>
+          <label>
+            Ends
+            <input name="endPoint" maxLength={160} defaultValue={v?.details.endPoint} placeholder="Kochi airport, 10 AM" />
+          </label>
+          <label>
+            Group size
+            <input name="groupSize" maxLength={80} defaultValue={v?.details.groupSize} placeholder="Up to 16 travellers" />
+          </label>
+          <label>
+            Guide
+            <input name="guide" maxLength={160} defaultValue={v?.details.guide} placeholder="English and Hindi-speaking tour manager" />
+          </label>
+          <label>
+            Meals
+            <input name="meals" maxLength={300} defaultValue={v?.details.meals} placeholder="Breakfast daily, 3 dinners" />
+          </label>
+          <label>
+            Best time to go
+            <input name="bestSeason" maxLength={160} defaultValue={v?.details.bestSeason} placeholder="October to March" />
+          </label>
+          <label>
+            Fitness
+            <select name="fitness" defaultValue={v?.details.fitness ?? ''}>
+              {FITNESS_LEVELS.map((x) => (
+                <option key={x} value={x}>
+                  {x ? FITNESS_WORDS[x] : 'Not shown'}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label>
+          Where travellers stay, one line each: nights | place | hotel (hotel optional)
+          <textarea name="stays" rows={3} defaultValue={v?.details.stays.map((x) => `${x.nights} | ${x.place}${x.hotel ? ` | ${x.hotel}` : ''}`).join('\n')} />
+        </label>
+        <label>
+          Passports, visas and insurance (international) or what to know before travelling; empty = the standard note for international tours
+          <textarea name="documents" rows={3} defaultValue={v?.details.documents} />
+        </label>
+        <label>
+          Questions about this tour, one line each: question | answer
+          <textarea name="faqs" rows={3} defaultValue={v?.details.faqs.map((x) => `${x.q} | ${x.a}`).join('\n')} />
+        </label>
+      </fieldset>
       {choices.length > 0 && (
         <fieldset className="styles">
           <legend>Holiday styles</legend>

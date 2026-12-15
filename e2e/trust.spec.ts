@@ -32,12 +32,16 @@ test('footer and legal pages; complaint to ticket, tracking and acknowledgement'
   const guest = await (await browser.newContext()).newPage();
   await guest.goto('/');
   const footer = guest.getByRole('contentinfo');
-  await expect(footer.getByTestId('legal-identity')).toContainText('Registered office');
+  // 0.17.0 (DEC-27): a company detail still marked [Placeholder] stays off public pages until the owner sets it.
+  await expect(footer.getByTestId('legal-identity')).toBeVisible();
+  await expect(guest.locator('body')).not.toContainText('[Placeholder]');
   for (const name of ['Terms of use', 'Privacy notice', 'Direct selling disclosures', 'Complaints (Grievance Officer)']) await expect(footer.getByRole('link', { name })).toBeVisible();
   await footer.getByRole('link', { name: 'Cancellation and refund' }).click();
   await expect(guest.getByRole('heading', { level: 1 })).toHaveText('Cancellation and refund policy');
   // 0.16.0: the built-in text carries no version label for visitors.
   await expect(guest.getByTestId('page-version')).toHaveCount(0);
+  await expect(guest.getByRole('main')).toContainText('Each tour shows its own cancellation terms');
+  await expect(guest.getByRole('main')).not.toContainText('[Placeholder]');
 
   await guest.goto('/grievance');
   await expect(guest.getByTestId('officers')).toContainText('Grievance Officer');

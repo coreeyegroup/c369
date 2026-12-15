@@ -830,6 +830,33 @@ Who: the same people as complaints. Support works them (cases.update); Complianc
 Developer can do everything. Every step is in the audit log. Treat these requests as confidential: do not copy them
 outside the desk, and share details with a provider only to fulfil the arrangement.
 
+### 8.14 Before launch, reviews and search engines (0.17.0)
+
+**Launch check.** On the server, `cd ~/c369 && npm run launch:check` lists every Website setting, legal page and public
+page that still holds a placeholder, an `example.com` address or staff wording. It ends with "Ready" when nothing is
+left. Until then, travellers see a plain fallback instead of a placeholder.
+
+**New Website settings** (Website texts, Owner or Developer):
+
+| Setting | What it does | Default |
+|---|---|---|
+| `reply_promise` | The reply time shown after a request and in booking emails | "We reply during office hours, usually the same working day." |
+| `memberships` | Trade memberships, one per line (for example `IATA accredited agent`); footer and About | empty (hidden) |
+| `team` | One line per person: `Name | Role | photo id`; About page | empty (hidden) |
+| `region_photos`, `region_intros`, `style_intros` | Photo id and intro per region (`Europe | photo id`) or travel style | drawn scene, short standard intro |
+| `tcs_note` | Tax collected at source note on journeys abroad | standard text |
+| `international_details` | Ask nationality, date of birth and passport validity on journeys abroad | on |
+| `share_tools` | Save, WhatsApp, copy link and print on tour pages | on |
+| `reviews_enabled` | Travellers whose journey ended can leave a review; published ones show | off |
+| `search_indexing` | Opens the site to search engines (robots.txt and page tags) | off: switch on at launch |
+
+**Tour facts.** In Tours, each draft has an "At a glance" box: start and end, group size, guide, meals, fitness, best
+season, where you stay (`nights | place | hotel` per line), documents and questions (`question | answer` per line).
+They are published with the version, like the rest of the tour.
+
+**Reviews** (`/admin/reviews`, catalog.publish). Waiting reviews come first. Publish or hide each with a short note.
+You cannot decide on a review of your own booking.
+
 ---
 
 ## 9. Members and Customers

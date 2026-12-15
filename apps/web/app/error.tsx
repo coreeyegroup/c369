@@ -11,7 +11,7 @@ export default function Failed({ reset }: { error: Error; reset: () => void }) {
     <main className="narrow state-page">
       <p className="label">Something went wrong</p>
       <h1>This page did not load</h1>
-      <p>It is on our side, not yours. Please try again; if it keeps happening, the tour desk can help.</p>
+      <p>It is on our side, not yours. Please try again; if it keeps happening, we can help.</p>
       <p className="actions">
         <button type="button" onClick={reset}>
           Try again
@@ -22,7 +22,7 @@ export default function Failed({ reset }: { error: Error; reset: () => void }) {
           <Link href="/tours">See all tours</Link>
         </li>
         <li>
-          <Link href="/contact">Contact the tour desk</Link>
+          <Link href="/contact">Contact us</Link>
         </li>
         <li>
           <Link href="/">Home page</Link>

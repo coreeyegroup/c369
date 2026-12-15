@@ -6,6 +6,8 @@
  * how booking works) stay available as Website settings, off by default. Every text is a Website setting with a
  * standard default; an emptied list hides its section.
  * History: 0.11.0 (DEC-21), 0.12.0 (DEC-22), 0.14.0 effects (DEC-24), 0.15.0 private travel (DEC-25).
+ * 0.17.0 (DEC-27): region tabs and holiday styles open their own destination and travel-style pages; memberships
+ * and approvals as a strip under the promises, and published reviews from travellers who booked, once there are any.
  * Must never: imply that buying a tour is linked to joining, recruiting or earning (customers buy without joining),
  * show reviews, ratings or numbers that are not real, or link to the Member Program (menu and footer only).
  */
@@ -18,7 +20,9 @@ import { LineIcon, iconFor } from '../components/LineIcon';
 import { Arcs } from '../components/Ornament';
 import { Orbits } from '../components/Orbits';
 import { Scene } from '../components/Scene';
-import { publicTours, siteSettings } from '../lib/session';
+import { Stars } from '../components/Stars';
+import { publicTours, publishedReviews, siteSettings } from '../lib/session';
+import { slugOf } from '../lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +62,7 @@ const point = (line: string) => {
 const TRUST_ICONS: IconName[] = ['shield', 'scales', 'bell', 'layers', 'compass', 'key'];
 
 export default async function Home() {
-  const [site, tours] = await Promise.all([siteSettings(), publicTours()]);
+  const [site, tours, reviews] = await Promise.all([siteSettings(), publicTours(), publishedReviews(undefined, 3)]);
   const list = tours ?? [];
   const featured = pickFeatured(list, site.featured_tours, site.featured_count);
   const hero = heroPhoto(site, list, featured);
@@ -147,6 +151,14 @@ export default async function Home() {
         </section>
       )}
 
+      {site.memberships.length > 0 && (
+        <ul className="memberships home-memberships wrap" aria-label="Memberships and approvals">
+          {site.memberships.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+
       <div className="wrap">
         {site.home_regions && places.length > 0 && (
           <section aria-labelledby="places" id="regions">
@@ -156,11 +168,11 @@ export default async function Home() {
             </div>
             {regions.length > 1 && (
               <nav className="region-tabs" aria-label="Browse by region">
-                <Link href="/tours" className="on">
+                <Link href="/destinations" className="on">
                   All
                 </Link>
                 {regions.map((r) => (
-                  <Link key={r.name} href={`/tours?region=${encodeURIComponent(r.name)}`}>
+                  <Link key={r.name} href={`/destinations/${slugOf(r.name)}`}>
                     {r.name} <small>{r.count}</small>
                   </Link>
                 ))}
@@ -255,7 +267,7 @@ export default async function Home() {
                         Discover private travel
                       </Link>
                       <Link href="/private#consult" className="button ghost">
-                        Request a consultation
+                        Start a conversation
                       </Link>
                     </p>
                   </div>
@@ -267,7 +279,7 @@ export default async function Home() {
                     const n = styleCount(s);
                     return (
                       <li key={s}>
-                        <Link href={`/tours?style=${encodeURIComponent(s)}`}>
+                        <Link href={`/travel-styles/${slugOf(s)}`}>
                           <Scene seed={s} />
                           <span className="name">{s}</span>
                           <span className="count">{n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'Made to order'}</span>
@@ -278,6 +290,32 @@ export default async function Home() {
                 </ul>
               )}
             </div>
+          </section>
+        )}
+
+        {reviews.count > 0 && (
+          <section aria-labelledby="said" className="said">
+            <div className="section-head left">
+              <p className="label">From travellers who booked with us</p>
+              <h2 id="said">What travellers say</h2>
+              {reviews.average && (
+                <p className="rating-line">
+                  <Stars value={reviews.average} size={20} /> <strong>{reviews.average.toFixed(1)} out of 5</strong> from {reviews.count} review{reviews.count === 1 ? '' : 's'}
+                </p>
+              )}
+            </div>
+            <ul className="reviews cols">
+              {reviews.items.map((r, i) => (
+                <li key={i}>
+                  <Stars value={r.rating} />
+                  <h3>{r.title}</h3>
+                  <p>{r.body.length > 280 ? `${r.body.slice(0, 277)}…` : r.body}</p>
+                  <p className="note">
+                    {r.displayName} · <Link href={`/tours/${r.tourCode}#reviews`}>{r.tourTitle}</Link>
+                  </p>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -359,7 +397,7 @@ export default async function Home() {
             {site.closing_title && <h2 id="closing-title">{site.closing_title}</h2>}
             {site.custom_trip_text && <p>{site.custom_trip_text}</p>}
             <p className="custom-actions">
-              <Link href="/contact" className="button">
+              <Link href="/contact#plan" className="button">
                 Plan a custom trip
               </Link>
               {wa && (

@@ -5,6 +5,9 @@
  * the named operators run the tours, while the Website shows operators. 0.14.0 (DEC-24): the 3-6-9 emblem by the
  * word mark while fx_motif is on. 0.16.0 (DEC-26): an Explore column, the ways to reach us (phone, WhatsApp, email,
  * hours) beside the brand, and the operator line in travellers' words.
+ * 0.17.0 (DEC-27): values still marked [Placeholder] stay off the public footer; memberships and approvals as a
+ * strip once set; the light, dark and device switch; one quiet "Your account" link instead of a Sign in column (the
+ * sign-in page itself offers Member and staff sign-in).
  * Must never: link to the Member Program from customer pages beyond the footer (owner, 14 Dec 2026: "Partner with
  * us" in the menu and footer only, once those pages exist), or show staff links beyond "Staff sign-in".
  */
@@ -12,6 +15,8 @@ import Link from 'next/link';
 import type { SiteSettings } from '@c369/contracts';
 import { BrandName } from './BrandName';
 import { Emblem } from './Emblem';
+import { ModeToggle } from './ModeToggle';
+import { real } from '../lib/site';
 
 export const FOOTER_HELP = [
   { href: '/about', label: 'About us' },
@@ -40,8 +45,12 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
     { href: '/tours?category=domestic', label: 'India' },
     { href: '/tours?category=international', label: 'International' },
     ...(site.private_enabled ? [{ href: '/private', label: site.private_menu_label }] : []),
-    { href: '/contact', label: 'Plan a trip' },
+    { href: '/contact#plan', label: 'Plan a trip' },
+    { href: '/shortlist', label: 'Your shortlist' },
   ];
+  const legalName = real(site.legal_name);
+  const office = real(site.registered_office);
+  const numbers = real(site.registration_numbers);
   return (
     <footer className="site">
       <div className="footer-cols">
@@ -98,31 +107,35 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
             ))}
           </ul>
         </nav>
-        {!signedIn && (
-          <nav aria-label="Sign in">
-            <h2>Sign in</h2>
-            <ul>
-              <li>
-                <Link href="/sign-in">Customer account</Link>
-              </li>
-              <li>
-                <Link href="/member/sign-in">Member login</Link>
-              </li>
-              <li>
-                <Link href="/admin/sign-in">Staff sign-in</Link>
-              </li>
-            </ul>
-          </nav>
+      </div>
+      {site.memberships.length > 0 && (
+        <ul className="memberships footer-memberships" aria-label="Memberships and approvals">
+          {site.memberships.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+      <div className="footer-bar">
+        {site.mode_toggle && (
+          <div className="footer-mode">
+            <span>Appearance</span>
+            <ModeToggle fallback={site.color_mode} />
+          </div>
         )}
+        <p className="account-line">
+          {signedIn ? <Link href="/account">Your account</Link> : <Link href="/sign-in">Sign in to your account</Link>}
+        </p>
       </div>
       <div className="legal-identity" data-testid="legal-identity">
-        <p>
-          <strong>{site.legal_name}</strong>
-          {site.brand_name && site.brand_name !== site.legal_name && <> (trading as {site.brand_name})</>}
-        </p>
-        {site.registered_office && <p>Registered office: {site.registered_office}</p>}
+        {legalName && (
+          <p>
+            <strong>{legalName}</strong>
+            {site.brand_name && site.brand_name !== legalName && <> (trading as {site.brand_name})</>}
+          </p>
+        )}
+        {office && <p>Registered office: {office}</p>}
         {site.branch_offices && <p>Branch offices: {site.branch_offices.split('\n').filter(Boolean).join(' · ')}</p>}
-        {site.registration_numbers && <p>{site.registration_numbers}</p>}
+        {numbers && <p>{numbers}</p>}
         {contact && <p className="contact-line">{contact}</p>}
         {site.show_operator && <p>Each journey is run by the local partner named on its page. {site.brand_name} looks after your booking, payment and support.</p>}
       </div>

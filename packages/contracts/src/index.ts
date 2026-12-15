@@ -501,6 +501,35 @@ export const SELLING_MODEL_LABELS: Record<SellingModel, string> = {
   marketplace: 'Marketplace: the operator sells through our site; we run the platform, payment and complaints',
 };
 
+/**
+ * What a traveller checks before paying (0.17.0, DEC-27): where the trip starts and ends, group size, guide, meals,
+ * fitness, best season, where they stay, travel documents and questions about this tour. All optional: a section
+ * shows on the tour page only when filled in.
+ */
+export const FITNESS_LEVELS = ['', 'easy', 'moderate', 'challenging'] as const;
+export const FITNESS_WORDS: Record<(typeof FITNESS_LEVELS)[number], string> = {
+  '': '',
+  easy: 'Easy: gentle walking, suits most ages',
+  moderate: 'Moderate: some long days and walks on uneven ground',
+  challenging: 'Challenging: high altitude or long treks; good fitness needed',
+};
+export const TourStaySchema = z.object({ nights: z.number().int().min(1).max(60), place: z.string().trim().min(1).max(120), hotel: z.string().trim().max(160).default('') });
+export const TourFaqSchema = z.object({ q: z.string().trim().min(3).max(200), a: z.string().trim().min(1).max(1500) });
+export const TourDetailsSchema = z.object({
+  startPoint: z.string().trim().max(160).default(''),
+  endPoint: z.string().trim().max(160).default(''),
+  groupSize: z.string().trim().max(80).default(''),
+  guide: z.string().trim().max(160).default(''),
+  meals: z.string().trim().max(300).default(''),
+  fitness: z.enum(FITNESS_LEVELS).default(''),
+  bestSeason: z.string().trim().max(160).default(''),
+  stays: z.array(TourStaySchema).max(30).default([]),
+  documents: z.string().trim().max(2000).default(''),
+  faqs: z.array(TourFaqSchema).max(20).default([]),
+});
+export type TourDetails = z.infer<typeof TourDetailsSchema>;
+export const EMPTY_TOUR_DETAILS: TourDetails = { startPoint: '', endPoint: '', groupSize: '', guide: '', meals: '', fitness: '', bestSeason: '', stays: [], documents: '', faqs: [] };
+
 export const TourDraftSchema = z
   .object({
     title: z.string().trim().min(3).max(120),
@@ -527,6 +556,8 @@ export const TourDraftSchema = z
     images: z.array(TourImageSchema).max(20).default([]),
     /** Holiday styles this tour belongs to (0.11.0), picked from the Website setting holiday_styles; used for browsing. */
     styles: z.array(z.string().trim().min(2).max(40)).max(12).default([]),
+    /** Trip facts, stays, documents and questions (0.17.0). */
+    details: TourDetailsSchema.default(EMPTY_TOUR_DETAILS),
   })
   .refine((t) => new Set(t.images.map((i) => i.id)).size === t.images.length, 'Each photo can be shown once.')
   .refine((t) => t.priceSingle !== null || t.priceDouble !== null || t.priceTriple !== null, 'Give at least one adult price (single, double or triple room).')
@@ -569,6 +600,8 @@ export const TourVersionSchema = z.object({
   images: z.array(TourImageSchema).default([]),
   /** Holiday styles (0.11.0). */
   styles: z.array(z.string()).default([]),
+  /** Trip facts (0.17.0). */
+  details: TourDetailsSchema.default(EMPTY_TOUR_DETAILS),
 });
 export type TourVersion = z.infer<typeof TourVersionSchema>;
 
@@ -665,21 +698,33 @@ export const BOOKING_STATUS_SHORT: Record<BookingStatus, string> = {
   rejected: 'Not available',
 };
 export const BOOKING_STATUS_WORDS: Record<BookingStatus, string> = {
-  held: 'Seats held: finish checkout before the hold ends',
-  hold_expired: 'Hold ended: the seats were released',
-  pending_confirmation: 'Waiting for confirmation from our tour desk',
+  held: 'Your seats are held while you add the travellers',
+  hold_expired: 'The hold ended and the seats were released',
+  pending_confirmation: 'Request received: we are confirming your rooms and seats',
   confirmed: 'Confirmed',
   waitlisted: 'On the waitlist',
   cancelled: 'Cancelled',
-  rejected: 'Not confirmed: the tour desk could not confirm it',
+  rejected: 'We could not confirm this booking',
 };
 
-export const TravellerSchema = z.object({ fullName: z.string().trim().min(2).max(120), kind: z.enum(['adult', 'child_bed', 'child_no_bed', 'infant']), age: z.number().int().min(0).max(120).nullable().default(null) });
+export const TravellerSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  kind: z.enum(['adult', 'child_bed', 'child_no_bed', 'infant']),
+  age: z.number().int().min(0).max(120).nullable().default(null),
+  /** International journeys (0.17.0): nationality and date of birth as on the passport. Passport numbers are asked
+   * for by the team after confirmation, not stored by the website. */
+  nationality: z.string().trim().max(60).nullable().default(null),
+  dateOfBirth: dateStr.nullable().default(null),
+});
 export const CheckoutSchema = z.object({
   contactName: z.string().trim().min(2).max(120),
   contactEmail: z.string().trim().toLowerCase().email().max(254).optional().or(z.literal('').transform(() => undefined)),
   contactMobile: z.string().trim().max(22).optional().or(z.literal('').transform(() => undefined)),
   travellers: z.array(TravellerSchema).min(1).max(100),
+  /** International journeys: every traveller holds a passport valid six months beyond the return date (0.17.0). */
+  passportsValid: z.boolean().default(false),
+  /** For a GST invoice in a business name (optional, 0.17.0). */
+  gstin: z.string().trim().toUpperCase().regex(/^$|^[0-9]{2}[A-Z0-9]{13}$/, 'A GSTIN has 15 letters and digits.').default(''),
 });
 export const HoldSchema = z.object({ quoteId: z.string().uuid() });
 
@@ -727,6 +772,9 @@ export const BookingSchema = z.object({
   contactEmail: z.string().nullable(),
   contactMobile: z.string().nullable(),
   travellers: z.array(TravellerSchema),
+  /** Domestic or international journey (0.17.0): international bookings ask for passport details. */
+  category: z.enum(TOUR_CATEGORIES).default('domestic'),
+  gstin: z.string().default(''),
   operatorNote: z.string().nullable(),
   allotment: z.enum(['confirmed', 'on_request']),
   createdAt: z.string(),
@@ -988,6 +1036,29 @@ export const SITE_SETTING_SCHEMAS = {
   home_how: z.boolean(),
   /** Home page: closing invitation title. */
   closing_title: text(120),
+  // 0.17.0 (DEC-27): audit fixes. Each new section stays hidden until it has content or is switched on.
+  /** When we reply to a booking request or question, in the traveller's words; shown in checkout and after it. */
+  reply_promise: text(200),
+  /** Memberships, licences and approvals shown as a strip on the home page and About (one per line); empty = hidden. */
+  memberships: z.array(z.string().trim().min(2).max(80)).max(12),
+  /** The people who look after travellers, on About: "Name | Role | photo id" per line (photo optional); empty = hidden. */
+  team: z.array(z.string().trim().min(3).max(300)).max(24),
+  /** Destination pages: a photo for each world region, "Region | photo id" per line; empty = drawn scenes. */
+  region_photos: z.array(z.string().trim().min(3).max(120)).max(12),
+  /** Destination pages: an introduction for each world region, "Region | text" per line. */
+  region_intros: z.array(z.string().trim().min(3).max(700)).max(12),
+  /** Travel-style pages: an introduction for each holiday style, "Style | text" per line. */
+  style_intros: z.array(z.string().trim().min(3).max(700)).max(20),
+  /** Reviews from travellers with a completed booking: the invitation after the trip and the reviews on tour pages. */
+  reviews_enabled: z.boolean(),
+  /** Let search engines list the site (off until the public launch). */
+  search_indexing: z.boolean(),
+  /** Note on tax collected at source for journeys outside India, shown on international tours and at checkout; empty = hidden. */
+  tcs_note: text(600),
+  /** International journeys: ask each traveller's nationality and date of birth, and a passport-validity check, at checkout. */
+  international_details: z.boolean(),
+  /** Share buttons (WhatsApp, copy link) and the shortlist heart on tours. */
+  share_tools: z.boolean(),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -1022,7 +1093,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hero_tour: '',
   trust_points: [
     'compass | Handpicked journeys | Every route chosen and checked by people who travel',
-    'scales | The whole price, upfront | Taxes included, nothing added at the end',
+    'scales | The whole price, upfront | Every tax and fee shown before you pay',
     'bell | With you all the way | One team on call before, during and after your trip',
     'shield | Book with confidence | Fair cancellation terms, shown before you pay',
   ],
@@ -1036,15 +1107,15 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'Your single contact before, during and after the trip',
     'Named Grievance Officer with fixed reply times',
   ],
-  role_operator: ['Named on every tour page', 'Runs the trip: hotels, transport and guides', 'Confirms your seats through our tour desk', 'Bound by our operator standard and service terms'],
+  role_operator: ['Named on every tour page', 'Runs the trip: hotels, transport and guides', 'Confirms your rooms and seats with us', 'Bound by our standards and service terms'],
   custom_trip_text: 'Tell us where your heart is set, and we will shape a journey around you: your dates, your pace, your kind of stay.',
   tour_sort_default: 'recommended',
   budget_steps: [1500000, 2500000, 5000000, 10000000],
   low_seats_alert: 5,
   next_steps: [
-    'Our tour desk checks your seats and rooms with the operator.',
-    'We confirm your booking by email or phone during office hours.',
-    'Payment opens once your booking is confirmed. Nothing is charged before that.',
+    'We check your rooms and seats with your hosts.',
+    'We confirm your booking by email or phone.',
+    'You pay once your booking is confirmed. Nothing is charged before that.',
   ],
   fx_globe: true,
   fx_field: true,
@@ -1052,7 +1123,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   fx_motif: true,
   fx_speed: 'calm',
   brand_meaning: [
-    'Three | You, the operator who runs your trip and our tour desk: three hands joined on every journey',
+    'Three | You, your hosts on the ground and our team: three hands joined on every journey',
     'Six | Choose, price, hold, confirm, pay and travel: six clear steps from first look to the journey home',
     'Nine | One full circle: we stay connected with you before, during and after the trip',
   ],
@@ -1061,42 +1132,39 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   private_enabled: true,
   private_home: true,
   private_menu_label: 'Private travel',
-  private_eyebrow: 'Private travel arrangements',
+  private_eyebrow: 'Private travel',
   private_title: 'Private Travel & Experiences',
-  private_motto: 'Discretion · Precision · Individuality',
+  private_motto: 'Journeys made for you alone',
   private_overview: [
-    'A private travel and mobility offering shaped around individually considered journeys, personal travel requirements and distinctive destination experiences, undertaken through a discreet, relationship-led approach.',
-    'Each arrangement is approached independently, with careful regard for individual preferences, privacy, timing and expectations.',
+    'Some journeys should be yours alone: a villa for three generations, a private guide through a city you have always wanted to know, a celebration far from home, a trip arranged quietly at short notice.',
+    'Tell us what matters to you. One person plans it with you from the first conversation to your return, and everything is arranged around your dates, your pace and your privacy.',
   ],
-  private_philosophy: 'The quality of a service lies not in its visibility, but in the understanding, precision and discretion with which it is delivered.',
-  private_values: ['lock | Discretion', 'shield | Privacy', 'layers | Individuality', 'target | Precision', 'scales | Integrity', 'infinity | Continuity'],
-  private_scope_title: 'Scope of arrangements',
-  private_scope_intro: 'Private arrangements shaped around individual requirements.',
+  private_philosophy: 'The best service is the kind you hardly notice: everything ready before you need it.',
+  private_values: ['lock | Discreet', 'layers | Made for you', 'target | Every detail checked', 'infinity | One person, start to finish'],
+  private_scope_title: 'What we arrange',
+  private_scope_intro: 'A few of the journeys travellers ask us for.',
   private_capabilities: [
-    'suitcase | Individually arranged journeys',
-    'people | Private family travel',
-    'car | Executive and personal travel',
-    'mountain | Destination and lifestyle experiences',
-    'plane | Private air and sea travel arrangements',
-    'home | Private stays and retreats',
-    'columns | Cultural, heritage and specialised experiences',
-    'bell | Personal concierge and destination coordination',
-    'shield | Destination insight and travel advisory',
-    'layers | Alternative arrangements and journey support',
+    'suitcase | Journeys planned around you',
+    'people | Private family holidays',
+    'home | Villas, retreats and private stays',
+    'car | Chauffeurs and private transfers',
+    'plane | Private jets, yachts and charters',
+    'columns | Private guides for culture and heritage',
+    'star | Celebrations, proposals and milestones',
+    'bell | A concierge at your destination',
   ],
   private_privacy: [
-    'Privacy remains fundamental to every arrangement we undertake. Personal information, individual preferences and travel arrangements are handled with discretion and shared only where necessary for the fulfilment of an engagement or as required by applicable law.',
-    'Client relationships remain independent of publicity, promotional association and unnecessary visibility.',
+    'Your details, plans and preferences stay between you and the person planning your journey. We share them only with the hosts who need them to look after you, or where the law requires it.',
   ],
   private_engagement: [
-    'Arrangements are undertaken through private consultation and by private arrangement, with careful regard for the circumstances and requirements of each engagement.',
+    'Start with a short conversation by phone, WhatsApp or email, whichever you prefer. There is no charge for the conversation and no obligation.',
   ],
   private_tagline: 'Private by nature. Considered in every detail.',
-  private_tagline_sub: 'Private consultation · By private arrangement · Discreet coordination',
-  private_closing: 'Defined by service, not visibility.',
-  private_closing_sub: 'Quiet in presence. Precise in execution.',
-  private_form_intro: 'Share as much or as little as you wish. A senior member of our desk reads every request personally and replies in the way you prefer.',
-  private_disclaimer: 'All arrangements are individually considered and subject to availability, applicable regulations and agreed terms. Where appropriate, specialist arrangements are coordinated through authorised independent providers.',
+  private_tagline_sub: 'One conversation · One planner · Everything arranged',
+  private_closing: 'Tell us where you would like to be.',
+  private_closing_sub: 'We will take care of the rest.',
+  private_form_intro: 'Share as much or as little as you like. Your planner reads every request personally and replies in the way you choose.',
+  private_disclaimer: 'Every private journey is subject to availability and agreed terms. Some services, such as private flights, are provided by licensed partners we work with.',
   private_photo: '',
   color_mode: 'system',
   mode_toggle: true,
@@ -1105,6 +1173,33 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   home_roles: false,
   home_how: false,
   closing_title: 'Where will the world take you next?',
+  reply_promise: 'We reply during office hours, usually the same working day.',
+  memberships: [],
+  team: [],
+  region_photos: [],
+  region_intros: [
+    'India | From the backwaters of Kerala to the forts of Rajasthan and the high Himalaya: journeys at home, planned with the care of a long trip abroad.',
+    'Asia | Island villas, temple towns and night markets, a short flight away.',
+    'Middle East | Desert camps, modern skylines and old souks, with easy flights and warm winters.',
+    'Europe | Alpine railways, old towns and long summer evenings, with every connection planned.',
+    'Africa | Safaris, wide horizons and coastlines that feel untouched.',
+    'Americas | Great cities, national parks and journeys across two continents.',
+    'Oceania | Reefs, wine country and open roads at the far side of the world.',
+  ],
+  style_intros: [
+    'Honeymoon | Slow mornings, beautiful stays and private moments, with the details looked after.',
+    'Family holidays | Journeys paced for every age, with rooms, meals and days planned for the whole family.',
+    'Adventure and treks | Trails, mountains and open country, with guides who know the way.',
+    'Pilgrimage | Sacred journeys made comfortable, with darshan timings, stays and travel arranged.',
+    'Weekend getaways | Short breaks close to home, easy to plan and easy to take.',
+    'Senior-friendly | Gentle pace, comfortable stays and help at every step.',
+    'Group and corporate | Offsites, celebrations and group journeys, planned around your people.',
+  ],
+  reviews_enabled: false,
+  search_indexing: false,
+  tcs_note: 'For journeys outside India, tax collected at source (TCS) is added by law when you pay, at the rate then in force. It is not a fee: you can claim it back against your income tax.',
+  international_details: true,
+  share_tools: true,
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -1186,6 +1281,17 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   home_roles: 'Home page: show the "Who does what on your trip" band',
   home_how: 'Home page: show the "How booking works" steps',
   closing_title: 'Home page: closing invitation title (empty = hidden)',
+  reply_promise: 'When we reply to booking requests and questions (shown in checkout and after it)',
+  memberships: 'Memberships, licences and approvals (one per line; empty = hidden)',
+  team: 'About page: the people who look after travellers (one per line: Name | Role | photo id; empty = hidden)',
+  region_photos: 'Destination pages: photo for each region (one per line: Region | photo id)',
+  region_intros: 'Destination pages: introduction for each region (one per line: Region | text)',
+  style_intros: 'Travel-style pages: introduction for each holiday style (one per line: Style | text)',
+  reviews_enabled: 'Reviews: invite travellers to review after their trip, and show published reviews',
+  search_indexing: 'Let search engines list the site (switch on at the public launch)',
+  tcs_note: 'International journeys: note on tax collected at source (empty = hidden)',
+  international_details: 'International journeys: ask nationality, date of birth and passport validity at checkout',
+  share_tools: 'Share buttons and the shortlist on tours',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 
@@ -1261,7 +1367,7 @@ export const GRIEVANCE_CATEGORY_WORDS: Record<GrievanceCategory, string> = {
   booking: 'A booking',
   payment_refund: 'A payment or refund',
   tour_experience: 'Something on a tour',
-  member_or_seller: 'A Member or seller',
+  member_or_seller: 'A person who recommended or sold you a journey',
   privacy: 'My personal data',
   website: 'This website',
   other: 'Something else',
@@ -1308,9 +1414,13 @@ export type GrievanceStaff = z.infer<typeof GrievanceStaffSchema>;
 /* ---------- Private consultation enquiries (0.15.0, DEC-25): the Private Travel form, worked by the staff desk. ---------- */
 
 /** Which service an enquiry is about; more services join this list later (custom trips, products). */
-export const ENQUIRY_SERVICES = ['private_travel'] as const;
+export const ENQUIRY_SERVICES = ['private_travel', 'journey_question', 'custom_trip'] as const;
 export type EnquiryService = (typeof ENQUIRY_SERVICES)[number];
-export const ENQUIRY_SERVICE_WORDS: Record<EnquiryService, string> = { private_travel: 'Private Travel & Experiences' };
+export const ENQUIRY_SERVICE_WORDS: Record<EnquiryService, string> = {
+  private_travel: 'Private Travel & Experiences',
+  journey_question: 'Question about a journey',
+  custom_trip: 'Custom trip request',
+};
 export const ENQUIRY_STATUSES = ['new', 'in_progress', 'closed'] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
 export const ENQUIRY_STATUS_WORDS: Record<EnquiryStatus, string> = { new: 'New', in_progress: 'In conversation', closed: 'Closed' };
@@ -1355,3 +1465,31 @@ export const EnquiryStaffSchema = z.object({
   events: z.array(EnquiryEventSchema),
 });
 export type EnquiryStaff = z.infer<typeof EnquiryStaffSchema>;
+
+
+/* ---------- Traveller reviews (0.17.0, DEC-27): only from a confirmed booking whose journey has ended. ---------- */
+
+export const REVIEW_STATUSES = ['pending', 'published', 'hidden'] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+export const REVIEW_STATUS_WORDS: Record<ReviewStatus, string> = { pending: 'Waiting for review', published: 'Published', hidden: 'Not published' };
+export const ReviewCreateSchema = z.object({
+  token: z.string().max(200).optional(),
+  /** The email given at checkout, for a traveller who found the booking with reference and email. */
+  email: z.string().trim().toLowerCase().max(254).optional(),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().min(3, 'Give your review a short title.').max(120),
+  body: z.string().trim().min(20, 'Please write a few sentences (20 characters or more).').max(3000),
+  /** How the name appears, e.g. "Asha R., Bengaluru". */
+  displayName: z.string().trim().min(2).max(80),
+});
+export type ReviewCreate = z.infer<typeof ReviewCreateSchema>;
+export const ReviewPublicSchema = z.object({ rating: z.number(), title: z.string(), body: z.string(), displayName: z.string(), travelledOn: z.string(), tourTitle: z.string(), tourCode: z.string() });
+export type ReviewPublic = z.infer<typeof ReviewPublicSchema>;
+export const ReviewSummarySchema = z.object({ count: z.number(), average: z.number().nullable(), items: z.array(ReviewPublicSchema) });
+export type ReviewSummary = z.infer<typeof ReviewSummarySchema>;
+export const ReviewStaffSchema = ReviewPublicSchema.extend({ id: z.string(), status: z.enum(REVIEW_STATUSES), bookingReference: z.string(), createdAt: z.string(), decidedBy: z.string().nullable(), decisionNote: z.string().nullable() });
+export type ReviewStaff = z.infer<typeof ReviewStaffSchema>;
+export const ReviewDecisionSchema = z.object({ status: z.enum(['published', 'hidden']), note: z.string().trim().min(3).max(500) });
+/** Whether this booking can be reviewed now, and the review already given. */
+export const ReviewStateSchema = z.object({ canReview: z.boolean(), review: ReviewPublicSchema.extend({ status: z.enum(REVIEW_STATUSES) }).nullable() });
+export type ReviewState = z.infer<typeof ReviewStateSchema>;

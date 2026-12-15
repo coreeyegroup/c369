@@ -29,8 +29,10 @@ test('the website opens without signing in; sign-in links are optional', async (
   // 0.16.0: on phones the sign-in link sits in the menu, beside the browse links.
   if (info.project.name === 'mobile') await main.locator('details.menu summary').click();
   await expect(main.getByRole('link', { name: 'Sign in' }).locator('visible=true').first()).toBeVisible();
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Member login' })).toBeVisible();
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Staff sign-in' })).toBeVisible();
+  // 0.17.0 (DEC-27): one quiet account link in the footer; Member and staff sign-in live on the sign-in page.
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Sign in to your account' }).click();
+  await expect(page.getByRole('link', { name: 'Member sign-in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Staff sign-in' })).toBeVisible();
 });
 
 const password = 'a long enough passphrase';

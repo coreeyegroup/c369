@@ -7,12 +7,16 @@
  * traveller as the contact by default, a warning in the last five minutes of a hold, "what happens next" from the
  * Website settings, a way back after a hold ends or a booking is cancelled or not confirmed, save and print, and the
  * tour desk's contacts with the booking reference.
+ * 0.17.0 (DEC-27): when we reply (Website: reply_promise), nationality, date of birth and a passport-validity check
+ * for journeys abroad with the TCS note, an optional GSTIN for a business invoice, "Updates on your booking" in plain
+ * words instead of an event log, and the review invitation once a confirmed journey has ended.
  * Must never: keep the guest token anywhere but the page address, or let checkout differ from the quoted travellers
  * (the API checks too).
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BOOKING_STATUS_WORDS, type Booking } from '@c369/contracts';
+import { BOOKING_STATUS_WORDS, type Booking, type ReviewState } from '@c369/contracts';
+import { Stars } from './Stars';
 import { api, message } from './api';
 import { day, ist, rupees } from '../lib/format';
 
@@ -20,7 +24,7 @@ const KIND_LABEL = { adult: 'Adult', child_bed: 'Child with bed', child_no_bed: 
 type Kind = keyof typeof KIND_LABEL;
 
 /** The tour desk's public contacts and the steps after a request (Website settings), passed by the server page. */
-export type Desk = { phone: string; whatsapp: string; email: string; hours: string; nextSteps: string[] };
+export type Desk = { phone: string; whatsapp: string; email: string; hours: string; nextSteps: string[]; replyPromise?: string; tcsNote?: string; international?: boolean; reviews?: boolean };
 
 function useCountdown(until: string | null): { text: string; seconds: number } {
   const [now, setNow] = useState(() => Date.now());
@@ -34,6 +38,14 @@ function useCountdown(until: string | null): { text: string; seconds: number } {
   return { text: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, seconds: left };
 }
 
+/** Booking updates in a traveller's words (internal reasons stay with the team). */
+const UPDATE_WORDS: Record<string, string> = {
+  pending_confirmation: 'Your request reached us',
+  confirmed: 'Your booking was confirmed',
+  rejected: 'We could not confirm the booking',
+  cancelled: 'The booking was cancelled',
+  hold_expired: 'The hold ended and the seats were released',
+};
 const STEPS = ['Choose', 'Your details', 'Request sent', 'Confirmed', 'Payment'] as const;
 /** How far the booking is along the steps: the index of the current step, or null when it left the normal path. */
 const STEP_AT: Partial<Record<Booking['status'], number>> = { held: 1, pending_confirmation: 3, confirmed: 4 };
@@ -69,7 +81,7 @@ function DeskHelp({ desk, reference }: { desk?: Desk; reference: string }) {
         {wa && (
           <li>
             <a href={wa} rel="noopener noreferrer">
-              WhatsApp the tour desk
+              WhatsApp us
             </a>
           </li>
         )}
@@ -87,7 +99,7 @@ function DeskHelp({ desk, reference }: { desk?: Desk; reference: string }) {
   );
 }
 
-export function BookingView({ reference, token, initial, readOnly = false, desk }: { reference: string; token?: string; initial?: Booking; readOnly?: boolean; desk?: Desk }) {
+export function BookingView({ reference, token, initial, readOnly = false, desk, email }: { reference: string; token?: string; initial?: Booking; readOnly?: boolean; desk?: Desk; email?: string }) {
   const [b, setB] = useState<Booking | null>(initial ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!initial);
@@ -184,10 +196,10 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
       )}
       <div className="booking-grid">
         <div className="booking-main">
-          {b.status === 'held' && !readOnly && <Checkout booking={b} token={token} onDone={setB} />}
+          {b.status === 'held' && !readOnly && <Checkout booking={b} token={token} onDone={setB} desk={desk} />}
           {ended && (
             <div className="next-box">
-              <h2>{b.status === 'hold_expired' ? 'Your hold ended' : b.status === 'cancelled' ? 'This booking is cancelled' : 'The tour desk could not confirm this booking'}</h2>
+              <h2>{b.status === 'hold_expired' ? 'Your hold ended' : b.status === 'cancelled' ? 'This booking is cancelled' : 'We could not confirm this booking'}</h2>
               <p>
                 {b.status === 'hold_expired' ? 'The seats were released. Prices and seats may have changed, so start again from the tour.' : 'You can choose another date or another tour.'}
               </p>
@@ -207,9 +219,11 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
                   <li key={s}>{s}</li>
                 ))}
               </ol>
+              {desk.replyPromise && <p className="reply-promise">{desk.replyPromise}</p>}
             </section>
           )}
-          {b.status === 'confirmed' && <p className="note">Payment opens here when the tour desk sends your payment request. Nothing has been charged yet.</p>}
+          {b.status === 'confirmed' && <ReviewBox reference={b.reference} token={token} email={email} enabled={!!desk?.reviews} />}
+          {b.status === 'confirmed' && <p className="note">We will send your payment request and travel details here and by email. Nothing has been charged yet.</p>}
           {token && b.status !== 'held' && (
             <div className="save-box">
               <p>
@@ -233,24 +247,28 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
                   <li key={i}>
                     {t.fullName} · {KIND_LABEL[t.kind as Kind]}
                     {t.age !== null ? ` · ${t.age} yrs` : ''}
+                    {t.nationality ? ` · ${t.nationality}` : ''}
                   </li>
                 ))}
               </ul>
             </section>
           )}
-          <details className="history-box">
-            <summary>Booking history</summary>
-            <ol className="history">
-              {b.events.map((e, i) => (
-                <li key={i}>
-                  {ist(e.at)} IST · {BOOKING_STATUS_WORDS[e.to as Booking['status']] ?? e.to}
-                  {e.reason ? ` · ${e.reason}` : ''}
-                </li>
-              ))}
-            </ol>
-          </details>
+          {b.events.length > 1 && (
+            <details className="history-box">
+              <summary>Updates on your booking</summary>
+              <ol className="history">
+                {b.events
+                  .filter((e) => e.to !== 'held')
+                  .map((e, i) => (
+                    <li key={i}>
+                      {ist(e.at)} IST · {UPDATE_WORDS[e.to] ?? BOOKING_STATUS_WORDS[e.to as Booking['status']] ?? e.to}
+                    </li>
+                  ))}
+              </ol>
+            </details>
+          )}
           {readOnly && (b.status === 'held' || b.status === 'pending_confirmation') && (
-            <p className="note">To change or cancel, open the link from your booking, sign in to the account you booked with, or contact the tour desk with your reference.</p>
+            <p className="note">To change or cancel, open the link from your booking, sign in to the account you booked with, or contact us with your reference.</p>
           )}
           {!readOnly && (b.status === 'held' || b.status === 'pending_confirmation') && (
             <p className="actions cancel-row">
@@ -282,7 +300,7 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
               {day(b.startDate)} – {day(b.endDate)}
             </p>
             <section aria-labelledby="price">
-              <h3 id="price">Price agreed</h3>
+              <h3 id="price">Your price</h3>
               <table>
                 <tbody>
                   {b.lines.map((l, i) => (
@@ -302,10 +320,11 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
                   </tr>
                 </tbody>
               </table>
-              <p className="note">Payment opens when the tour desk confirms your booking. Nothing has been charged.</p>
+              <p className="note">You pay once we confirm. Nothing has been charged.</p>
+              {b.category === 'international' && desk?.tcsNote && <p className="note">{desk.tcsNote}</p>}
             </section>
             <section aria-labelledby="pol">
-              <h3 id="pol">Cancellation policy agreed</h3>
+              <h3 id="pol">Your cancellation terms</h3>
               {b.policy.cancellation.length > 0 && (
                 <ul className="plain">
                   {[...b.policy.cancellation]
@@ -329,7 +348,8 @@ export function BookingView({ reference, token, initial, readOnly = false, desk 
 
 type FieldError = { id: string; text: string };
 
-function Checkout({ booking, token, onDone }: { booking: Booking; token?: string; onDone: (b: Booking) => void }) {
+function Checkout({ booking, token, onDone, desk }: { booking: Booking; token?: string; onDone: (b: Booking) => void; desk?: Desk }) {
+  const abroad = booking.category === 'international' && desk?.international !== false;
   const p = booking.party;
   const slots: Kind[] = [...Array(p.adults).fill('adult'), ...Array(p.childrenBed).fill('child_bed'), ...Array(p.childrenNoBed).fill('child_no_bed'), ...Array(p.infants).fill('infant')];
   const [error, setError] = useState('');
@@ -347,10 +367,20 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
       if (kind !== 'adult' && age === '') out.push({ id: `age${i}`, text: `Enter the age of traveller ${i + 1} (${KIND_LABEL[kind].toLowerCase()})` });
       else if (age !== '' && !(Number(age) >= 0 && Number(age) <= 120 && Number.isInteger(Number(age)))) out.push({ id: `age${i}`, text: `Enter traveller ${i + 1}'s age as a whole number` });
     });
+    if (abroad) {
+      slots.forEach((_k, i) => {
+        if (String(f.get(`nat${i}`) ?? '').trim().length < 2) out.push({ id: `nat${i}`, text: `Enter traveller ${i + 1}'s nationality, as on the passport` });
+        const dob = String(f.get(`dob${i}`) ?? '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || dob > new Date().toISOString().slice(0, 10)) out.push({ id: `dob${i}`, text: `Enter traveller ${i + 1}'s date of birth, as on the passport` });
+      });
+      if (f.get('passportsValid') !== 'yes') out.push({ id: 'passportsValid', text: 'Confirm that every passport is valid for six months after your return' });
+    }
+    const gst = String(f.get('gstin') ?? '').trim().toUpperCase();
+    if (gst && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gst)) out.push({ id: 'gstin', text: 'A GSTIN has 15 letters and digits, starting with two digits' });
     if (!leadIsContact && String(f.get('contactName') ?? '').trim().length < 2) out.push({ id: 'contactName', text: 'Enter the contact name' });
     const email = String(f.get('contactEmail') ?? '').trim();
     const mobile = String(f.get('contactMobile') ?? '').trim();
-    if (!email && !mobile) out.push({ id: 'contactEmail', text: 'Give an email or a mobile number so the tour desk can reach you' });
+    if (!email && !mobile) out.push({ id: 'contactEmail', text: 'Give an email or a mobile number so we can reach you' });
     else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) out.push({ id: 'contactEmail', text: 'Enter the email in the form name@example.com' });
     if (mobile && mobile.replace(/\D/g, '').length < 7) out.push({ id: 'contactMobile', text: 'Enter the mobile number with at least 7 digits' });
     return out;
@@ -367,7 +397,13 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
     }
     const travellers = slots.map((kind, i) => {
       const age = String(f.get(`age${i}`) ?? '').trim();
-      return { fullName: String(f.get(`name${i}`) ?? ''), kind, age: age === '' ? null : Number(age) };
+      return {
+        fullName: String(f.get(`name${i}`) ?? ''),
+        kind,
+        age: age === '' ? null : Number(age),
+        nationality: abroad ? String(f.get(`nat${i}`) ?? '').trim() : null,
+        dateOfBirth: abroad ? String(f.get(`dob${i}`) ?? '') || null : null,
+      };
     });
     setBusy(true);
     setError('');
@@ -377,6 +413,8 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
       contactEmail: f.get('contactEmail'),
       contactMobile: f.get('contactMobile'),
       travellers,
+      passportsValid: abroad ? f.get('passportsValid') === 'yes' : false,
+      gstin: String(f.get('gstin') ?? '').trim().toUpperCase(),
     });
     setBusy(false);
     if (r.ok) {
@@ -410,7 +448,7 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
           </ul>
         </div>
       )}
-      <p className="note">Names exactly as on the photo ID each traveller will carry.</p>
+      <p className="note">{abroad ? 'Names exactly as on each passport.' : 'Names exactly as on the photo ID each traveller will carry.'}</p>
       {slots.map((kind, i) => (
         <fieldset key={i} className="traveller">
           <legend>
@@ -427,10 +465,36 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
             {err(`age${i}`)}
             <input {...field(`age${i}`)} type="number" inputMode="numeric" min={0} max={120} required={kind !== 'adult'} className="age" />
           </label>
+          {abroad && (
+            <div className="row2">
+              <label htmlFor={`nat${i}`}>
+                Nationality
+                {err(`nat${i}`)}
+                <input {...field(`nat${i}`)} required maxLength={60} defaultValue="Indian" autoComplete={i === 0 ? 'country-name' : 'off'} />
+              </label>
+              <label htmlFor={`dob${i}`}>
+                Date of birth
+                {err(`dob${i}`)}
+                <input {...field(`dob${i}`)} type="date" required max={new Date().toISOString().slice(0, 10)} autoComplete={i === 0 ? 'bday' : 'off'} />
+              </label>
+            </div>
+          )}
         </fieldset>
       ))}
+      {abroad && (
+        <fieldset className="passports">
+          <legend>Passports</legend>
+          <label className="check" htmlFor="passportsValid">
+            <input {...field('passportsValid')} type="checkbox" value="yes" />
+            Every traveller has a passport valid for at least six months after the return date.
+          </label>
+          {err('passportsValid')}
+          <p className="note">We ask for passport numbers securely after we confirm, only for the hotels, airlines and visas that need them.</p>
+          {desk?.tcsNote && <p className="note">{desk.tcsNote}</p>}
+        </fieldset>
+      )}
       <fieldset className="contact">
-        <legend>How the tour desk reaches you</legend>
+        <legend>How should we reach you?</legend>
         <label className="check">
           <input type="checkbox" checked={leadIsContact} onChange={(e) => setLeadIsContact(e.target.checked)} />
           The lead traveller is the contact
@@ -454,6 +518,14 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
           <input {...field('contactMobile')} type="tel" autoComplete="tel" />
         </label>
       </fieldset>
+      <details className="gst-box">
+        <summary>Need a GST invoice for a business?</summary>
+        <label htmlFor="gstin">
+          GSTIN (optional)
+          {err('gstin')}
+          <input {...field('gstin')} maxLength={15} autoCapitalize="characters" placeholder="29ABCDE1234F1Z5" />
+        </label>
+      </details>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -462,7 +534,7 @@ function Checkout({ booking, token, onDone }: { booking: Booking; token?: string
       <button type="submit" className="primary" disabled={busy}>
         {busy ? 'Sending…' : 'Send booking request'}
       </button>
-      <p className="note">No payment is taken now. The tour desk confirms availability with the hotel or operator first.</p>
+      <p className="note">Nothing is charged now. We check your rooms and seats with your hosts and confirm. {desk?.replyPromise ?? ''}</p>
     </form>
   );
 }
@@ -471,9 +543,11 @@ export function BookingLookup({ desk }: { desk?: Desk }) {
   const [b, setB] = useState<Booking | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    setEmail(String(f.get('email') ?? ''));
     setBusy(true);
     setError('');
     const r = await api('POST', '/api/bookings/lookup', { reference: f.get('reference'), email: f.get('email') });
@@ -481,7 +555,7 @@ export function BookingLookup({ desk }: { desk?: Desk }) {
     if (r.ok) setB(r.data);
     else setError(message(r));
   }
-  if (b) return <BookingView reference={b.reference} initial={b} readOnly desk={desk} />;
+  if (b) return <BookingView reference={b.reference} initial={b} readOnly desk={desk} email={email} />;
   return (
     <form className="form" onSubmit={submit}>
       <label>
@@ -501,5 +575,76 @@ export function BookingLookup({ desk }: { desk?: Desk }) {
         {busy ? 'Finding…' : 'Find booking'}
       </button>
     </form>
+  );
+}
+
+/** The review invitation on a confirmed booking (0.17.0, DEC-27): open once the journey has ended. */
+function ReviewBox({ reference, token, email, enabled }: { reference: string; token?: string; email?: string; enabled: boolean }) {
+  const [state, setState] = useState<ReviewState | null>(null);
+  const [rating, setRating] = useState(5);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    const q = token ? `?t=${encodeURIComponent(token)}` : email ? `?email=${encodeURIComponent(email)}` : '';
+    void api('GET', `/api/bookings/${encodeURIComponent(reference)}/review${q}`).then((r) => r.ok && setState(r.data));
+  }, [enabled, reference, token, email]);
+  if (!enabled || !state) return null;
+  if (state.review)
+    return (
+      <section className="next-box review-box" aria-labelledby="rev-h">
+        <h2 id="rev-h">Thank you for your review</h2>
+        <p>
+          <Stars value={state.review.rating} /> <strong>{state.review.title}</strong>
+        </p>
+        <p className="note">{state.review.status === 'published' ? 'It is on the tour page now.' : 'We read every review before it goes on the tour page.'}</p>
+      </section>
+    );
+  if (!state.canReview) return null;
+  async function send(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    const r = await api('POST', `/api/bookings/${encodeURIComponent(reference)}/review`, { token, email: token ? undefined : email, rating, title: f.get('title'), body: f.get('body'), displayName: f.get('displayName') });
+    setBusy(false);
+    if (r.ok) setState(r.data);
+    else setError(message(r));
+  }
+  return (
+    <section className="next-box review-box" aria-labelledby="rev-h">
+      <h2 id="rev-h">How was your journey?</h2>
+      <p>Your review helps other travellers choose. Only travellers who booked and travelled with us can write one.</p>
+      <form className="form" onSubmit={send}>
+        <fieldset className="rating-pick">
+          <legend>Your rating</legend>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label key={n} className="check">
+              <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} /> {n} {n === 1 ? 'star' : 'stars'}
+            </label>
+          ))}
+        </fieldset>
+        <label>
+          A short title
+          <input name="title" required minLength={3} maxLength={120} />
+        </label>
+        <label>
+          Your review
+          <textarea name="body" required minLength={20} maxLength={3000} rows={4} />
+        </label>
+        <label>
+          Show my name as
+          <input name="displayName" required minLength={2} maxLength={80} placeholder="Asha R., Bengaluru" />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? 'Sending…' : 'Send my review'}
+        </button>
+      </form>
+    </section>
   );
 }

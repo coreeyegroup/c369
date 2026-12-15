@@ -4,6 +4,51 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.17.0] · 2026-12-15 · Agent: Claude
+- **The website audit's 21 gaps are fixed, and launch items are ready to switch on** (owner, 15 Dec: "audit it, give
+  me gaps an missing", then "now build - merge - push - command to update"; DEC-27). Migration 0014.
+  - **Trust before launch**: placeholder texts never reach a traveller (footer identity, About, Contact and the
+    complaints officers hide `[Placeholder]` lines and show a plain fallback); `npm run launch:check` lists every
+    setting, legal page and public page still holding a placeholder, `example.com` or staff wording. New settings:
+    `reply_promise` (shown after a request and in emails), `memberships` (IATA, TAAI and similar, footer and About),
+    `team` (About), `tcs_note` (tax collected at source on trips abroad).
+  - **Talk to a person**: a "Talk to us" button in the header (WhatsApp, or phone), a WhatsApp or call button in the
+    phone booking bar, a help box on every tour with call, WhatsApp, email and "Ask about this journey", and a Contact
+    page rebuilt as "Talk to us" with a custom-trip form (`/contact#plan`). Enquiry services gain
+    `journey_question` and `custom_trip`.
+  - **Tour pages answer the traveller's questions**: new tour fields in the tour editor (start and end point, group
+    size, guide, meals, fitness, best season, where you stay night by night, documents, questions and answers) shown
+    as "At a glance", "Where you stay", "Before you travel" and "Questions about this journey"; cancellation shown as
+    day ranges with "No refund"; seats as "Available" or "Only N left"; breadcrumb, Save to shortlist, WhatsApp
+    share, copy link, print or save trip notes (`share_tools`).
+  - **Booking**: the price appears by itself as choices change (no "Get price" step); rooms fold into one line;
+    "Hold N seats and continue"; statuses in plain words; the step bar no longer hides under the phone header.
+    Journeys abroad ask for nationality, date of birth and a passport-validity confirmation (passport numbers are
+    not stored; `international_details`); an optional GSTIN for a business invoice.
+  - **Browse**: `/destinations`, `/destinations/<region>`, `/travel-styles/<style>` with optional photos and
+    intros (`region_photos`, `region_intros`, `style_intros`), and `/shortlist` (kept in the visitor's browser).
+  - **Reviews, ready to switch on** (`reviews_enabled`, off): a traveller whose confirmed journey has ended can rate
+    it from the booking page; staff with catalog.publish publish or hide each one with a note (`/admin/reviews`, not
+    on a review of their own booking, audited); published ratings show on tours, the home page and in search results.
+  - **Search engines, ready to switch on** (`search_indexing`, off): page titles and descriptions, sharing previews,
+    canonical links, travel, breadcrumb and FAQ structured data, `sitemap.xml`, `robots.txt` (closed until switched
+    on) and `/favicon.ico`.
+  - **Copy**: Help rewritten as about 22 questions in six groups; About gains "How we price"; How booking works
+    gains "You never need to join anything"; Private Travel texts shortened and plainer; booking emails reworded;
+    "tour desk" removed everywhere.
+  - **Accessibility and speed**: colour contrast fixed (gold wordmark, small gold labels, private tagline, dark search
+    buttons); the globe draws at about 30 frames a second on phones and small processors.
+- **Kept underneath**: every 0.16.0 page, setting and staff screen; existing bookings read with empty new fields.
+- **Verified**: typecheck; build; scripts and web unit tests 26 of 26; API tests 103 of 103 (new
+  `traveller-trust.test.ts`: tour facts round trip, journey abroad asks for passport details, review lifecycle with
+  separation of duties, new enquiry types, settings defaults); Playwright 26 passed, 2 skipped on the changed specs
+  (desktop and phone); axe WCAG A and AA clean on 13 public pages in light and dark; before-and-after screenshots.
+  Run on Node 22 (`.node-version` asks for 26). **Not verified**: real photos, real contact numbers, emails sent
+  through a live provider, search-engine indexing.
+- **Not built (proposals)**: online payment (deposits, UPI, card EMI) belongs to the payments phase with ledger rules
+  and needs a gateway account and the owner's approval of live credentials; prices in other currencies; other
+  languages.
+
 ## [0.16.0] · 2026-12-15 · Agent: Claude
 - **The public website is rebuilt for travellers** (owner, 15 Dec: "design as customer facing, do not instruct me …
   whole design need rearchitect"; 14 Dec: light, dark and system modes, design for international travel, 369 as

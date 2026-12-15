@@ -12,6 +12,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Pool, PoolClient } from 'pg';
 import {
   BOOKING_SETTING_KEYS, BOOKING_SETTING_SCHEMAS, type BookingSettingKey, type BookingSettings, type Departure, type TourAdmin, type TourDraft, type TourPublic, type TourVersion,
+  EMPTY_TOUR_DETAILS,
+  TourDetailsSchema,
 } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { loadSiteSettings } from '../site/site.service';
@@ -37,7 +39,7 @@ export async function loadBookingSettings(q: Pool | PoolClient): Promise<Booking
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export const VERSION_COLUMNS = `v.id, v.version_no, v.status, v.title, v.summary, v.category, v.destination, v.nights, v.itinerary, v.inclusions, v.exclusions,
   v.supplier_name, v.contracting_model, v.price_single, v.price_double, v.price_triple, v.price_child_bed, v.price_child_no_bed, v.price_infant,
-  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note, v.images, v.styles`;
+  v.child_max_age, v.infant_max_age, v.addons, v.cancellation, v.policy_text, v.note, v.submitted_by::text, v.decided_by::text, v.decision_note, v.images, v.styles, v.details`;
 
 export function toVersion(r: Record<string, any>): TourVersion {
   return {
@@ -48,6 +50,7 @@ export function toVersion(r: Record<string, any>): TourVersion {
     childMaxAge: r.child_max_age, infantMaxAge: r.infant_max_age, addons: r.addons.map((a: any) => ({ ...a, price: Number(a.price) })),
     cancellation: r.cancellation, policyText: r.policy_text, note: r.note, submittedBy: r.submitted_by, decidedBy: r.decided_by,
     decisionNote: r.decision_note ?? null, images: r.images ?? [], styles: r.styles ?? [],
+    details: TourDetailsSchema.parse(r.details ?? {}),
   };
 }
 
@@ -73,10 +76,11 @@ const draftParams = (d: TourDraft) => [
   d.priceSingle, d.priceDouble, d.priceTriple, d.priceChildBed, d.priceChildNoBed, d.priceInfant, d.childMaxAge, d.infantMaxAge,
   JSON.stringify(d.addons), JSON.stringify([...d.cancellation].sort((a, b) => b.daysBefore - a.daysBefore)), d.policyText, JSON.stringify(d.images ?? []),
   [...new Set(d.styles ?? [])],
+  JSON.stringify(d.details ?? EMPTY_TOUR_DETAILS),
 ];
 const DRAFT_COLS = `title, summary, category, destination, nights, itinerary, inclusions, exclusions, supplier_name, contracting_model,
-  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text, images, styles`;
-const DRAFT_VALS = Array.from({ length: 23 }, (_, i) => `$${i + 3}`).join(', ');
+  price_single, price_double, price_triple, price_child_bed, price_child_no_bed, price_infant, child_max_age, infant_max_age, addons, cancellation, policy_text, images, styles, details`;
+const DRAFT_VALS = Array.from({ length: 24 }, (_, i) => `$${i + 3}`).join(', ');
 
 @Injectable()
 export class CatalogService {

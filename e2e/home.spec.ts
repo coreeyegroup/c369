@@ -35,9 +35,12 @@ test('banner search, holiday styles and the empty search', async ({ page }) => {
   await expect(page).not.toHaveURL(/length=short/);
 
   await page.goto('/');
+  // 0.17.0 (DEC-27): each holiday style has its own page with an introduction and its journeys.
   await page.locator('#styles').getByRole('link', { name: /^Honeymoon/ }).click();
-  await expect(page).toHaveURL(/\/tours\?style=Honeymoon$/);
+  await expect(page).toHaveURL(/\/travel-styles\/honeymoon$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Honeymoon');
+  await expect(page.getByRole('link', { name: 'Plan a custom trip' })).toBeVisible();
+  await page.goto('/tours?style=Honeymoon');
   await expect(page.getByRole('navigation', { name: 'Holiday style' }).getByRole('link', { name: 'Honeymoon' })).toHaveAttribute('aria-current', 'page');
 });
 

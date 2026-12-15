@@ -31,6 +31,9 @@ import {
   EnquiryStaffSchema,
   SitePageAdminSchema,
   SitePagePublicSchema,
+  ReviewStaffSchema,
+  ReviewSummarySchema,
+  type ReviewSummary,
 } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
@@ -179,4 +182,15 @@ export const adminEnquiries = (status?: string) => getJson(`/api/admin/enquiries
 export const adminGrievances = (status?: string) => getJson(`/api/admin/grievances${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => GrievanceStaffSchema.array().parse(x));
 
 /** The tour desk's public contacts and the steps after a booking request, for the booking pages (0.13.0, DEC-23). */
-export const deskOf = (s: SiteSettings) => ({ phone: s.contact_phone, whatsapp: s.contact_whatsapp, email: s.contact_email, hours: s.office_hours, nextSteps: s.next_steps });
+export const deskOf = (s: SiteSettings) => ({
+  phone: s.contact_phone, whatsapp: s.contact_whatsapp, email: s.contact_email, hours: s.office_hours, nextSteps: s.next_steps,
+  replyPromise: s.reply_promise, tcsNote: s.tcs_note, international: s.international_details, reviews: s.reviews_enabled,
+});
+
+/* ---------- Reviews (0.17.0, DEC-27) ---------- */
+
+const NO_REVIEWS: ReviewSummary = { count: 0, average: null, items: [] };
+/** Published reviews of one tour, or of all tours; empty while reviews are off or the API is unreachable. */
+export const publishedReviews = async (code?: string, limit = 20): Promise<ReviewSummary> =>
+  (await getJson(`/api/reviews?limit=${limit}${code ? `&tour=${encodeURIComponent(code)}` : ''}`, (x) => ReviewSummarySchema.parse(x))) ?? NO_REVIEWS;
+export const adminReviews = (status?: string) => getJson(`/api/admin/reviews${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => ReviewStaffSchema.array().parse(x));

@@ -105,7 +105,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       lines.push(line(a.per === 'person' ? `${a.name} (per person)` : a.name, a.per === 'person' ? payingPeople : 1, a.price));
     }
     const total = lines.reduce((t, l) => t + l.amount, 0);
-    if (total <= 0) throw new BadRequestException('This selection has no price. Contact the tour desk.');
+    if (total <= 0) throw new BadRequestException('This selection has no price. Please contact us.');
     const seats = adults + childrenBed + childrenNoBed + (s.infant_takes_seat ? infants : 0);
 
     const { rows } = await this.db.pool.query(
@@ -185,15 +185,25 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   /* ---------- Checkout and changes ---------- */
 
-  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; travellers: { fullName: string; kind: string; age: number | null }[] }): Promise<Booking> {
+  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; travellers: { fullName: string; kind: string; age: number | null; nationality?: string | null; dateOfBirth?: string | null }[]; passportsValid?: boolean; gstin?: string }): Promise<Booking> {
     const b = await this.authorised(ref, access, false);
     await this.releaseExpired(b.departure_id);
-    if (!input.contactEmail && !input.contactMobile) throw new BadRequestException('Give an email or a mobile number so the tour desk can reach you.');
+    if (!input.contactEmail && !input.contactMobile) throw new BadRequestException('Give an email or a mobile number so we can reach you.');
     const mobile = input.contactMobile ? normaliseMobile(input.contactMobile) : null;
     if (input.contactMobile && !mobile) throw new BadRequestException('The mobile number does not look right.');
-    const q = await this.db.pool.query('SELECT q.request, v.child_max_age, v.infant_max_age FROM quote q JOIN tour_version v ON v.id = q.version_id WHERE q.id = $1', [b.quote_id]);
+    const q = await this.db.pool.query('SELECT q.request, v.child_max_age, v.infant_max_age, v.category FROM quote q JOIN tour_version v ON v.id = q.version_id WHERE q.id = $1', [b.quote_id]);
     const r = q.rows[0].request as QuoteRequest;
     const { child_max_age: childMax, infant_max_age: infantMax } = q.rows[0];
+    // International journeys (0.17.0, DEC-27): nationality, date of birth and the passport-validity check, while the
+    // Website setting asks for them. Passport numbers are never taken here.
+    if (q.rows[0].category === 'international' && (await loadSiteSettings(this.db.pool)).international_details) {
+      for (const t of input.travellers) {
+        if (!t.nationality) throw new BadRequestException(`${t.fullName}: give the nationality as on the passport.`);
+        if (!t.dateOfBirth) throw new BadRequestException(`${t.fullName}: give the date of birth as on the passport.`);
+      }
+      if (!input.passportsValid) throw new BadRequestException('Please confirm that every traveller has a passport valid for six months after the return date.');
+    }
+    for (const t of input.travellers) if (t.dateOfBirth && (t.dateOfBirth > new Date().toISOString().slice(0, 10) || t.dateOfBirth < '1900-01-01')) throw new BadRequestException(`${t.fullName}: the date of birth does not look right.`);
     for (const t of input.travellers) {
       if (t.age === null) {
         if (t.kind !== 'adult') throw new BadRequestException(`${t.fullName}: give the age of each child and infant.`);
@@ -213,11 +223,15 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       if (cur.rows[0].status !== 'held') throw new ConflictException('This booking is already checked out.');
       await c.query('UPDATE departure SET seats_held = seats_held - $2, rooms_held = rooms_held - $3, seats_booked = seats_booked + $2, rooms_booked = rooms_booked + $3 WHERE id = $1', [b.departure_id, b.seats, b.rooms]);
       await c.query(
-        `UPDATE booking SET status = 'pending_confirmation', contact_name = $2, contact_email = $3, contact_mobile = $4, lookup_hash = $5, updated_at = now() WHERE id = $1`,
-        [b.id, input.contactName, input.contactEmail ?? null, mobile, input.contactEmail ? sha(input.contactEmail.toLowerCase()) : null],
+        `UPDATE booking SET status = 'pending_confirmation', contact_name = $2, contact_email = $3, contact_mobile = $4, lookup_hash = $5,
+                passports_valid = $6, gstin = $7, updated_at = now() WHERE id = $1`,
+        [b.id, input.contactName, input.contactEmail ?? null, mobile, input.contactEmail ? sha(input.contactEmail.toLowerCase()) : null, input.passportsValid ?? false, input.gstin ?? ''],
       );
       let i = 0;
-      for (const t of input.travellers) await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age) VALUES ($1, $2, $3, $4, $5)', [b.id, ++i, t.fullName, t.kind, t.age]);
+      for (const t of input.travellers)
+        await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age, nationality, date_of_birth) VALUES ($1, $2, $3, $4, $5, $6, $7)', [
+          b.id, ++i, t.fullName, t.kind, t.age, t.nationality || null, t.dateOfBirth || null,
+        ]);
       await BookingService.event(c, b.id, 'held', 'pending_confirmation', access.user?.id ?? null, 'Checkout completed');
       await this.notify.enqueue(c, b.id, 'received');
     });
@@ -273,7 +287,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   /* ---------- Reading ---------- */
 
   /** The booking for its Customer, its guest-token holder, or staff with bookings.read; otherwise 404. */
-  private async authorised(ref: string, access: { user?: Principal; token?: string }, staffOk = true) {
+  async authorised(ref: string, access: { user?: Principal; token?: string }, staffOk = true) {
     const { rows } = await this.db.pool.query('SELECT id, customer_id::text, guest_token_hash, departure_id, quote_id, seats, rooms FROM booking WHERE reference = $1', [ref.toUpperCase()]);
     const b = rows[0];
     const hidden = new NotFoundException('Booking not found.');
@@ -339,7 +353,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   /** One booking. withNotices adds the customer messages: staff views only (their scope is checked by the caller). */
   async load(id: string, withNotices = false): Promise<Booking> {
     const { rows } = await this.db.pool.query(
-      `SELECT b.*, q.request, p.code, v.title, v.version_no, to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, d.allotment
+      `SELECT b.*, q.request, p.code, v.title, v.version_no, v.category, to_char(d.start_date, 'YYYY-MM-DD') AS start_date, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, d.allotment
          FROM booking b JOIN departure d ON d.id = b.departure_id JOIN tour_version v ON v.id = b.version_id JOIN tour_package p ON p.id = v.package_id
          JOIN quote q ON q.id = b.quote_id
         WHERE b.id = $1`,
@@ -347,7 +361,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     );
     const b = rows[0];
     if (!b) throw new NotFoundException('Booking not found.');
-    const tr = await this.db.pool.query('SELECT full_name, kind, age FROM booking_traveller WHERE booking_id = $1 ORDER BY position', [id]);
+    const tr = await this.db.pool.query(`SELECT full_name, kind, age, nationality, to_char(date_of_birth, 'YYYY-MM-DD') AS dob FROM booking_traveller WHERE booking_id = $1 ORDER BY position`, [id]);
     const ev = await this.db.pool.query('SELECT from_status, to_status, reason, at FROM booking_event WHERE booking_id = $1 ORDER BY id', [id]);
     return {
       id: b.id, reference: b.reference, status: b.status, tourCode: b.code, tourTitle: b.title, versionNo: b.version_no, startDate: b.start_date, endDate: b.end_date,
@@ -355,7 +369,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       party: { adults: b.request.adults, childrenBed: b.request.childrenBed ?? 0, childrenNoBed: b.request.childrenNoBed ?? 0, infants: b.request.infants ?? 0 },
       lines: b.lines, total: Number(b.total), policy: b.policy, holdExpiresAt: b.status === 'held' ? b.hold_expires_at.toISOString() : null,
       contactName: b.contact_name, contactEmail: b.contact_email, contactMobile: b.contact_mobile,
-      travellers: tr.rows.map((t) => ({ fullName: t.full_name, kind: t.kind, age: t.age })), operatorNote: b.operator_note, allotment: b.allotment,
+      travellers: tr.rows.map((t) => ({ fullName: t.full_name, kind: t.kind, age: t.age, nationality: t.nationality, dateOfBirth: t.dob })), operatorNote: b.operator_note, allotment: b.allotment,
+      category: b.category, gstin: b.gstin ?? '',
       createdAt: b.created_at.toISOString(), events: ev.rows.map((e) => ({ from: e.from_status, to: e.to_status, reason: e.reason, at: e.at.toISOString() })),
       notices: withNotices ? await this.notify.forBooking(id) : [],
     };

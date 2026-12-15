@@ -58,9 +58,10 @@ describe('0.15.0 private travel and theme (PostgreSQL)', { skip: skipNoDb }, () 
     assert.equal(site.site_theme, 'noir');
     assert.equal(site.fx_arcs, true);
     assert.equal(site.private_enabled, true);
-    assert.equal(site.private_capabilities.length, 10);
-    assert.deepEqual(site.private_values.map((v: string) => iconLine(v).text), ['Discretion', 'Privacy', 'Individuality', 'Precision', 'Integrity', 'Continuity']);
-    assert.match(site.private_disclaimer, /authorised independent providers/);
+    // 0.17.0 (DEC-27): the texts speak to travellers (what we arrange, one planner) instead of a memorandum.
+    assert.equal(site.private_capabilities.length, 8);
+    assert.deepEqual(site.private_values.map((v: string) => iconLine(v).text), ['Discreet', 'Made for you', 'Every detail checked', 'One person, start to finish']);
+    assert.match(site.private_disclaimer, /licensed partners/);
     assert.deepEqual(iconLine('plane | Private air and sea travel'), { icon: 'plane', text: 'Private air and sea travel' });
     assert.deepEqual(iconLine('Something | with a bar'), { icon: null, text: 'Something | with a bar' });
     const dev = await person('dev.private', ['developer']);
