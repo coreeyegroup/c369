@@ -43,8 +43,8 @@ export class ReviewController {
 
   @Get('admin/reviews')
   @Can('catalog.publish')
-  list(@Query('status') status?: string): Promise<ReviewStaff[]> {
-    return this.reviews.list((REVIEW_STATUSES as readonly string[]).includes(status ?? '') ? (status as ReviewStatus) : undefined);
+  list(@CurrentUser() p: Principal, @Query('status') status?: string): Promise<ReviewStaff[]> {
+    return this.reviews.list(p, (REVIEW_STATUSES as readonly string[]).includes(status ?? '') ? (status as ReviewStatus) : undefined);
   }
 
   @Post('admin/reviews/:id/decision')

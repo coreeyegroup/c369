@@ -11,6 +11,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
+import { ReviewService } from '../src/catalog/review.service';
 import { IdentityService } from '../src/identity/identity.service';
 import { MIGRATIONS, client, resetDb, skipNoDb, testConfig } from './helpers';
 
@@ -133,6 +134,11 @@ describe('traveller trust: tour facts, international checkout, reviews, enquirie
     assert.equal(list.status, 403, 'publishing reviews needs catalog.publish');
     const queue = (await appr.call('GET', '/api/admin/reviews?status=pending')).body;
     assert.equal(queue.length, 1);
+    // Reviews have no region, branch or owner: a catalog.publish scope narrower than "all" sees and decides none.
+    const reviews = app.get(ReviewService);
+    const ownOnly = { id: '00000000-0000-4000-8000-000000000001', scopes: { 'catalog.publish': ['own'] } } as never;
+    assert.equal((await reviews.list(ownOnly)).length, 0, 'an own-only scope lists no reviews');
+    await assert.rejects(reviews.decide(ownOnly, queue[0].id, 'published', 'out of scope', {} as never), /not found/i);
     assert.equal((await appr.call('POST', `/api/admin/reviews/${queue[0].id}/decision`, { status: 'published', note: '' })).status, 400, 'a note is required');
     assert.equal((await appr.call('POST', `/api/admin/reviews/${queue[0].id}/decision`, { status: 'published', note: 'genuine, no personal details' })).status, 201);
     const pub = (await guest().call('GET', '/api/reviews?tour=dubai-escape')).body;

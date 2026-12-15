@@ -13,6 +13,7 @@ import type { ReviewCreate, ReviewPublic, ReviewStaff, ReviewState, ReviewStatus
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
+import { inScope } from '../identity/policy';
 import { loadSiteSettings } from '../site/site.service';
 import { BookingService } from './booking.service';
 
@@ -90,7 +91,16 @@ export class ReviewService {
     return { count: agg.rows[0].n, average: agg.rows[0].n ? agg.rows[0].avg : null, items: rows.map(toPublic) };
   }
 
-  async list(status?: ReviewStatus): Promise<ReviewStaff[]> {
+  /**
+   * Reviews are site-wide content with no region, branch or owner of their own, so only an "all" scope on
+   * catalog.publish covers them; a narrower scope sees and decides none (fails closed).
+   */
+  private covers(by: Principal): boolean {
+    return inScope(by.scopes['catalog.publish'], by.id, {});
+  }
+
+  async list(by: Principal, status?: ReviewStatus): Promise<ReviewStaff[]> {
+    if (!this.covers(by)) return [];
     const { rows } = await this.db.pool.query(
       `SELECT ${PUBLIC_COLS}, u.display_name AS decided_name ${FROM} LEFT JOIN app_user u ON u.id = r.decided_by
         WHERE ($1::text IS NULL OR r.status = $1) ORDER BY (r.status <> 'pending'), r.created_at DESC LIMIT 500`,
@@ -100,6 +110,7 @@ export class ReviewService {
   }
 
   async decide(by: Principal, id: string, status: 'published' | 'hidden', note: string, meta: RequestMeta): Promise<ReviewStaff[]> {
+    if (!this.covers(by)) throw new NotFoundException('Review not found.');
     await this.db.tx(async (c) => {
       const { rows } = await c.query('SELECT r.status, b.customer_id::text FROM tour_review r JOIN booking b ON b.id = r.booking_id WHERE r.id = $1 FOR UPDATE OF r', [id]);
       if (!rows[0]) throw new NotFoundException('Review not found.');
@@ -109,6 +120,6 @@ export class ReviewService {
       await c.query('INSERT INTO tour_review_event (review_id, status, note, actor_id) VALUES ($1, $2, $3, $4)', [id, status, note, by.id]);
       await audit(c, { actorType: 'user', actorId: by.id, action: `review.${status}`, entityType: 'tour_review', entityId: id, requestId: meta.requestId, reason: note, details: { before: rows[0].status } });
     });
-    return this.list();
+    return this.list(by);
   }
 }

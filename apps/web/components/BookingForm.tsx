@@ -93,7 +93,13 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
       if (r.ok) setQuote(r.data);
       else setError(message(r));
     }, 350);
-    return () => clearTimeout(id);
+    // Any change of selection (or leaving the page) voids a price still on its way, so an old price never shows
+    // against new choices.
+    return () => {
+      clearTimeout(id);
+      asked.current = '';
+      setBusy(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers every input
   }, [key, fitsNow, soldOutNow, quote]);
 
