@@ -2,6 +2,7 @@
  * Website pages (0.10.0, DEC-20): About, How booking works, Help, the legal pages and Accessibility, at /about,
  * /terms and so on. Each shows the newest published version whose effective date has come, or the standard text of
  * this release; staff draft and a second person publishes under Website pages.
+ * 0.16.0 (DEC-26): the built-in text no longer carries a "Standard text" label for visitors.
  * Must never: show a draft, or answer for an address that is not one of SITE_PAGES (404).
  */
 import type { Metadata } from 'next';
@@ -38,10 +39,12 @@ export default async function SitePage({ params }: { params: Promise<{ page: str
     <main className="narrow site-page">
       <h1>{p.title}</h1>
       <PageBody body={p.body} />
-      <p className="note" data-testid="page-version">
-        {p.versionNo === 0 ? 'Standard text' : `Version ${p.versionNo}`}
-        {p.effectiveDate && ` · effective from ${day(p.effectiveDate)}`}
-      </p>
+      {(p.versionNo > 0 || p.effectiveDate) && (
+        <p className="note" data-testid="page-version">
+          {p.versionNo > 0 && `Version ${p.versionNo}`}
+          {p.effectiveDate && `${p.versionNo > 0 ? ' · effective' : 'Effective'} from ${day(p.effectiveDate)}`}
+        </p>
+      )}
     </main>
   );
 }

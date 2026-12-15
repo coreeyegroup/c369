@@ -36,7 +36,8 @@ test('footer and legal pages; complaint to ticket, tracking and acknowledgement'
   for (const name of ['Terms of use', 'Privacy notice', 'Direct selling disclosures', 'Complaints (Grievance Officer)']) await expect(footer.getByRole('link', { name })).toBeVisible();
   await footer.getByRole('link', { name: 'Cancellation and refund' }).click();
   await expect(guest.getByRole('heading', { level: 1 })).toHaveText('Cancellation and refund policy');
-  await expect(guest.getByTestId('page-version')).toBeVisible();
+  // 0.16.0: the built-in text carries no version label for visitors.
+  await expect(guest.getByTestId('page-version')).toHaveCount(0);
 
   await guest.goto('/grievance');
   await expect(guest.getByTestId('officers')).toContainText('Grievance Officer');

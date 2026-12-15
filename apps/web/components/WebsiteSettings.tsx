@@ -6,12 +6,13 @@
  * 0.11.0: home page headline, banner photo, reasons to book, holiday styles, operator credit, who does what, custom trip.
  * 0.14.0: signature effects (globe, constellation, reveal, 3-6-9 emblem, speed) and the meaning of 369.
  * 0.15.0: colour theme, gold arcs, and every text of the Private Travel & Experiences page (icons named per line).
+ * 0.16.0: colour mode (light, dark or device), the header mode switch, browse by region and the older home sections.
  * 0.13.0: tour list order, budget choices (typed in rupees, saved in paise), low-seat alert, steps after a request.
  * Must never: save without a reason, or send a value of the wrong kind (the API checks again).
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { FX_SPEEDS, FX_SPEED_LABELS, LINE_ICONS, SITE_THEMES, SITE_THEME_LABELS, SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { COLOR_MODES, COLOR_MODE_LABELS, FX_SPEEDS, FX_SPEED_LABELS, LINE_ICONS, SITE_THEMES, SITE_THEME_LABELS, SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 
 const LONG: SiteSettingKey[] = ['intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text', 'budget_steps', 'next_steps', 'brand_meaning', 'private_overview', 'private_philosophy', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement', 'private_form_intro', 'private_disclaimer'];
@@ -23,7 +24,7 @@ const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
 const TEXT_LISTS: SiteSettingKey[] = ['trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps', 'brand_meaning', 'private_overview', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement'];
 /** Lists whose lines may start with an icon name ("lock | Discretion"). */
 const ICON_LISTS: SiteSettingKey[] = ['trust_points', 'private_values', 'private_capabilities'];
-const BOOLEANS: SiteSettingKey[] = ['show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home'];
+const BOOLEANS: SiteSettingKey[] = ['show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_roles', 'home_how'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {
@@ -37,6 +38,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (RUPEE_LISTS.includes(k)) return (v as number[]).length ? (v as number[]).map((p) => `₹${(p / 100).toLocaleString('en-IN')}`).join(', ') : 'None (hidden)';
     if (k === 'site_theme') return SITE_THEME_LABELS[v as keyof typeof SITE_THEME_LABELS] ?? String(v);
+    if (k === 'color_mode') return COLOR_MODE_LABELS[v as keyof typeof COLOR_MODE_LABELS] ?? String(v);
     if (k === 'private_photo' && v === '') return 'None: a drawn backdrop';
     if (k === 'fx_speed') return FX_SPEED_LABELS[v as keyof typeof FX_SPEED_LABELS] ?? String(v);
     if (k === 'tour_sort_default') return TOUR_SORT_LABELS[v as keyof typeof TOUR_SORT_LABELS] ?? String(v);
@@ -109,6 +111,14 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                     {SITE_THEMES.map((m) => (
                       <option key={m} value={m}>
                         {SITE_THEME_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                ) : k === 'color_mode' ? (
+                  <select name="value" defaultValue={String(site[k])}>
+                    {COLOR_MODES.map((m) => (
+                      <option key={m} value={m}>
+                        {COLOR_MODE_LABELS[m]}
                       </option>
                     ))}
                   </select>

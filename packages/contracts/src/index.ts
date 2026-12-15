@@ -800,6 +800,45 @@ export type SiteTheme = (typeof SITE_THEMES)[number];
 export const SITE_THEME_LABELS: Record<SiteTheme, string> = { noir: 'Noir and gold (dark)', ivory: 'Ivory and navy (light)' };
 
 /**
+ * Colour mode (0.16.0, DEC-26): the site follows each visitor's device by default (system), or is fixed light or dark.
+ * Visitors can switch with the header control while mode_toggle is on; their choice is kept in their own browser.
+ * Replaces site_theme, which stays readable for older saved values but no longer changes the look.
+ */
+export const COLOR_MODES = ['system', 'light', 'dark'] as const;
+export type ColorMode = (typeof COLOR_MODES)[number];
+export const COLOR_MODE_LABELS: Record<ColorMode, string> = { system: "Match each visitor's device (light or dark)", light: 'Light', dark: 'Dark' };
+
+/** World regions for browsing (0.16.0): India first, then the regions travellers think in. */
+export const WORLD_REGIONS = ['India', 'Asia', 'Middle East', 'Europe', 'Africa', 'Americas', 'Oceania'] as const;
+export type WorldRegion = (typeof WORLD_REGIONS)[number];
+const REGION_BY_COUNTRY: Record<string, WorldRegion> = Object.fromEntries(
+  (
+    [
+      ['Asia', 'indonesia|bali|thailand|vietnam|malaysia|singapore|japan|china|korea|south korea|sri lanka|maldives|nepal|bhutan|cambodia|laos|myanmar|philippines|taiwan|hong kong|mongolia|bangladesh|kazakhstan|uzbekistan|kyrgyzstan|azerbaijan|georgia|armenia'],
+      ['Middle East', 'uae|united arab emirates|dubai|abu dhabi|oman|qatar|saudi arabia|bahrain|kuwait|jordan|israel|turkey|türkiye|egypt'],
+      ['Europe', 'france|italy|spain|portugal|greece|germany|switzerland|austria|netherlands|belgium|uk|united kingdom|england|scotland|ireland|iceland|norway|sweden|finland|denmark|czechia|czech republic|hungary|poland|croatia|montenegro|slovenia|romania|bulgaria|malta|cyprus|monaco|estonia|latvia|lithuania'],
+      ['Africa', 'kenya|tanzania|south africa|morocco|mauritius|seychelles|madagascar|namibia|botswana|zambia|zimbabwe|uganda|rwanda|ethiopia|tunisia|ghana'],
+      ['Americas', 'usa|united states|canada|mexico|brazil|argentina|peru|chile|colombia|ecuador|bolivia|cuba|costa rica|panama|jamaica|bahamas'],
+      ['Oceania', 'australia|new zealand|fiji|french polynesia|tahiti|papua new guinea'],
+    ] as [WorldRegion, string][]
+  ).flatMap(([region, names]) => names.split('|').map((n) => [n, region] as const)),
+);
+/**
+ * The world region of a tour from its destination ("Bali, Indonesia") and category: the last part of the destination
+ * names the country; a domestic tour is India. Unknown countries fall back to null so they show under "All" only.
+ */
+export function regionOf(destination: string, category?: string): WorldRegion | null {
+  if (category === 'domestic') return 'India';
+  const parts = destination.toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  for (const p of [...parts].reverse()) {
+    if (p === 'india') return 'India';
+    const r = REGION_BY_COUNTRY[p];
+    if (r) return r;
+  }
+  return null;
+}
+
+/**
  * Fine-line icons the owner can name at the start of a list line ("lock | Discretion"), 0.15.0. A line without a known
  * icon name keeps its whole text and gets an icon by position.
  */
@@ -934,14 +973,29 @@ export const SITE_SETTING_SCHEMAS = {
   private_disclaimer: text(600),
   /** Photo from the photo library behind the Private Travel banner and home feature (its id); empty = drawn backdrop. */
   private_photo: z.union([z.literal(''), z.string().uuid()]),
+  // 0.16.0 (DEC-26): traveller-first redesign.
+  /** Light, dark, or the visitor's device (default). */
+  color_mode: z.enum(COLOR_MODES),
+  /** The light, dark and device buttons in the header, so each visitor can choose. */
+  mode_toggle: z.boolean(),
+  /** Home page: "Browse by region" with world-region tabs drawn from the tours on sale. */
+  home_regions: z.boolean(),
+  /** Home page: the older "The meaning of 369" text section (off by default: the symbols carry the idea). */
+  home_meaning: z.boolean(),
+  /** Home page: the older "Who does what on your trip" band (off by default; the same facts stay on each tour page and in the footer). */
+  home_roles: z.boolean(),
+  /** Home page: the older "How booking works" steps (off by default; the page itself stays in the footer). */
+  home_how: z.boolean(),
+  /** Home page: closing invitation title. */
+  closing_title: text(120),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
 export type SiteSettings = { [K in SiteSettingKey]: z.infer<(typeof SITE_SETTING_SCHEMAS)[K]> };
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brand_name: 'Connect369',
-  tagline: 'Domestic and international tour packages',
-  intro: 'Handpicked tours with clear prices. Book as a guest or with an optional account; our tour desk confirms every booking.',
+  tagline: 'Journeys across India and the world',
+  intro: 'Handpicked journeys to the places you have always meant to see, priced in full and looked after from the first idea to the flight home.',
   contact_email: '',
   contact_phone: '',
   contact_whatsapp: '',
@@ -964,15 +1018,15 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   nodal_officer_phone: '[Placeholder] phone',
   grievance_ack_hours: 48,
   grievance_resolve_days: 30,
-  hero_title: 'The right trip, with operators we have checked',
+  hero_title: 'The world, connected.',
   hero_tour: '',
   trust_points: [
-    'Checked operators | Licence, insurance and past trips reviewed before a tour goes on sale',
-    'All-in prices up front | Taxes and fees shown before you book',
-    'One desk for everything | We answer for the whole trip, even when the operator runs it',
-    'Clear cancellation terms | Every tour shows its refund rules before you pay',
+    'compass | Handpicked journeys | Every route chosen and checked by people who travel',
+    'scales | The whole price, upfront | Taxes included, nothing added at the end',
+    'bell | With you all the way | One team on call before, during and after your trip',
+    'shield | Book with confidence | Fair cancellation terms, shown before you pay',
   ],
-  holiday_styles: ['Family holidays', 'Honeymoon', 'Pilgrimage', 'Weekend getaways', 'Adventure and treks', 'Senior-friendly', 'Group and corporate'],
+  holiday_styles: ['Honeymoon', 'Family holidays', 'Adventure and treks', 'Pilgrimage', 'Weekend getaways', 'Senior-friendly', 'Group and corporate'],
   show_operator: true,
   default_selling_model: 'agent',
   role_company: [
@@ -983,7 +1037,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'Named Grievance Officer with fixed reply times',
   ],
   role_operator: ['Named on every tour page', 'Runs the trip: hotels, transport and guides', 'Confirms your seats through our tour desk', 'Bound by our operator standard and service terms'],
-  custom_trip_text: 'Tell us where, when and who is travelling. Our tour desk replies with options.',
+  custom_trip_text: 'Tell us where your heart is set, and we will shape a journey around you: your dates, your pace, your kind of stay.',
   tour_sort_default: 'recommended',
   budget_steps: [1500000, 2500000, 5000000, 10000000],
   low_seats_alert: 5,
@@ -1044,6 +1098,13 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   private_form_intro: 'Share as much or as little as you wish. A senior member of our desk reads every request personally and replies in the way you prefer.',
   private_disclaimer: 'All arrangements are individually considered and subject to availability, applicable regulations and agreed terms. Where appropriate, specialist arrangements are coordinated through authorised independent providers.',
   private_photo: '',
+  color_mode: 'system',
+  mode_toggle: true,
+  home_regions: true,
+  home_meaning: false,
+  home_roles: false,
+  home_how: false,
+  closing_title: 'Where will the world take you next?',
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -1095,7 +1156,7 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   fx_motif: 'Effects: the 3-6-9 emblem in headings, the meaning section and the footer',
   fx_speed: 'Effects: how they move',
   brand_meaning: 'Home page "The meaning of 369" (three lines: Title | text; empty = hidden)',
-  site_theme: 'Colour theme of the whole site',
+  site_theme: 'Retired in 0.16.0 (use Colour mode): older noir or ivory theme',
   fx_arcs: 'Effects: fine gold arcs across the corners of the banner and dark sections, with a slow light along them',
   private_enabled: 'Private Travel & Experiences: show the page, the menu link and the consultation form',
   private_home: 'Private Travel & Experiences: feature it on the home page',
@@ -1118,6 +1179,13 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   private_form_intro: 'Private Travel: text above the consultation form',
   private_disclaimer: 'Private Travel: disclaimer at the foot of the page (empty = hidden)',
   private_photo: 'Private Travel: banner photo id from the photo library (empty = drawn backdrop)',
+  color_mode: 'Colour mode of the whole site (light, dark, or each visitor\'s device)',
+  mode_toggle: 'Header: let visitors switch light, dark or device mode',
+  home_regions: 'Home page: browse destinations by world region',
+  home_meaning: 'Home page: show the "The meaning of 369" text section',
+  home_roles: 'Home page: show the "Who does what on your trip" band',
+  home_how: 'Home page: show the "How booking works" steps',
+  closing_title: 'Home page: closing invitation title (empty = hidden)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 

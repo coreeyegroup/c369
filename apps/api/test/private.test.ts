@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
 import type { Pool } from 'pg';
-import { DEFAULT_SITE_SETTINGS, iconLine } from '@c369/contracts';
+import { DEFAULT_SITE_SETTINGS, iconLine, regionOf } from '@c369/contracts';
 import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { IdentityService } from '../src/identity/identity.service';
@@ -72,6 +72,28 @@ describe('0.15.0 private travel and theme (PostgreSQL)', { skip: skipNoDb }, () 
     assert.equal(after.site_theme, 'ivory');
     assert.equal(after.private_enabled, false);
     assert.equal(DEFAULT_SITE_SETTINGS.site_theme, 'noir');
+  });
+
+  it('0.16.0 (DEC-26): follows the device by default; colour mode and the older home sections are settings', async () => {
+    const site = (await client(base).call('GET', '/api/site')).body;
+    assert.equal(site.color_mode, 'system');
+    assert.equal(site.mode_toggle, true);
+    assert.equal(site.home_regions, true);
+    assert.deepEqual([site.home_meaning, site.home_roles, site.home_how], [false, false, false]);
+    assert.equal(site.hero_title, 'The world, connected.');
+    const dev = await person('dev.modes', ['developer']);
+    assert.equal((await dev.call('PUT', '/api/admin/site-settings', { key: 'color_mode', value: 'dark', reason: 'evening campaign' })).status, 200);
+    assert.equal((await dev.call('PUT', '/api/admin/site-settings', { key: 'color_mode', value: 'noir', reason: 'not a mode' })).status, 400);
+    assert.equal((await client(base).call('GET', '/api/site')).body.color_mode, 'dark');
+    await dev.call('PUT', '/api/admin/site-settings', { key: 'color_mode', value: 'system', reason: 'back to the device' });
+  });
+
+  it('0.16.0: regions come from the destination country; a domestic tour is India', () => {
+    assert.equal(regionOf('Bali, Indonesia', 'international'), 'Asia');
+    assert.equal(regionOf('Dubai, UAE', 'international'), 'Middle East');
+    assert.equal(regionOf('Zermatt, Switzerland'), 'Europe');
+    assert.equal(regionOf('Alleppey, Kerala', 'domestic'), 'India');
+    assert.equal(regionOf('Somewhere, Atlantis', 'international'), null);
   });
 
   it('takes a private consultation request, answers with a reference only, and the staff desk works it', async () => {

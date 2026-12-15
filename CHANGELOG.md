@@ -4,6 +4,35 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.16.0] · 2026-12-15 · Agent: Claude
+- **The public website is rebuilt for travellers** (owner, 15 Dec: "design as customer facing, do not instruct me …
+  whole design need rearchitect"; 14 Dec: light, dark and system modes, design for international travel, 369 as
+  metaphor symbols, visual effects; DEC-26). Migration 0013.
+  - **Light, dark and device modes.** The site follows each visitor's device by default; a three-button switch in the
+    header (sun, moon, screen) lets anyone choose, kept in their own browser and applied before the page paints. New
+    setting `color_mode` (system, light or dark) replaces `site_theme`; `mode_toggle` hides the switch.
+  - **New home page**: a night-sky banner in both modes with the whole globe turning beside the words and one search;
+    four promises; "Where in the world?" with world-region tabs (India, Asia, Middle East, Europe, Africa, Americas,
+    Oceania, from each destination's country); departing soon; "Travel your way" led by a Private Travel tile with the
+    369 orbits and holiday-style tiles; a closing invitation over the orbits.
+  - **369 by shape, not text**: the emblem beside the brand name, gold arcs and pulses on the globe, and slow orbits of
+    a triangle, hexagon and nonagon. "The meaning of 369", "Who does what" and "How booking works" leave the home page
+    by default (`home_meaning`, `home_roles`, `home_how`).
+  - **Copy for travellers**: new headline ("The world, connected."), tagline, introduction, promises and custom-trip
+    text; tour pages speak of hosts and a travel specialist instead of the tour desk; About, How booking works, Help
+    and Accessibility rewritten without notes to staff; the "Standard text" label is gone. Migration 0013 removes the
+    seeded tagline and intro rows only where they still hold their first wording; anything staff changed is kept.
+  - **Look**: rounded cards with soft shadows, pill buttons, drawn scenes where a tour or destination has no photo,
+    region filter on the tour list (`?region=`), sliding journey cards on phones, sign-in in the phone menu, header
+    simplified (help and phone moved to the menu and footer, which gains Explore and contact columns).
+- **Kept underneath**: tours, search, booking, checkout, enquiries, complaints, staff desks, every Website setting.
+  Legal pages keep their counsel placeholders.
+- **Verified**: typecheck; unit and API tests 121 of 121 (new: region and colour-mode settings, region filter);
+  Playwright 36 passed, 2 skipped (new: mode switch survives a reload, region filter, symbols without the 369 text);
+  desktop and phone screenshots in light and dark. **Not verified**: real photos (the demo uses drawn images), very
+  old browsers without `color-mix` (they fall back to a solid header).
+- **Next**: prices in other currencies (needs a rates provider and wording approval), other languages, region photos.
+
 ## [0.15.0] · 2026-12-14 · Agent: Claude
 - **Complete redesign in noir and gold, with the Private Travel & Experiences service** (owner, 14 Dec: "I need
   complete re design with visual effects, add special service that features are as attached file … eligt visual
