@@ -29,8 +29,12 @@ export function ModeToggle({ fallback }: { fallback: ColorMode }) {
   const [mode, setMode] = useState<ColorMode>(fallback);
 
   useEffect(() => {
-    const saved = localStorage.getItem(MODE_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') setMode(saved);
+    try {
+      const saved = localStorage.getItem(MODE_KEY);
+      if (saved === 'light' || saved === 'dark' || saved === 'system') setMode(saved);
+    } catch {
+      /* storage blocked by the browser: keep the site's mode */
+    }
   }, []);
 
   useEffect(() => {
