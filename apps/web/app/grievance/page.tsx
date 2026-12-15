@@ -1,16 +1,28 @@
 /**
  * Grievance page (0.10.0, DEC-20): the Grievance Officer's name, designation and contacts, the Nodal Officer, the
  * timelines, and the complaint form, as the Consumer Protection (Direct Selling) Rules, 2021 ask.
+ * 0.17.0 (DEC-27): a detail still marked [Placeholder] is not shown; an officer with no real details yet reads
+ * "Write to us with the form below" so the complaint route always works.
  * Must never: hide the officer's details behind a form, or promise timelines other than the Website settings.
  */
 import Link from 'next/link';
 import { GrievanceForm } from '../../components/Grievance';
 import { siteSettings } from '../../lib/session';
+import { real } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Complaints · Connect369' };
 
-function Officer({ title, name, designation, email, phone }: { title: string; name: string; designation: string; email: string; phone: string }) {
+function Officer(props: { title: string; name: string; designation: string; email: string; phone: string }) {
+  const { title } = props;
+  const [name, designation, email, phone] = [real(props.name), real(props.designation), real(props.email), real(props.phone)];
+  if (!name && !email && !phone)
+    return (
+      <div className="panel">
+        <h3>{title}</h3>
+        <p>Write to us with the form below. Every complaint reaches our {title} and gets a reference at once.</p>
+      </div>
+    );
   return (
     <div className="panel">
       <h3>{title}</h3>

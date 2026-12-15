@@ -3,6 +3,24 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.17.0 · website audit gaps fixed; launch items ready to switch on (DEC-27)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Placeholders hidden from travellers; `npm run launch:check` | implemented, verified locally | `apps/web/lib/site.test.mjs`, `e2e/trust.spec.ts`, screenshots |
+| "Talk to us" (header, phone bar, tour help box, Contact page, custom-trip form) | implemented, verified locally; owner to enter real phone, WhatsApp and email | `apps/api/test/traveller-trust.test.ts`, screenshots |
+| Tour trip facts, stays, documents, FAQs; cancellation ranges; share, shortlist, print | implemented, verified locally; staff to fill each tour | `traveller-trust.test.ts`, screenshots |
+| Automatic price, plain statuses, phone step bar; passport and GSTIN details on journeys abroad | implemented, verified locally | `e2e/booking.spec.ts`, `traveller-trust.test.ts`, screenshots |
+| Destination, travel-style and shortlist pages | implemented, verified locally; owner to add region photos and intros | screenshots |
+| Reviews (switched off until `reviews_enabled`) | implemented, verified locally (API) | `traveller-trust.test.ts` |
+| Search engines: metadata, structured data, sitemap, robots (closed until `search_indexing`) | implemented, verified locally | build output, page checks |
+| Contrast and phone performance fixes | implemented, verified locally | axe on 13 pages, light and dark |
+| Online payment, passport copies, other currencies, other languages | designed (DEC-27 proposals), not built | |
+
+**Owner, before launch**: run `npm run launch:check` on the server and fill what it lists: contact phone, WhatsApp and
+email, company identity and grievance officers, legal pages with counsel, `reply_promise`, `memberships`, `team`,
+region and tour photos; then switch on `search_indexing`, and `reviews_enabled` when the first journeys end.
+
 ## v0.16.0 · the public website rebuilt for travellers (DEC-26)
 
 | Item | Status | Evidence |

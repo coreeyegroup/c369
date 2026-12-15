@@ -20,6 +20,8 @@ import { EMAIL_SENDER, emailSender } from './notify/email.adapter';
 import { NotifyService } from './notify/notify.service';
 import { EnquiryController } from './site/enquiry.controller';
 import { EnquiryService } from './site/enquiry.service';
+import { ReviewController } from './catalog/review.controller';
+import { ReviewService } from './catalog/review.service';
 import { GrievanceService } from './site/grievance.service';
 import { PagesController } from './site/pages.controller';
 import { PagesService } from './site/pages.service';
@@ -38,12 +40,12 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
         { provide: EMAIL_SENDER, useValue: emailSender(cfg) },
-        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService,
+        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService,
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
     };

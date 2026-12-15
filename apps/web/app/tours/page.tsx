@@ -190,7 +190,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           <p>Tours could not be loaded. Please try again in a minute.</p>
           <p>
             <Link href={keep({})}>Try again</Link>
-            {site.contact_phone && <> · or call the tour desk on {site.contact_phone}</>}
+            {site.contact_phone && <> · or call us on {site.contact_phone}</>}
           </p>
         </div>
       ) : tours.length === 0 ? (
@@ -200,7 +200,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           </p>
           {chips.length > 1 && <p>Try removing a filter above, or widen the month or budget.</p>}
           <p>
-            Our tour desk can plan one for you. <Link href="/contact">Plan a custom trip</Link>
+            We can plan one around you. <Link href="/contact#plan">Plan a custom trip</Link>
           </p>
         </div>
       ) : (

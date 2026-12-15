@@ -33,12 +33,12 @@ export function renderBooking(t: BookingTemplate, b: BookingFacts, site: SiteSet
   const body: Record<BookingTemplate, [string, string[]]> = {
     received: [
       `We have received your booking ${b.reference}`,
-      [`Thank you. We have received your booking for ${trip}.`, summary, 'Our tour desk now confirms the seats and rooms with the tour operator. You will get another email as soon as it is confirmed.', see],
+      [`Thank you. We have received your booking for ${trip}.`, summary, `We are now confirming your rooms and seats with your hosts. ${site.reply_promise ? `${site.reply_promise} ` : ''}You will get another email as soon as it is confirmed. Nothing is charged before that.`, see],
     ],
-    confirmed: [`Your booking ${b.reference} is confirmed`, [`Good news: your booking for ${trip} is confirmed.`, summary, 'Our tour desk will send the travel details before departure.', see]],
+    confirmed: [`Your booking ${b.reference} is confirmed`, [`Good news: your booking for ${trip} is confirmed.`, summary, 'We will send your travel details before departure. For a journey outside India we will also ask for passport details at that point.', see]],
     not_available: [
       `Your booking ${b.reference} could not be confirmed`,
-      [`We are sorry: our tour desk could not confirm your booking for ${trip}. The seats were released.`, summary, `Please choose another date or tour: ${publicUrl}/tours/${b.tourCode}`, 'If you have questions, reply to this email or contact us below.'],
+      [`We are sorry: we could not confirm your booking for ${trip}. The seats were released and nothing was charged.`, summary, `Please choose another date or tour: ${publicUrl}/tours/${b.tourCode}`, 'If you have questions, reply to this email or contact us below.'],
     ],
     cancelled: [`Your booking ${b.reference} was cancelled`, [`Your booking for ${trip} was cancelled.`, summary, 'If you did not ask for this, please contact us below.', see]],
     hold_expired: [

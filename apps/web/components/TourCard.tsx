@@ -5,6 +5,7 @@
  * open departure is at or below the Website's low-seat alert (0 = never), so scarcity is shown only when it is real.
  * 0.16.0 (DEC-26): a drawn scene stands in for a missing photo, the length sits on the photo as a badge, and the
  * operator is named on the tour page rather than on every card.
+ * 0.17.0 (DEC-27): the dates read "Next: 9 Jan · 1 more date" instead of two bare dates.
  * Must never: show anything the public tour view does not contain, or compute a price (fromPrice comes from the API).
  */
 import Link from 'next/link';
@@ -13,7 +14,9 @@ import { day, nightsText, rupees } from '../lib/format';
 import { Scene } from './Scene';
 
 export function TourCard({ t, lowSeats = 0 }: { t: TourPublic; lowSeats?: number }) {
-  const next = t.departures.filter((d) => d.availability !== 'closed').slice(0, 2);
+  const upcoming = t.departures.filter((d) => d.availability !== 'closed');
+  const first = upcoming.find((d) => d.availability === 'available') ?? upcoming[0];
+  const more = upcoming.length - 1;
   const open = t.departures.find((d) => d.availability === 'available');
   const few = !!open && lowSeats > 0 && open.seatsLeft <= lowSeats;
   const cover = t.version.images[0];
@@ -30,7 +33,11 @@ export function TourCard({ t, lowSeats = 0 }: { t: TourPublic; lowSeats?: number
       </span>
       <span className="kicker">{t.version.destination}</span>
       <strong className="title">{t.version.title}</strong>
-      <span className="dates">{next.length ? next.map((d) => day(d.startDate) + (d.availability === 'sold_out' ? ' (sold out)' : '')).join(' · ') : 'New dates coming soon'}</span>
+      <span className="dates">
+        {first
+          ? `Next: ${day(first.startDate)}${first.availability === 'sold_out' ? ' (waitlist)' : ''}${more > 0 ? ` · ${more} more date${more === 1 ? '' : 's'}` : ''}`
+          : 'New dates coming soon'}
+      </span>
       {few && (
         <span className="few">
           Only {open!.seatsLeft} {open!.seatsLeft === 1 ? 'seat' : 'seats'} left on {day(open!.startDate)}

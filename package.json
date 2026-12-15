@@ -1,6 +1,6 @@
 {
   "name": "c369",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "description": "Connect369 platform: web storefront and workspaces, business API, PostgreSQL.",
   "license": "UNLICENSED",
@@ -23,7 +23,8 @@
     "release:check": "node scripts/release-check.mjs",
     "version:set": "node scripts/set-version.mjs",
     "e2e": "playwright test",
-    "test:web": "node --test apps/web/lib/"
+    "test:web": "node --test apps/web/lib/",
+    "launch:check": "node scripts/launch-check.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"

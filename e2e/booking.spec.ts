@@ -91,15 +91,14 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await guest.goto('/tours');
   await guest.getByRole('link', { name: new RegExp(title) }).click();
   await expect(guest.getByRole('heading', { name: title })).toBeVisible();
-  await expect(guest.getByText('4 seats left').first()).toBeVisible();
+  await expect(guest.getByText('Only 4 left').first()).toBeVisible();
   await guest.getByLabel(/Private guide/).check();
-  await guest.getByRole('button', { name: 'Get price' }).click();
   const price = guest.getByRole('region', { name: 'Your price' });
   await expect(price).toContainText('₹19,000');
   await expect(price).toContainText('₹20,200');
-  await guest.getByRole('button', { name: 'Hold 2 seats' }).click();
+  await guest.getByRole('button', { name: 'Hold 2 seats and continue' }).click();
   await expect(guest).toHaveURL(/\/booking\/C369-\d{6}\?t=/);
-  await expect(guest.getByRole('status').first()).toContainText('Seats held');
+  await expect(guest.getByRole('status').first()).toContainText('Your seats are held');
   // 0.13.0: sending an empty form lists what to fix, with links to the fields; the lead traveller is the contact.
   await guest.getByRole('button', { name: 'Send booking request' }).click();
   const fix = guest.locator('.error-summary');
@@ -110,8 +109,8 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await expect(guest.getByLabel('The lead traveller is the contact')).toBeChecked();
   await guest.getByLabel('Email').fill(`asha.${tag}@example.com`);
   await guest.getByRole('button', { name: 'Send booking request' }).click();
-  await expect(guest.getByRole('status').first()).toContainText('Waiting for confirmation');
-  await expect(guest.getByRole('region', { name: 'Cancellation policy agreed' })).toContainText('15 or more days before departure: 80% refund');
+  await expect(guest.getByRole('status').first()).toContainText('Request received');
+  await expect(guest.getByRole('region', { name: 'Your cancellation terms' })).toContainText('15 or more days before departure: 80% refund');
   await expect(guest.getByRole('heading', { level: 1 })).toHaveText('Request received');
   await expect(guest.getByRole('list', { name: 'Booking progress' })).toContainText('Request sent');
   const reference = new URL(guest.url()).pathname.split('/').pop()!;

@@ -37,11 +37,11 @@ export function PrivateEnquiry({ interests, intro }: { interests: string[]; intr
   if (reference)
     return (
       <div className="consult-done" ref={done} tabIndex={-1} role="status" data-testid="enquiry-done">
-        <p className="crest-eyebrow">Received in confidence</p>
+        <p className="crest-eyebrow">Thank you</p>
         <p className="consult-ref">
           Your reference <strong>{reference}</strong>
         </p>
-        <p>Thank you. A senior member of our desk will contact you in the way you asked. Please quote this reference if you write to us again.</p>
+        <p>Your planner will contact you in the way you asked. Please quote this reference if you write to us again.</p>
       </div>
     );
 
@@ -72,9 +72,9 @@ export function PrivateEnquiry({ interests, intro }: { interests: string[]; intr
           </select>
         </label>
         <label className="full">
-          <span>Nature of the arrangement <small>(optional)</small></span>
+          <span>What would you like? <small>(optional)</small></span>
           <select name="interest" defaultValue="">
-            <option value="">I would rather explain</option>
+            <option value="">I will explain below</option>
             {interests.map((i) => (
               <option key={i} value={i}>
                 {i}
@@ -84,11 +84,11 @@ export function PrivateEnquiry({ interests, intro }: { interests: string[]; intr
           </select>
         </label>
         <label className="full">
-          <span>Destinations or regions <small>(optional)</small></span>
+          <span>Where <small>(optional)</small></span>
           <input name="destinations" maxLength={300} />
         </label>
         <label>
-          <span>Approximate timing <small>(optional)</small></span>
+          <span>When <small>(optional)</small></span>
           <input name="timing" maxLength={120} placeholder="For example, late February" />
         </label>
         <label>
@@ -96,7 +96,7 @@ export function PrivateEnquiry({ interests, intro }: { interests: string[]; intr
           <input name="travellers" type="number" min={1} max={500} inputMode="numeric" />
         </label>
         <label className="full">
-          <span>Your requirements</span>
+          <span>Tell us about your journey</span>
           <textarea name="message" required minLength={10} maxLength={3000} rows={5} />
         </label>
         <label className="hp" aria-hidden="true">
@@ -116,7 +116,7 @@ export function PrivateEnquiry({ interests, intro }: { interests: string[]; intr
         )}
       </div>
       <button type="submit" className="primary" disabled={busy}>
-        {busy ? 'Sending…' : 'Request a private consultation'}
+        {busy ? 'Sending…' : 'Send my request'}
       </button>
     </form>
   );

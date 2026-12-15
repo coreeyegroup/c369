@@ -221,7 +221,14 @@ export function Universe({ mode, speed = 'calm', className = '', layout = 'rise'
     let raf = 0;
     let last = 0;
     let visible = true;
+    // 0.17.0 (DEC-27): on phones and small screens draw about 30 frames a second instead of 60, which halves the
+    // work (and battery) for motion that looks the same at this speed.
+    const step = window.matchMedia('(max-width: 900px)').matches || (navigator.hardwareConcurrency ?? 8) <= 4 ? 32 : 0;
     const frame = (t: number) => {
+      if (step && last && t - last < step) {
+        if (!reduced && visible && !document.hidden) raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? Math.min(64, t - last) : 16;
       last = t;
       if (mode === 'globe') drawGlobe(t);

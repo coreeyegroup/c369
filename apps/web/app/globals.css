@@ -1274,3 +1274,137 @@ form.finder button:hover { background: var(--accent-2); }
 nav.tabs a { color: var(--fg) !important; }
 .style-tiles .scene circle { display: none; }
 .home .closing h2, .home .closing p { text-shadow: 0 2px 18px rgba(5, 8, 20, 0.85); }
+
+/* ---------- 0.17.0 (DEC-27): audit fixes. ---------- */
+:root, html[data-theme='light'] { --gold-text: #7a5410; --header-h: 68px; }
+html[data-theme='dark'] { --gold-text: #e9c27a; }
+html { scroll-padding-top: calc(var(--header-h) + 12px); }
+main { scroll-margin-top: var(--header-h); }
+/* Contrast (WCAG AA): small gold text uses the darker gold in light mode; the dark-mode search button gets dark text. */
+.wordmark .accent, nav.mainbar .wordmark .accent { color: var(--gold-text); }
+dl.facts dt, .glance dt { color: var(--gold-text); }
+html[data-theme='light'] .tagline-text, html:not([data-theme='dark']) .p-sec .tagline-text { color: var(--gold-text) !important; }
+html[data-theme='dark'] .home form.search button { color: #04211e; }
+html[data-theme='dark'] .home form.search button:hover { color: #04211e; }
+html[data-theme='dark'] :is(form.search, form.finder) button[type='submit'], html[data-theme='dark'] :is(form.search, form.finder) button[type='submit']:hover { color: #04211e; }
+html[data-theme='light'] .consult .crest-eyebrow { color: var(--gold-text) !important; }
+/* Sticky in-page menu sits under the sticky header, not behind it. */
+nav.on-page { top: var(--header-h); }
+
+/* Header: "Talk to us", a quiet sign-in on wide screens, and the colour switch in the menu and footer. */
+.pill-link.talk { white-space: nowrap; }
+nav.mainbar a.quiet { font-size: 14px; color: var(--muted); }
+@media (max-width: 1100px) { nav.mainbar .wide-only { display: none; } }
+@media (max-width: 520px) { .pill-link.talk { padding: 9px 14px; font-size: 13px !important; } nav.mainbar .brand .wordmark { font-size: 18px; } }
+details.menu li.menu-mode { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--line); margin-top: 6px; color: var(--muted); font-size: 14px; }
+.footer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.footer-mode { display: inline-flex; align-items: center; gap: 12px; color: #b5bdca; font-size: 13px; }
+.footer-bar .account-line { margin: 0; font-size: 13px; }
+.footer-bar .account-line a { color: #d9dee5; }
+ul.memberships { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; }
+ul.memberships li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--surface); }
+.home-memberships { justify-content: center; padding-top: 18px; padding-bottom: 6px; }
+.footer-memberships { padding: 16px 0 0; }
+.footer-memberships li { background: transparent; color: #d9dee5; border-color: rgba(255, 255, 255, 0.18); }
+
+/* Buttons and tools. */
+a.button.small, .button.ghost.small { padding: 9px 16px; font-size: 14px; }
+.icon-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font: 500 14px 'Inter Variable', sans-serif; text-decoration: none; cursor: pointer; letter-spacing: 0; text-transform: none; min-height: 40px; }
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.icon-btn.heart.on { color: #c2410c; border-color: #c2410c; }
+html[data-theme='dark'] .icon-btn.heart.on { color: #fb923c; border-color: #fb923c; }
+.icon-btn.quiet { border-color: transparent; background: transparent; color: var(--link); }
+.tour-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.share-tools { display: contents; }
+.tcs-note { max-width: 70ch; border-left: 3px solid var(--gold-soft); padding-left: 12px; }
+.rating-link { color: inherit !important; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.stars { display: inline-flex; gap: 1px; color: #d97706; vertical-align: -3px; }
+html[data-theme='dark'] .stars { color: #fbbf24; }
+
+/* Tour page: at a glance, stays, documents, questions, reviews, ask about this journey. */
+dl.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; margin: 0 0 24px; }
+dl.glance dt { font: 600 11px 'Inter Variable', sans-serif; letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 4px; }
+dl.glance dd { margin: 0; color: var(--fg); }
+table.stays { width: 100%; border-collapse: collapse; }
+table.stays th, table.stays td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+table.stays thead th { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.faq details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+.faq summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.faq details p { margin: 10px 0 0; }
+.rating-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+ul.reviews { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 16px; }
+ul.reviews.cols { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+ul.reviews li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
+ul.reviews h3 { font-size: 19px; margin: 8px 0 6px; }
+.departures-table .ok { color: var(--accent); font-weight: 600; }
+.help-box { border-radius: var(--radius); }
+.help-box ul.reach-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.help-box details.ask { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.help-box details.ask summary { cursor: pointer; font-weight: 600; color: var(--link); }
+.help-box .trip-enquiry .cf-grid { grid-template-columns: 1fr; gap: 12px; }
+.trip-enquiry .cf-grid label span { display: block; font-size: 14px; margin-bottom: 4px; }
+.trip-enquiry input, .trip-enquiry select, .trip-enquiry textarea { width: 100%; }
+.trip-enquiry .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.trip-enquiry .check { display: block; font-size: 14px; }
+.trip-enquiry button.primary { margin-top: 14px; }
+.enquiry-done { background: var(--tint-ok, #ecfdf5); border-radius: 14px; padding: 16px 18px; }
+.book-bar .bar-talk { padding: 10px 16px; font-size: 14px; }
+@media (max-width: 380px) { .book-bar .bar-talk { display: none; } }
+
+/* Booking form: rooms folded into one line, the price updates by itself. */
+details.rooms-box { border-top: 1px solid var(--line); padding: 12px 0; }
+details.rooms-box > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+details.rooms-box > summary::-webkit-details-marker { display: none; }
+details.rooms-box .change { color: var(--link); text-decoration: underline; font-size: 14px; margin-left: auto; }
+details.rooms-box[open] .change { display: none; }
+p.pricing { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+.reply-promise { font-weight: 600; color: var(--ink); }
+details.gst-box { margin: 14px 0; }
+details.gst-box summary { cursor: pointer; color: var(--link); }
+fieldset.passports { margin-top: 12px; }
+.checkout .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .checkout .row2 { grid-template-columns: 1fr; } }
+.review-box .rating-pick { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 0; padding: 0; }
+
+/* Contact and plan a trip. */
+.page-head { margin: 8px 0 28px; }
+.page-head .lead { max-width: 62ch; }
+.contact-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; align-items: start; }
+@media (max-width: 860px) { .contact-grid { grid-template-columns: 1fr; } }
+ul.reach-list { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 10px; }
+ul.reach-list.big a.button { font-size: 16px; }
+.plan-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 28px; box-shadow: var(--shadow); }
+@media (max-width: 640px) { .plan-box { padding: 20px 18px; } .trip-enquiry .cf-grid { grid-template-columns: 1fr; } }
+
+/* Destination and travel-style pages. */
+.collection-hero { position: relative; min-height: 340px; display: flex; align-items: flex-end; overflow: hidden; color: #fff; background: var(--deep); }
+.collection-hero > img, .collection-hero > .collection-scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.collection-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(5, 8, 16, 0.78), rgba(5, 8, 16, 0.1) 70%); }
+.collection-inner { position: relative; z-index: 1; padding-top: 48px; padding-bottom: 36px; }
+.collection-hero h1 { color: #fff !important; font-size: clamp(40px, 6vw, 72px); margin: 6px 0 10px; }
+.collection-hero .lead { color: #eef1f6; max-width: 62ch; font-size: 18px; }
+.collection-hero .crumbs, .collection-hero .crumbs a { color: #e3e8ef; }
+.collection .region-tabs.others { margin: 28px 0; }
+.plan-cta { text-align: center; padding: 44px 16px 56px; }
+ul.places.big { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+
+/* About: the team. */
+section.team ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+section.team li { display: grid; gap: 4px; justify-items: start; }
+section.team img, section.team .initials { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; }
+section.team .initials { display: grid; place-items: center; background: var(--surface-2, #eee); color: var(--ink); font: 600 28px var(--serif); }
+section.team span { color: var(--muted); font-size: 14px; }
+.shortlist .saved, li.saved { display: grid; gap: 8px; }
+
+/* Print or save trip notes: the journey itself, no forms or site chrome. */
+@media print {
+  .tour-page .book-panel, .tour-page .tour-tools, .tour-page .gallery, .tour-page .tour-scene, .tour-page .how-book, .tour-page #reviews, .tour-page .crumbs, .tour-page .operator-line a { display: none !important; }
+  .tour-page .split { display: block; }
+  .tour-page .faq details { display: block; }
+  .tour-page .faq details > p { display: block; }
+  .tour-page h2 { break-after: avoid; }
+  .tour-page section { break-inside: avoid-page; }
+}
+.trip-enquiry .cf-grid label { font: 500 14px/1.4 'Inter Variable', sans-serif; letter-spacing: 0; text-transform: none; color: var(--fg); }
+.trip-enquiry .cf-grid input, .trip-enquiry .cf-grid select, .trip-enquiry .cf-grid textarea { border: 1px solid var(--field-border); border-radius: 12px; padding: 10px 12px; background: var(--paper); }
+.trip-enquiry .cf-grid label.check input { width: auto; }

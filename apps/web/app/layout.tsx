@@ -6,6 +6,10 @@
  * sit in the menu and footer rather than in a bar above the header.
  * History: 0.11.0 frame (DEC-21), 0.14.0 reveal and effect speed (DEC-24), 0.15.0 themes (DEC-25; site_theme retired).
  * On phones the browse links fold into a menu button that works without script. Fonts are served from this site.
+ * 0.17.0 (DEC-27): the light, dark and device switch moves from the header to the menu and the footer; the header
+ * keeps the browse links, a "Talk to us" link (WhatsApp or phone, once set) and a quiet sign-in link. The site's
+ * title, description, Open Graph defaults and search-engine permission come from the Website settings
+ * (search_indexing stays off until the public launch).
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the header beyond
  * the menu (owner, 14 Dec 2026: "Partner with us" in the menu and footer only, once those pages exist).
  */
@@ -20,13 +24,23 @@ import { ModeToggle } from '../components/ModeToggle';
 import { modeScript } from '../lib/mode';
 import { SiteFooter } from '../components/SiteFooter';
 import { currentAccount, siteSettings } from '../lib/session';
+import { publicUrl, tel, whatsapp } from '../lib/site';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'Connect369',
-  description: 'Connect369: handpicked journeys across India and the world.',
-  robots: { index: false, follow: false }, // not public until the pilot release is approved
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await siteSettings();
+  const description = site.intro || `${site.brand_name}: ${site.tagline}`;
+  return {
+    metadataBase: new URL(publicUrl()),
+    title: `${site.brand_name} · ${site.tagline || 'Journeys across India and the world'}`,
+    description,
+    applicationName: site.brand_name,
+    openGraph: { type: 'website', siteName: site.brand_name, title: site.brand_name, description, locale: 'en_IN' },
+    twitter: { card: 'summary', title: site.brand_name, description },
+    // Not public until the owner switches search_indexing on at the launch (Website settings).
+    robots: site.search_indexing ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   return {
@@ -45,20 +59,31 @@ const BROWSE = [
   { href: '/tours', label: 'Destinations' },
   { href: '/tours?category=domestic', label: 'India' },
   { href: '/tours?category=international', label: 'International' },
-  { href: '/contact', label: 'Plan a trip' },
+  { href: '/contact#plan', label: 'Plan a trip' },
 ];
 
-const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [account, site] = await Promise.all([currentAccount(), siteSettings()]);
   const browse = site.private_enabled ? [...BROWSE.slice(0, 3), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(3)] : BROWSE;
   const first = site.color_mode === 'dark' ? 'dark' : 'light';
+  const talk = site.contact_whatsapp ? whatsapp(site.contact_whatsapp, `Hello ${site.brand_name}, I would like help planning a trip.`) : site.contact_phone ? tel(site.contact_phone) : '';
+  const org = {
+    '@context': 'https://schema.org',
+    '@type': 'TravelAgency',
+    name: site.brand_name,
+    url: publicUrl(),
+    description: site.intro || undefined,
+    telephone: site.contact_phone || undefined,
+    email: site.contact_email || undefined,
+    openingHours: undefined,
+  };
   return (
     <html lang="en-IN" data-theme={first} data-mode={site.color_mode} suppressHydrationWarning>
       <head>
         {/* Before paint: the visitor's saved mode, or the site's; "system" follows the device. */}
         <script dangerouslySetInnerHTML={{ __html: modeScript(site.color_mode) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, '\\u003c') }} />
       </head>
       <body data-fx-speed={site.fx_speed}>
         <a className="skip" href="#content">
@@ -78,18 +103,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ))}
             </ul>
             <span className="spacer" />
-            {site.mode_toggle && <ModeToggle fallback={site.color_mode} />}
+            {talk && (
+              <a href={talk} className="pill-link talk" rel="noopener">
+                Talk to us
+              </a>
+            )}
             {account ? (
               <>
-                <Link href="/dashboard" className="quiet">
+                <Link href="/dashboard" className="quiet wide-only">
                   Dashboards
                 </Link>
-                <Link href="/account" className="pill-link">
+                <Link href="/account" className="quiet wide-only">
                   {account.displayName}
                 </Link>
               </>
             ) : (
-              <Link href="/sign-in" className="pill-link">
+              <Link href="/sign-in" className="quiet wide-only">
                 Sign in
               </Link>
             )}
@@ -112,11 +141,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Link href="/booking/lookup">Find your booking</Link>
                 </li>
                 <li>
+                  <Link href="/shortlist">Your shortlist</Link>
+                </li>
+                <li>
                   <Link href="/help">Help</Link>
                 </li>
                 {site.contact_phone && (
                   <li>
                     <a href={tel(site.contact_phone)}>Call {site.contact_phone}</a>
+                  </li>
+                )}
+                {site.mode_toggle && (
+                  <li className="menu-mode">
+                    <span>Appearance</span>
+                    <ModeToggle fallback={site.color_mode} />
                   </li>
                 )}
               </ul>

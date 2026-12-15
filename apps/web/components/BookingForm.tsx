@@ -7,6 +7,9 @@
  * exactly (the API's own rule) before asking for a price, "Only N seats left" from the Website's low-seat alert, the
  * date chosen in the tour's dates table (the address follows the radio, so every "Choose" applies and clears an old
  * quote), and plain words on what holding seats means.
+ * 0.17.0 (DEC-27): the price updates by itself as the traveller changes the date, travellers, rooms or extras (the
+ * API still prices every line), rooms are chosen for them and folded into one line they can open to change, and a
+ * date shows "Available" or "Only N left" instead of a seat count.
  * Must never: compute a price itself, or require an account or any programme to book.
  */
 import { useRouter } from 'next/navigation';
@@ -65,8 +68,6 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
   }
   const dep = useMemo(() => tour.departures.find((d) => d.id === departureId), [tour, departureId]);
 
-  if (tour.departures.length === 0) return <p className="empty">No departures are open for booking yet. Please check back soon.</p>;
-
   const change =
     <T,>(set: (x: T) => void) =>
     (x: T) => {
@@ -76,14 +77,28 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
     };
   const num = (s: string) => Math.max(0, Math.min(100, Math.floor(Number(s) || 0)));
 
-  async function getQuote(e: FormEvent) {
+  const fitsNow = v.nights === 0 || rooms.single + rooms.double * 2 + rooms.triple * 3 === adults;
+  const soldOutNow = dep?.availability === 'sold_out';
+  const key = JSON.stringify([departureId, adults, childrenBed, childrenNoBed, infants, rooms, addons]);
+  const asked = useRef('');
+  useEffect(() => {
+    if (!departureId || !fitsNow || soldOutNow || quote) return;
+    const id = setTimeout(async () => {
+      asked.current = key;
+      setBusy(true);
+      setError('');
+      const r = await api('POST', '/api/quotes', { departureId, adults, childrenBed, childrenNoBed, infants, rooms, addons });
+      if (asked.current !== key) return; // a newer change is being priced
+      setBusy(false);
+      if (r.ok) setQuote(r.data);
+      else setError(message(r));
+    }, 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers every input
+  }, [key, fitsNow, soldOutNow, quote]);
+
+  function getQuote(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setError('');
-    const r = await api('POST', '/api/quotes', { departureId, adults, childrenBed, childrenNoBed, infants, rooms, addons });
-    setBusy(false);
-    if (r.ok) setQuote(r.data);
-    else setError(message(r));
   }
 
   async function hold() {
@@ -93,7 +108,8 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
     const r = await api('POST', '/api/holds', { quoteId: quote.id });
     if (r.ok) {
       const t = r.data.guestToken as string | null;
-      router.push(`/booking/${r.data.booking.reference}${t ? `?t=${encodeURIComponent(t)}` : ''}`);
+      router.push(`/booking/${r.data.booking.reference}${t ? `?t=${encodeURIComponent(t)}` : ''}`, { scroll: false });
+      window.scrollTo({ top: 0 });
       return;
     }
     setBusy(false);
@@ -121,6 +137,7 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
     else setError(message(r));
   }
 
+  if (tour.departures.length === 0) return <p className="empty">No departures are open for booking yet. Please check back soon.</p>;
   const soldOut = dep?.availability === 'sold_out';
   const counter = (label: string, value: number, set: (n: number) => void, min = 0, hint?: string) => (
     <div className="counter">
@@ -141,6 +158,14 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
   );
   const fits = v.nights === 0 || rooms.single + rooms.double * 2 + rooms.triple * 3 === adults;
   const sleeps = rooms.single + rooms.double * 2 + rooms.triple * 3;
+  const roomWords = [
+    rooms.single && `${rooms.single} single`,
+    rooms.double && `${rooms.double} double`,
+    rooms.triple && `${rooms.triple} triple`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .concat(rooms.single + rooms.double + rooms.triple === 1 ? ' room' : rooms.single + rooms.double + rooms.triple > 1 ? ' rooms' : '');
 
   return (
     <div className="booking-form">
@@ -163,7 +188,9 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
                 {day(d.startDate)} – {day(d.endDate)}
                 <small>
                   {d.availability === 'available'
-                    ? `${lowSeats > 0 && d.seatsLeft <= lowSeats ? 'Only ' : ''}${d.seatsLeft} seat${d.seatsLeft === 1 ? '' : 's'} left`
+                    ? lowSeats > 0 && d.seatsLeft <= lowSeats
+                      ? `Only ${d.seatsLeft} left`
+                      : 'Available'
                     : d.availability === 'sold_out'
                       ? 'Sold out: waitlist open'
                       : 'Closed for booking'}
@@ -184,20 +211,22 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
           {v.priceInfant !== null && counter('Infants', infants, change(setInfants), 0, `under ${v.infantMaxAge + 1}`)}
         </fieldset>
         {v.nights > 0 && (
-          <fieldset className="counts">
-            <legend>
-              <span className="step-no">3</span> Rooms for adults
-            </legend>
-            {v.priceSingle !== null && counter('Single', rooms.single, (n) => change(setRooms)({ ...rooms, single: n }))}
-            {v.priceDouble !== null && counter('Double', rooms.double, (n) => change(setRooms)({ ...rooms, double: n }))}
-            {v.priceTriple !== null && counter('Triple', rooms.triple, (n) => change(setRooms)({ ...rooms, triple: n }))}
-            <p className={`full room-check${fits ? '' : ' warn'}`} role={fits ? undefined : 'alert'}>
-              {fits
-                ? `These rooms sleep all ${adults} ${adults === 1 ? 'adult' : 'adults'}.`
-                : `These rooms sleep ${sleeps} of ${adults} adults. Change the rooms so they fit exactly.`}{' '}
-              <small>Single = 1, double = 2, triple = 3 adults. Children share the adults&apos; rooms.</small>
-            </p>
-          </fieldset>
+          <details className="rooms-box" open={!fits || undefined}>
+            <summary>
+              <span className="step-no">3</span> Rooms: <strong>{roomWords || 'choose rooms'}</strong> <span className="change">Change</span>
+            </summary>
+            <fieldset className="counts">
+              <legend className="sr-only">Rooms for adults</legend>
+              {v.priceSingle !== null && counter('Single', rooms.single, (n) => change(setRooms)({ ...rooms, single: n }))}
+              {v.priceDouble !== null && counter('Double', rooms.double, (n) => change(setRooms)({ ...rooms, double: n }))}
+              {v.priceTriple !== null && counter('Triple', rooms.triple, (n) => change(setRooms)({ ...rooms, triple: n }))}
+              <p className={`full room-check${fits ? '' : ' warn'}`} role={fits ? undefined : 'alert'}>
+                {fits
+                  ? `These rooms sleep all ${adults} ${adults === 1 ? 'adult' : 'adults'}. Children share the adults' rooms.`
+                  : `These rooms sleep ${sleeps} of ${adults} adults. Change the rooms so everyone has a bed.`}
+              </p>
+            </fieldset>
+          </details>
         )}
         {v.addons.length > 0 && (
           <fieldset>
@@ -212,10 +241,10 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
             ))}
           </fieldset>
         )}
-        {!soldOut && (
-          <button type="submit" className="primary" disabled={busy || !departureId || !fits}>
-            {busy && !quote ? 'Pricing…' : 'Get price'}
-          </button>
+        {!soldOut && !quote && (
+          <p className="pricing" aria-live="polite">
+            {!fits ? 'Choose rooms that fit everyone to see your price.' : busy ? 'Working out your price…' : error ? '' : 'Your price appears here.'}
+          </p>
         )}
       </form>
       <div aria-live="polite">
@@ -247,11 +276,11 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
               </tbody>
             </table>
             <button type="button" className="primary" onClick={hold} disabled={busy}>
-              {busy ? 'Holding…' : `Hold ${quote.seats} seat${quote.seats === 1 ? '' : 's'}`}
+              {busy ? 'Holding your seats…' : `Hold ${quote.seats} seat${quote.seats === 1 ? '' : 's'} and continue`}
             </button>
             <ul className="reassure">
               <li>Holding is free. No payment is taken now.</li>
-              <li>Next you add traveller details; the tour desk then confirms.</li>
+              <li>Next you add who is travelling; then we confirm.</li>
               <li>This price is valid until {ist(quote.expiresAt)} IST.</li>
             </ul>
           </section>
@@ -259,10 +288,10 @@ export function BookingForm({ tour, initialDeparture, lowSeats = 0 }: { tour: To
         {(soldOut || waitlist) && (
           <section className="waitlist" aria-label="Waitlist">
             {waitlist === 'done' ? (
-              <p role="status">You are on the waitlist. The tour desk will contact you if seats open up.</p>
+              <p role="status">You are on the waitlist. We will contact you if seats open up.</p>
             ) : (
               <form className="form" onSubmit={joinWaitlist}>
-                <p>This departure is sold out. Join the waitlist and the tour desk will contact you if seats open up.</p>
+                <p>This departure is sold out. Join the waitlist and we will contact you if seats open up.</p>
                 <label>
                   Your name
                   <input name="name" required minLength={2} autoComplete="name" />

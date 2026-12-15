@@ -8,28 +8,58 @@
  * table, how booking works, and a help box with the tour desk (call, WhatsApp with the tour named, email). The booking
  * panel is one click away from anywhere on the page: in the section menu on wide screens, a bottom bar on phones.
  * 0.16.0 (DEC-26): traveller wording throughout, and a drawn scene as the banner while a tour has no photo.
+ * 0.17.0 (DEC-27, audit fixes): trip facts (start and end, group size, guide, meals, fitness, season), where you
+ * stay, travel documents and the TCS note for journeys abroad, questions about this tour, published reviews, ask
+ * about this journey (always, even before contact numbers are set), share and shortlist, print or save trip notes,
+ * plain availability ("Available", "Only N left"), cancellation as day ranges, and search and sharing data
+ * (title with length and price, Open Graph photo, canonical address, TouristTrip, breadcrumb and FAQ structured data).
  * Must never: show internal fields, or compute the price (the API quotes it; supplements are shown as given).
  */
 import Link from 'next/link';
 import { Scene } from '../../../components/Scene';
 import { notFound } from 'next/navigation';
-import { mediaUrl } from '@c369/contracts';
+import type { Metadata } from 'next';
+import { FITNESS_WORDS, mediaUrl, regionOf } from '@c369/contracts';
 import { BookingForm } from '../../../components/BookingForm';
-import { publicTour, siteSettings } from '../../../lib/session';
+import { PrintButton } from '../../../components/PrintButton';
+import { ShareTools } from '../../../components/ShareTools';
+import { Stars } from '../../../components/Stars';
+import { TripEnquiry } from '../../../components/TripEnquiry';
+import { publicTour, publishedReviews, siteSettings } from '../../../lib/session';
 import { day, nightsText, rupees } from '../../../lib/format';
+import { publicUrl, slugOf, tel } from '../../../lib/site';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
-  const t = await publicTour((await params).code);
-  if (!t || t === 'missing') return { title: 'Tour · Connect369' };
-  return { title: `${t.version.title} · Connect369`, description: t.version.summary || `${t.version.destination}, ${nightsText(t.version.nights)}` };
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const [t, site] = await Promise.all([publicTour((await params).code), siteSettings()]);
+  if (!t || t === 'missing') return { title: `Journey · ${site.brand_name}` };
+  const v = t.version;
+  const title = `${v.title}, ${nightsText(v.nights).toLowerCase()} from ${rupees(t.fromPrice)}`;
+  const description = v.summary || `${v.destination}: ${nightsText(v.nights)}, from ${rupees(t.fromPrice)} per person.`;
+  const url = `${publicUrl()}/tours/${t.code}`;
+  const image = v.images[0] ? `${publicUrl()}${mediaUrl(v.images[0].id)}` : undefined;
+  return {
+    title: `${title} · ${site.brand_name}`,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', url, title: v.title, description, siteName: site.brand_name, images: image ? [{ url: image, alt: v.images[0].alt }] : undefined },
+    twitter: { card: image ? 'summary_large_image' : 'summary', title: v.title, description, images: image ? [image] : undefined },
+  };
 }
 
-const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
+/** Cancellation tiers as day ranges: "30 days or more", "15 to 29 days", "Less than 15 days". */
+function tierLabel(tiers: { daysBefore: number }[], i: number): string {
+  const d = tiers[i].daysBefore;
+  const prev = i > 0 ? tiers[i - 1].daysBefore : null;
+  if (prev === null) return d === 0 ? 'Any time before departure' : `${d} days or more before departure`;
+  if (d === 0) return `Less than ${prev} days before departure`;
+  return prev - 1 === d ? `${d} days before departure` : `${d} to ${prev - 1} days before departure`;
+}
 
 export default async function Tour({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ departure?: string | string[] }> }) {
-  const [t, site] = await Promise.all([publicTour((await params).code), siteSettings()]);
+  const code = (await params).code;
+  const [t, site, reviews] = await Promise.all([publicTour(code), siteSettings(), publishedReviews(code, 6)]);
   if (t === 'missing') notFound();
   if (t === null)
     return (
@@ -44,6 +74,61 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
       </main>
     );
   const v = t.version;
+  const dt = v.details;
+  const abroad = v.category === 'international';
+  const region = regionOf(v.destination, v.category);
+  const anySupplement = t.departures.some((d) => d.supplement !== 0);
+  const facts: [string, string][] = (
+    [
+      ['Starts', dt.startPoint],
+      ['Ends', dt.endPoint],
+      ['Group size', dt.groupSize],
+      ['Your guide', dt.guide],
+      ['Meals', dt.meals],
+      ['Fitness', FITNESS_WORDS[dt.fitness]],
+      ['Best time to go', dt.bestSeason],
+    ] as [string, string][]
+  ).filter(([, x]) => !!x);
+  const documents = dt.documents || (abroad ? 'You need a passport valid for at least six months after your return date, and a visa where the country asks for one. We tell you what applies to your passport when we confirm your booking, and help with the visa where we can. Travel insurance is strongly advised.' : '');
+  const base = publicUrl();
+  const ld = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'TouristTrip',
+      name: v.title,
+      description: v.summary || undefined,
+      url: `${base}/tours/${t.code}`,
+      image: v.images.map((im) => `${base}${mediaUrl(im.id)}`),
+      touristType: v.styles.length ? v.styles : undefined,
+      itinerary: v.itinerary.length ? { '@type': 'ItemList', itemListElement: v.itinerary.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: d.title, description: d.details || undefined })) } : undefined,
+      provider: { '@type': 'TravelAgency', name: site.brand_name, url: base },
+      offers: t.departures
+        .filter((d) => d.availability !== 'closed')
+        .map((d) => ({
+          '@type': 'Offer',
+          price: (t.fromPrice + Math.max(0, d.supplement)) / 100,
+          priceCurrency: 'INR',
+          availability: d.availability === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+          validFrom: undefined,
+          availabilityStarts: d.startDate,
+          availabilityEnds: d.endDate,
+          url: `${base}/tours/${t.code}?departure=${d.id}`,
+        })),
+      aggregateRating: reviews.count > 0 && reviews.average ? { '@type': 'AggregateRating', ratingValue: reviews.average, reviewCount: reviews.count } : undefined,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${base}/` },
+        ...(region ? [{ '@type': 'ListItem', position: 2, name: region, item: `${base}/destinations/${slugOf(region)}` }] : []),
+        { '@type': 'ListItem', position: region ? 3 : 2, name: v.title, item: `${base}/tours/${t.code}` },
+      ],
+    },
+    ...(dt.faqs.length
+      ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: dt.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }]
+      : []),
+  ];
   const asked = (await searchParams).departure;
   const chosen = typeof asked === 'string' && t.departures.some((d) => d.id === asked && d.availability !== 'closed') ? asked : undefined;
   const open = t.departures.filter((d) => d.availability === 'available');
@@ -60,16 +145,20 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
   const wa = site.contact_whatsapp ? `https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello, I have a question about ${v.title} (${t.code}).`)}` : '';
   const sections = [
     v.itinerary.length > 0 && ['itin', 'Itinerary'],
+    (facts.length > 0 || dt.stays.length > 0) && ['glance', 'At a glance'],
     (v.inclusions.length > 0 || v.exclusions.length > 0) && ['incl', 'What is included'],
     ['dates', 'Dates and prices'],
     ['policy', 'Cancellation'],
+    reviews.count > 0 && ['reviews', 'Reviews'],
     ['book', 'Book'],
   ].filter((x): x is [string, string] => !!x);
   const few = (n: number) => site.low_seats_alert > 0 && n <= site.low_seats_alert;
   return (
     <main className="wide tour-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
       <nav aria-label="Breadcrumb" className="crumbs">
-        <Link href="/">Home</Link> <span aria-hidden="true">/</span> <Link href={`/tours?category=${v.category}`}>{v.category === 'domestic' ? 'India' : 'International'}</Link>{' '}
+        <Link href="/">Home</Link> <span aria-hidden="true">/</span>{' '}
+        {region ? <Link href={`/destinations/${slugOf(region)}`}>{region}</Link> : <Link href={`/tours?category=${v.category}`}>{abroad ? 'International' : 'India'}</Link>}{' '}
         <span aria-hidden="true">/</span> <span aria-current="page">{v.title}</span>
       </nav>
       <header className="tour-head">
@@ -91,6 +180,16 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
             <dt>Next departure</dt>
             <dd>{next ? `${day(next.startDate)}${few(next.seatsLeft) ? ` · only ${next.seatsLeft} left` : ''}` : 'New dates coming soon'}</dd>
           </div>
+          {reviews.count > 0 && reviews.average && (
+            <div>
+              <dt>Travellers say</dt>
+              <dd>
+                <a href="#reviews" className="rating-link">
+                  <Stars value={reviews.average} /> {reviews.average.toFixed(1)} · {reviews.count} review{reviews.count === 1 ? '' : 's'}
+                </a>
+              </dd>
+            </div>
+          )}
           {v.styles.length > 0 && (
             <div>
               <dt>Good for</dt>
@@ -113,9 +212,14 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                 A {site.brand_name} journey, hosted on the ground by <strong>{t.operator}</strong>.
               </>
             )}{' '}
-            <Link href="/how-it-works">Learn more</Link>
+            <Link href="/about#the-people-on-the-ground">About our hosts</Link>
           </p>
         )}
+        {abroad && site.tcs_note && <p className="note tcs-note">{site.tcs_note}</p>}
+        <div className="tour-tools">
+          {site.share_tools && <ShareTools code={t.code} title={v.title} price={rupees(t.fromPrice)} />}
+          <PrintButton />
+        </div>
       </header>
       {v.images.length === 0 && <Scene seed={t.code} className="tour-scene" />}
       {v.images.length > 0 && (
@@ -170,6 +274,44 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
               </ol>
             </section>
           )}
+          {(facts.length > 0 || dt.stays.length > 0) && (
+            <section aria-labelledby="glance-h" id="glance">
+              <h2 id="glance-h">At a glance</h2>
+              {facts.length > 0 && (
+                <dl className="glance">
+                  {facts.map(([k, x]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{x}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {dt.stays.length > 0 && (
+                <>
+                  <h3>Where you stay</h3>
+                  <table className="stays">
+                    <thead>
+                      <tr>
+                        <th scope="col">Nights</th>
+                        <th scope="col">Place</th>
+                        <th scope="col">Stay</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dt.stays.map((x, i) => (
+                        <tr key={i}>
+                          <td>{x.nights}</td>
+                          <th scope="row">{x.place}</th>
+                          <td>{x.hotel || 'Confirmed with your booking'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+            </section>
+          )}
           {(v.inclusions.length > 0 || v.exclusions.length > 0) && (
             <section aria-labelledby="incl-h" id="incl">
               <h2 id="incl-h">What is included</h2>
@@ -201,7 +343,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
             <h2 id="dates-h">Dates and prices</h2>
             {t.departures.length === 0 ? (
               <p>
-                New dates are coming soon. <Link href="/contact">Ask us</Link> about your dates.
+                New dates are coming soon. <a href="#ask">Ask us</a> about your dates.
               </p>
             ) : (
               <div className="table-wrap">
@@ -211,7 +353,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                     <tr>
                       <th scope="col">Dates</th>
                       <th scope="col">Availability</th>
-                      <th scope="col">Price note</th>
+                      {anySupplement && <th scope="col">Price</th>}
                       <th scope="col">
                         <span className="sr-only">Choose</span>
                       </th>
@@ -225,10 +367,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                         </th>
                         <td>
                           {d.availability === 'available' ? (
-                            <span className={few(d.seatsLeft) ? 'few' : undefined}>
-                              {few(d.seatsLeft) ? 'Only ' : ''}
-                              {d.seatsLeft} seat{d.seatsLeft === 1 ? '' : 's'} left
-                            </span>
+                            <span className={few(d.seatsLeft) ? 'few' : 'ok'}>{few(d.seatsLeft) ? `Only ${d.seatsLeft} left` : 'Available'}</span>
                           ) : d.availability === 'sold_out' ? (
                             'Sold out: join the waitlist'
                           ) : (
@@ -236,7 +375,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                           )}
                           {d.allotment === 'on_request' ? ' · on request' : ''}
                         </td>
-                        <td>{d.supplement > 0 ? `+${rupees(d.supplement)} per person` : d.supplement < 0 ? `${rupees(-d.supplement)} off per person` : 'Standard price'}</td>
+                        {anySupplement && <td>{d.supplement > 0 ? `+${rupees(d.supplement)} per person` : d.supplement < 0 ? `${rupees(-d.supplement)} off per person` : 'Usual price'}</td>}
                         <td>
                           {d.availability !== 'closed' && (
                             <Link href={`?departure=${d.id}#book`} scroll={false} aria-label={`Choose ${day(d.startDate)}`}>
@@ -271,7 +410,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                 ))}
               </tbody>
             </table>
-            <p className="note">Your total, with every line itemised, is shown before you hold seats.</p>
+            <p className="note">Your total, with every line itemised, is shown before you hold seats.{abroad && site.tcs_note ? ' TCS is added by law when you pay for a journey abroad; see the note above.' : ''}</p>
           </section>
           <section aria-labelledby="policy-h" id="policy">
             <h2 id="policy-h">Cancellation</h2>
@@ -286,10 +425,10 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                   </tr>
                 </thead>
                 <tbody>
-                  {tiers.map((c) => (
+                  {tiers.map((c, i) => (
                     <tr key={c.daysBefore}>
-                      <th scope="row">{c.daysBefore} or more days before departure</th>
-                      <td className="num">{c.refundPercent}%</td>
+                      <th scope="row">{tierLabel(tiers, i)}</th>
+                      <td className="num">{c.refundPercent === 0 ? 'No refund' : `${c.refundPercent}%`}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -300,6 +439,50 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
               The policy and price at the time you book stay with your booking. <Link href="/cancellation-refund">Cancellation and refund rules</Link>
             </p>
           </section>
+          {documents && (
+            <section aria-labelledby="docs-h" id="docs">
+              <h2 id="docs-h">{abroad ? 'Passports, visas and insurance' : 'Before you travel'}</h2>
+              {documents.split('\n').filter(Boolean).map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </section>
+          )}
+          {dt.faqs.length > 0 && (
+            <section aria-labelledby="faq-h" id="faq">
+              <h2 id="faq-h">Questions about this journey</h2>
+              <div className="faq">
+                {dt.faqs.map((f, i) => (
+                  <details key={i}>
+                    <summary>{f.q}</summary>
+                    <p>{f.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+          {reviews.count > 0 && (
+            <section aria-labelledby="reviews-h" id="reviews">
+              <h2 id="reviews-h">What travellers say</h2>
+              {reviews.average && (
+                <p className="rating-line">
+                  <Stars value={reviews.average} size={20} /> <strong>{reviews.average.toFixed(1)} out of 5</strong> from {reviews.count} traveller{reviews.count === 1 ? '' : 's'} who booked
+                  and travelled with us
+                </p>
+              )}
+              <ul className="reviews">
+                {reviews.items.map((r, i) => (
+                  <li key={i}>
+                    <Stars value={r.rating} />
+                    <h3>{r.title}</h3>
+                    <p>{r.body}</p>
+                    <p className="note">
+                      {r.displayName} · travelled {day(r.travelledOn)} · verified booking
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section aria-labelledby="how-h" className="how-book">
             <h2 id="how-h">Booking is simple</h2>
             <ol>
@@ -310,7 +493,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                 <strong>Hold your seats.</strong> Free while you add who is travelling.
               </li>
               <li>
-                <strong>We confirm.</strong> You hear from us by email or phone.
+                <strong>We confirm.</strong> {site.reply_promise || 'You hear from us by email or phone.'}
               </li>
               <li>
                 <strong>Then you pay.</strong> Nothing is charged before that.
@@ -326,19 +509,21 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
             </p>
             <BookingForm tour={t} initialDeparture={chosen} lowSeats={site.low_seats_alert} />
           </div>
-          {(site.contact_phone || wa || site.contact_email) && (
-            <div className="help-box">
-              <h2>Talk to a travel specialist</h2>
-              <p>Ask us anything about this journey, from rooms to the right season.</p>
-              <ul>
+          <div className="help-box">
+            <h2>Talk to a travel specialist</h2>
+            <p>Ask us anything about this journey, from rooms to the right season.</p>
+            {(site.contact_phone || wa || site.contact_email) && (
+              <ul className="reach-list">
                 {site.contact_phone && (
                   <li>
-                    Call <a href={tel(site.contact_phone)}>{site.contact_phone}</a>
+                    <a className="button ghost small" href={tel(site.contact_phone)}>
+                      Call {site.contact_phone}
+                    </a>
                   </li>
                 )}
                 {wa && (
                   <li>
-                    <a href={wa} rel="noopener">
+                    <a className="button ghost small" href={wa} rel="noopener">
                       Chat on WhatsApp
                     </a>
                   </li>
@@ -349,15 +534,24 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
                   </li>
                 )}
               </ul>
-              {site.office_hours && <p className="note">{site.office_hours}</p>}
-            </div>
-          )}
+            )}
+            {site.office_hours && <p className="note">{site.office_hours}</p>}
+            <details className="ask" id="ask">
+              <summary>Ask about this journey</summary>
+              <TripEnquiry service="journey_question" tourTitle={v.title} tourCode={t.code} replyPromise={site.reply_promise} />
+            </details>
+          </div>
         </aside>
       </div>
       <div className="book-bar">
         <span>
           From <strong className="price">{rupees(t.fromPrice)}</strong> <small>per person</small>
         </span>
+        {(wa || site.contact_phone) && (
+          <a className="button ghost bar-talk" href={wa || tel(site.contact_phone)} rel="noopener" aria-label={wa ? 'Chat with us on WhatsApp' : `Call us on ${site.contact_phone}`}>
+            {wa ? 'WhatsApp' : 'Call'}
+          </a>
+        )}
         <a href="#book" className="button">
           Check dates
         </a>

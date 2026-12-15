@@ -78,7 +78,7 @@ export default async function PrivateTravel() {
 
         {scope.length > 0 && (
           <section aria-labelledby="p-scope" className="p-sec">
-            <SideHead id="p-scope">{site.private_scope_title || 'Scope of arrangements'}</SideHead>
+            <SideHead id="p-scope">{site.private_scope_title || 'What we arrange'}</SideHead>
             {site.private_scope_intro && <p className="p-italic">{site.private_scope_intro}</p>}
             <div className="scope-cols">
               {[scope.slice(0, half), scope.slice(half)].map((col, c) => (
@@ -97,7 +97,7 @@ export default async function PrivateTravel() {
 
         {site.private_privacy.length > 0 && (
           <section aria-labelledby="p-privacy" className="p-sec">
-            <SideHead id="p-privacy">Privacy &amp; discretion</SideHead>
+            <SideHead id="p-privacy">Your privacy</SideHead>
             <div className="p-text p-italic">
               {site.private_privacy.map((p) => (
                 <p key={p}>{p}</p>
@@ -108,7 +108,7 @@ export default async function PrivateTravel() {
 
         {site.private_engagement.length > 0 && (
           <section aria-labelledby="p-engage" className="p-sec">
-            <SideHead id="p-engage">Private engagement</SideHead>
+            <SideHead id="p-engage">How it starts</SideHead>
             <div className="p-text p-italic">
               {site.private_engagement.map((p) => (
                 <p key={p}>{p}</p>
@@ -121,7 +121,7 @@ export default async function PrivateTravel() {
 
         <section id="consult" aria-labelledby="p-consult" className="p-sec consult">
           {site.fx_motif && <Emblem size={40} className="consult-mark" turning />}
-          <Crest as="h2" top={false} eyebrow="By private arrangement" title="Private consultation" id="p-consult" />
+          <Crest as="h2" top={false} eyebrow="No charge, no obligation" title="Start a conversation" id="p-consult" />
           <PrivateEnquiry interests={scope.map((s) => s.text)} intro={site.private_form_intro} />
         </section>
 

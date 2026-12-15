@@ -2,12 +2,13 @@
  * Staff menu shown on every staff page (0.8.0, gap review item 16): one link per staff area the person can use,
  * chosen by permission (DEC-15), so nobody sees a link that leads to an empty or refused page.
  * 0.15.0: Enquiries (private consultation requests), with the same permission as complaints.
+ * 0.17.0: Reviews (traveller reviews to publish), for people who publish tours (catalog.publish).
  * Must never: decide access. The API and the page guards decide; this only chooses which links to show.
  */
 import Link from 'next/link';
 import type { Account } from '@c369/contracts';
 
-export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'grievances' | 'enquiries' | 'website' | 'pages' | 'system';
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
 
 interface Item {
   id: StaffArea;
@@ -27,6 +28,7 @@ export const STAFF_AREAS: Item[] = [
   { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
   { id: 'grievances', label: 'Complaints', href: '/admin/grievances', show: (c) => has(c, 'cases.read') },
   { id: 'enquiries', label: 'Enquiries', href: '/admin/enquiries', show: (c) => has(c, 'cases.read') },
+  { id: 'reviews', label: 'Reviews', href: '/admin/reviews', show: (c) => has(c, 'catalog.publish') },
   { id: 'website', label: 'Website', href: '/admin/website', show: (c) => has(c, 'system.settings.configure') },
   { id: 'pages', label: 'Legal and help pages', href: '/admin/pages', show: (c) => has(c, 'site.pages.edit', 'site.pages.publish') },
   { id: 'audit', label: 'Audit log', href: '/admin/audit', show: (c) => has(c, 'audit.read') },
