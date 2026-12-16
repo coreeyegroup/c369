@@ -4,6 +4,12 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.20.0] · 2026-12-16 · Agent: Codex
+
+- Integrate the approved Wide Open homepage (DEC-30). It adds the large two-line opening, an interactive destination sequence, and the journey finder with the existing search fields. Website settings can restore the previous banner.
+- The public catalogue, booking, Member Program visibility, navigation and legal pages retain their established routes. The Faroe opening photo is packaged locally and attributed on Photo credits. Uploaded banner photos take precedence. No new migration.
+- Verification evidence is recorded in the release handover.
+
 ## [0.19.0] · 2026-12-16 · Agent: Claude
 - **The home page is built on one idea: the world, connected** (owner, 16 Dec, on 0.18.0: "its looking just like
   others ordinary design, i need some extraordinary, more meaningful, metaphor connection universe, world, globe";
