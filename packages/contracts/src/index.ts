@@ -843,6 +843,9 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 
 /** How the signature effects move (0.14.0, DEC-24). */
 export const FX_SPEEDS = ['still', 'calm', 'lively'] as const;
+/** The home banner (0.19.0, DEC-29): a living globe of your places' photographs, or full photographs that turn. */
+export const HERO_STYLES = ['globe', 'photo'] as const;
+export const HERO_STYLE_LABELS: Record<(typeof HERO_STYLES)[number], string> = { globe: 'The world, connected: a globe of your places, each in its photograph', photo: 'Full photographs that turn (the Photo library banner photos)' };
 export const FX_SPEED_LABELS: Record<(typeof FX_SPEEDS)[number], string> = { still: 'Still (drawn, not moving)', calm: 'Calm', lively: 'Lively' };
 
 /** Site colour themes (0.15.0, DEC-25): noir and gold (dark, default) or ivory and navy (light, 0.12.0 look). */
@@ -1084,6 +1087,7 @@ export const SITE_SETTING_SCHEMAS = {
   /** Home page sections in order; a section left out is hidden. */
   home_order: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
   /** Banner: rotate slowly through the banner photos (every 8 seconds, with a pause button; never with reduced motion). */
+  hero_style: z.enum(HERO_STYLES),
   hero_rotate: z.boolean(),
   /** Banner: a short muted film loop (a web address on this site, under 6 MB); empty = photographs only. Never plays with reduced motion or data saver. */
   hero_film: z.union([z.literal(''), z.string().trim().max(300).regex(/^\/[^\s]*\.(mp4|webm)$/i, 'A web address on this site ending in .mp4 or .webm')]),
@@ -1243,6 +1247,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   share_tools: true,
   site_photos: DEFAULT_SITE_PHOTOS,
   home_order: ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'private', 'specialists', 'reviews', 'closing'],
+  hero_style: 'globe',
   hero_rotate: true,
   hero_film: '',
   story_place: 'Kerala',
@@ -1351,6 +1356,7 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   share_tools: 'Share buttons and the shortlist on tours',
   site_photos: 'Photo library: banner, story, Private Travel, closing band, destinations and travel styles',
   home_order: 'Home page: sections in order (a section left out is hidden)',
+  hero_style: 'Banner: what the top of the home page shows',
   hero_rotate: 'Banner: rotate slowly through the banner photos (pause button; never with reduced motion)',
   hero_film: 'Banner: short muted film loop, a web address on this site ending .mp4 or .webm (empty = photographs only)',
   story_place: 'Featured story: destination (its journeys are listed; change it by season)',

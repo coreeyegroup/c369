@@ -17,7 +17,7 @@
  */
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
-import { WORLD_REGIONS, iconLine, mediaUrl, photoForPlace, photoForStyle, photosFor, regionOf, type HomeSection, type LineIcon as IconName, type SitePhoto, type TourPublic } from '@c369/contracts';
+import { WORLD_REGIONS, iconLine, mediaUrl, photoSource, pointOf, photoForPlace, photoForStyle, photosFor, regionOf, type HomeSection, type LineIcon as IconName, type SitePhoto, type TourPublic } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
 import { Emblem } from '../components/Emblem';
 import { LineIcon, iconFor } from '../components/LineIcon';
@@ -25,10 +25,11 @@ import { Orbits } from '../components/Orbits';
 import { Photo, TypeTile } from '../components/Photo';
 import { HeroControls } from '../components/HeroControls';
 import { ConnectedGlobe } from '../components/ConnectedGlobe';
+import { WorldGlobe, type GlobePlace } from '../components/WorldGlobe';
 import { Stars } from '../components/Stars';
 import { Universe } from '../components/Universe';
 import { publicTours, publishedReviews, siteSettings } from '../lib/session';
-import { fill, placesOf } from '../lib/places';
+import { coordsOf, fill, placesOf } from '../lib/places';
 import { nightsText, rupees } from '../lib/format';
 import { real, slugOf, teamOf, tel, whatsapp } from '../lib/site';
 
@@ -110,6 +111,25 @@ export default async function Home() {
   // The world, connected: real destinations on sale, with real counts.
   const globePoints = places.filter((p) => p.point).map((p) => ({ name: p.name, lat: p.point![0], lon: p.point![1], href: `/tours?q=${encodeURIComponent(p.name)}` }));
   const countries = new Set(places.map((p) => p.country)).size;
+  // 0.19.0 (DEC-29): the banner globe: each place on sale at its real position, in its own photograph.
+  const globeMode = site.hero_style === 'globe';
+  const worldPlaces: GlobePlace[] = places
+    .filter((p) => p.point)
+    .slice(0, 14)
+    .map((p) => {
+      const src = p.photo ? photoSource(p.photo) : null;
+      return {
+        name: p.name,
+        lat: p.point![0],
+        lon: p.point![1],
+        href: `/tours?q=${encodeURIComponent(p.name)}`,
+        img: src ? (src.kind === 'stock' ? `/photos/stock/${src.slug}-640.avif` : mediaUrl(src.id)) : null,
+        imgFallback: src?.kind === 'stock' ? `/photos/stock/${src.slug}-1024.webp` : null,
+        count: p.count,
+        from: p.from ? rupees(p.from) : null,
+        coords: coordsOf(p.point),
+      };
+    });
 
   const privatePhoto: Pick<SitePhoto, 'src' | 'alt' | 'focal'> | null = site.private_photo ? { src: site.private_photo, alt: '', focal: '50% 50%' } : (photosFor(lib, 'private')[0] ?? null);
   const closingPhoto = photosFor(lib, 'closing')[0] ?? null;
@@ -176,7 +196,10 @@ export default async function Home() {
       <section className="story-band" aria-labelledby="story-title">
         <div className="story-photo">{storyPhoto ? <Photo photo={storyPhoto} sizes="(max-width: 900px) 100vw, 60vw" /> : <TypeTile name={site.story_place} />}</div>
         <div className="story-text">
-          <p className="label">{site.story_place}</p>
+          <p className="label">
+            {site.story_place}
+            {pointOf(site.story_place) && <span className="story-coords"> · {coordsOf(pointOf(site.story_place))}</span>}
+          </p>
           <h2 id="story-title">{site.story_title}</h2>
           {site.story_text && <p className="story-lede">{site.story_text}</p>}
           {site.story_season && (
@@ -253,6 +276,7 @@ export default async function Home() {
             {site.fx_motif && <Emblem size={64} className="world-emblem" />}
             <h2 id="world-title">From India to the world</h2>
             {site.globe_line && <p className="world-line">{fill(site.globe_line, { places: places.length, countries })}</p>}
+{!globeMode && (
             <ul className="world-list" aria-label="Places with journeys on sale">
               {places.slice(0, 18).map((p) => (
                 <li key={p.name}>
@@ -260,10 +284,29 @@ export default async function Home() {
                 </li>
               ))}
             </ul>
+            )}
           </div>
-          <div className="world-globe">
-            <ConnectedGlobe points={globePoints} arcs={site.fx_arcs} speed={site.fx_globe ? site.fx_speed : 'still'} label={`A globe with ${globePoints.length} places joined to India`} />
-          </div>
+          {globeMode ? (
+            // The banner already holds the globe; here the same places read like a departures board (0.19.0).
+            <ol className="world-board" aria-label="Where our journeys go">
+              {places.slice(0, 10).map((p) => (
+                <li key={p.name}>
+                  <Link href={`/tours?q=${encodeURIComponent(p.name)}`}>
+                    <span className="wb-coords">{coordsOf(p.point) || p.region || ''}</span>
+                    <strong>{p.name.split(',')[0]}</strong>
+                    <span className="wb-count">
+                      {p.count} journey{p.count === 1 ? '' : 's'}
+                    </span>
+                    <span className="wb-from">{p.from ? `from ${rupees(p.from)}` : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="world-globe">
+              <ConnectedGlobe points={globePoints} arcs={site.fx_arcs} speed={site.fx_globe ? site.fx_speed : 'still'} label={`A globe with ${globePoints.length} places joined to India`} />
+            </div>
+          )}
         </div>
       </section>
     ),
@@ -302,6 +345,7 @@ export default async function Home() {
                   <small>
                     {p.count} {p.count === 1 ? 'journey' : 'journeys'}
                   </small>
+                  {p.point && <small className="pt-coords">{coordsOf(p.point)}</small>}
                 </span>
               </Link>
             </li>
@@ -515,30 +559,8 @@ export default async function Home() {
     </>
   );
 
-  const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i);
-  const closingAt = order.indexOf('closing');
-
-  return (
-    <main className="home home2">
-      <section className={`hero2${heroes.length ? ' has-photo' : ''}`} aria-labelledby="hero-title" data-under-header="">
-        <div className="hero2-media">
-          {heroes.map((h, i) => (
-            <figure key={`${h.src}-${i}`} className="hero2-slide" data-active={i === 0 ? '' : undefined}>
-              <Photo photo={h} priority={i === 0} sizes="100vw" />
-              {h.caption &&
-                (h.link ? (
-                  <figcaption>
-                    <Link href={h.link} tabIndex={i === 0 ? 0 : -1}>
-                      {h.caption}
-                    </Link>
-                  </figcaption>
-                ) : (
-                  <figcaption>{h.caption}</figcaption>
-                ))}
-            </figure>
-          ))}
-        </div>
-        <div className="hero2-inner wrap">
+  const heroText = (
+    <>
           {site.tagline && <p className="hero2-kicker">{site.tagline}</p>}
           <h1 id="hero-title">{site.hero_title}</h1>
           {site.intro && <p className="hero2-text">{site.intro}</p>}
@@ -579,9 +601,50 @@ export default async function Home() {
               ))}
             </p>
           )}
-        </div>
-        <HeroControls count={heroes.length} rotate={site.hero_rotate} film={site.hero_film} captions={heroes.map((h) => h.caption)} />
-      </section>
+    </>
+  );
+
+  const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i);
+  const closingAt = order.indexOf('closing');
+
+  return (
+    <main className="home home2">
+      {globeMode ? (
+        <section className="hero3" aria-labelledby="hero-title" data-under-header="">
+          <div className="hero3-sky" aria-hidden="true" />
+          <div className="hero3-globe">
+            <WorldGlobe
+              places={worldPlaces}
+              arcs={site.fx_arcs}
+              speed={site.fx_globe ? site.fx_speed : 'still'}
+              label={worldPlaces.length ? `A globe of the world with ${worldPlaces.length} places we travel to, each joined to India` : 'A globe of the world, centred on India'}
+            />
+          </div>
+          <div className="hero3-inner wrap">{heroText}</div>
+        </section>
+      ) : (
+        <section className={`hero2${heroes.length ? ' has-photo' : ''}`} aria-labelledby="hero-title" data-under-header="">
+          <div className="hero2-media">
+            {heroes.map((h, i) => (
+              <figure key={`${h.src}-${i}`} className="hero2-slide" data-active={i === 0 ? '' : undefined}>
+                <Photo photo={h} priority={i === 0} sizes="100vw" />
+                {h.caption &&
+                  (h.link ? (
+                    <figcaption>
+                      <Link href={h.link} tabIndex={i === 0 ? 0 : -1}>
+                        {h.caption}
+                      </Link>
+                    </figcaption>
+                  ) : (
+                    <figcaption>{h.caption}</figcaption>
+                  ))}
+              </figure>
+            ))}
+          </div>
+          <div className="hero2-inner wrap">{heroText}</div>
+          <HeroControls count={heroes.length} rotate={site.hero_rotate} film={site.hero_film} captions={heroes.map((h) => h.caption)} />
+        </section>
+      )}
 
       {order.map((k, i) => (
         <Fragment key={k}>
