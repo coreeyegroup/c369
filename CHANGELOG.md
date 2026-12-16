@@ -4,6 +4,31 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.19.0] · 2026-12-16 · Agent: Claude
+- **The home page is built on one idea: the world, connected** (owner, 16 Dec, on 0.18.0: "its looking just like
+  others ordinary design, i need some extraordinary, more meaningful, metaphor connection universe, world, globe";
+  DEC-29). No migration.
+  - **A living globe as the banner** (new Website setting `hero_style`, default `globe`; `photo` brings back the
+    0.18.0 photographs): the real continents drawn in points of light (Natural Earth, public domain, 45 KB of points
+    in `apps/web/public/globe/land-dots.json`), and every place with a journey on sale shown as a round window holding
+    that place's own photograph, standing at its true position and joined to India by an arc of light. The globe
+    turns from place to place on its own; a card beside the chosen window gives the place, its coordinates, how many
+    journeys go there and the lowest published price, and opens it. Visitors can drag to turn it, click a window, or
+    use previous, pause and next buttons. Reduced motion, or the "still" effect speed, stops the tour; dragging and
+    the buttons still work. Paused off screen and in background tabs; about 30 frames a second on phones.
+  - **The page reads as one journey**: a thread of gold light joins the sections, each section starts at a point on
+    it; destination tiles and the featured story carry their coordinates; "From India to the world" becomes a
+    departures board of the same places with coordinates, journeys and prices (the second globe returns with the
+    photo banner).
+  - Kept: everything in 0.18.0 (photo library, stand-ins and credits, search, phone search sheet, every section and
+    setting, light, dark and device modes, booking and all other pages). `fx_arcs` still controls the arcs.
+  - Verified: `npm run typecheck`, `npm test` (API 107, web 10 incl. new `places.test.mjs`, scripts 20),
+    `npm run build`, Playwright 36 tests on desktop and phone; in Chromium: next/previous, drag, card link and
+    reduced motion with no console errors; about 60 frames a second on a phone-sized page (15 with the CPU slowed
+    four times, software rendering). Screenshots before (0.18.0) and after, desktop and phone, light and dark.
+    Not verified: real phones and Safari, a screen-reader pass of the globe controls.
+  - Next: the owner's own photographs in Website → Photo library show up in the globe windows automatically.
+
 ## [0.18.0] · 2026-12-16 · Agent: Claude
 - **The public website becomes photographic** (owner, 16 Dec: the "Connect369 website redesign" prompt, then "now
   build - merge - push - commands"; DEC-28). Migration 0015 (additive: media can now be a site photo).

@@ -58,13 +58,15 @@ test('the menu button holds the browse links on a phone', async ({ page }, info)
   await expect(page).toHaveURL(/\/tours\?category=international$/);
 });
 
-test('0.18.0 photographs and the globe of real places; the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
+test('0.19.0 the globe of real places in the banner; the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.goto('/');
-  await expect(page.locator('.hero2 img.photo').first()).toBeVisible();
-  // The globe appears only when journeys are on sale, and then names its places for screen readers.
-  if ((await page.locator('.world-band').count()) > 0) await expect(page.locator('canvas.connected-globe')).toHaveAttribute('role', 'img');
+  // 0.19.0 (DEC-29): the banner is the globe of places by default (Website setting hero_style); photographs otherwise.
+  if ((await page.locator('.hero3').count()) > 0) {
+    await expect(page.locator('canvas.world-globe-canvas')).toHaveAttribute('role', 'img');
+    await expect(page.locator('canvas.world-globe-canvas')).toHaveAttribute('aria-label', /globe of the world/);
+  } else await expect(page.locator('.hero2 img.photo').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'The meaning of 369' })).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const faded = await page.evaluate(() => [...document.querySelectorAll('main section')].filter((s) => getComputedStyle(s).opacity !== '1').length);

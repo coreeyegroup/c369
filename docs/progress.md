@@ -3,6 +3,15 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.19.0 · the world, connected: a living globe banner (DEC-29)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Globe banner: continents, photo windows at real places, arcs from India, tour, drag, card, controls | implemented, verified locally (desktop and phone, light and dark) | screenshots in `c369-0.19.0/`, `e2e/home.spec.ts` |
+| `hero_style` setting (globe default, photo banner kept) | implemented, verified locally | typecheck, `e2e/home.spec.ts` |
+| Thread between sections, coordinates on places, departures board | implemented, verified locally | screenshots, `apps/web/lib/places.test.mjs` |
+| Real phones, Safari, screen-reader pass | not verified | |
+
 ## v0.18.0 · photographic website with a photo library (DEC-28)
 
 | Item | Status | Evidence |
