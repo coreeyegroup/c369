@@ -3,6 +3,8 @@
  * - POST /api/admin/tours/:id/media   body = the image bytes (Content-Type image/jpeg, image/png or image/webp),
  *   optional X-File-Name header (URI-encoded). Read by the raw-body middleware in app.ts, up to MEDIA_MAX_MB.
  * - GET  /api/admin/tours/:id/media   the tour's photo library.
+ * - POST /api/admin/site-media      0.18.0 (DEC-28): a photo for the site photo library (system.settings.configure).
+ * - GET  /api/admin/site-media      the site photo library's uploads.
  * - GET  /api/media/:id               the file: public once a published version shows it, otherwise catalogue staff.
  * Must never: send a stored file with a type other than the one checked at upload, or let a browser guess the type.
  */
@@ -28,6 +30,24 @@ export class MediaController {
       original = '';
     }
     return this.media.upload(p, id, req.body, original, meta(req));
+  }
+
+  @Post('admin/site-media')
+  @Can('system.settings.configure')
+  uploadSite(@Req() req: AuthedRequest, @CurrentUser() p: Principal, @Headers('x-file-name') name?: string): Promise<MediaAsset> {
+    let original = '';
+    try {
+      original = decodeURIComponent(name ?? '');
+    } catch {
+      original = '';
+    }
+    return this.media.uploadSite(p, req.body, original, meta(req));
+  }
+
+  @Get('admin/site-media')
+  @Can('system.settings.configure')
+  listSite(): Promise<MediaAsset[]> {
+    return this.media.listSite();
   }
 
   @Get('admin/tours/:id/media')

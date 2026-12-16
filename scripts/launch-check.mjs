@@ -3,6 +3,7 @@
  * Launch check (0.17.0, DEC-27): before the public launch, lists what a traveller would still see unfinished:
  * placeholder company, officer and legal texts, missing ways to reach us, reviews or search engines still off,
  * and any public page that still shows "[Placeholder]", an example.com address or staff wording ("tour desk").
+ * 0.18.0 (DEC-28): also counts stand-in photos still shown and journeys on sale that have no photograph.
  * Usage: npm run launch:check [-- https://your-site]   (default: PUBLIC_URL from .env, else http://127.0.0.1:3100)
  * Exit code 0 = ready; 1 = something to fix (each item printed with where to fix it).
  * Must never: change anything (read only), or print personal data.
@@ -10,6 +11,8 @@
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { photoReport } from './lib/photo-check.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
@@ -44,6 +47,16 @@ try {
   if (!site.team?.length) note('No team shown on About', 'Website → About page: the people who look after travellers');
   if (!site.reviews_enabled) note('Reviews are switched off', 'Website → Reviews');
   if (!site.search_indexing) note('Search engines are kept out (fine until launch day)', 'Website → Let search engines list the site');
+  let photoForPlace = null;
+  try {
+    photoForPlace = createRequire(import.meta.url)(join(root, 'packages/contracts/dist/index.js')).photoForPlace;
+  } catch {
+    // contracts not built here: count stand-ins on the fixed slots only
+  }
+  const tours = (await get('/api/tours', true)).body ?? [];
+  const photos = photoReport(site, Array.isArray(tours) ? tours : [], photoForPlace);
+  if (photos.standIns) note(`${photos.standIns} stand-in photo${photos.standIns === 1 ? ' is' : 's are'} still shown (licensed, credited; replace with your own before launch)`, 'Website → Photo library: upload your own photo and pick it for each place');
+  for (const t of photos.withoutPhoto) note(`Journey "${t}" has no photograph (shows a lettered tile)`, 'Tours → add a cover photo, or Website → Photo library: add a photo for that place');
   for (const slug of LEGAL) {
     const p = (await get(`/api/site/pages/${slug}`, true)).body;
     if (!p || p.versionNo === 0 || String(p.body ?? '').includes('[Placeholder]')) note(`Legal page "${slug}" still has the draft text (counsel to approve)`, 'Website pages → draft, then a second person publishes');

@@ -3,6 +3,22 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.18.0 · photographic website with a photo library (DEC-28)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Photo library setting, site photo upload (migration 0015), public only once shown | implemented, verified locally | `apps/api/test/site-photos.test.ts` |
+| 40 stand-in photos (CC BY 2.0, credited on `/photo-credits`) | implemented; owner to replace before launch | `packages/contracts/src/photos.ts`, `npm run launch:check` |
+| New home page (banner, feelings, story, journeys, globe of real places, destinations, private, closing), order as a setting | implemented, verified locally (desktop and phone, light and dark) | screenshots in the project folder `c369-0.18.0/`, `e2e/home.spec.ts` |
+| Header over the banner, destinations panel, phone menu and search sheets | implemented, verified locally | `e2e/home.spec.ts`, `e2e/account.spec.ts` |
+| Tour gallery and viewer; library photos on destination, style, list and private pages; lettered tile fallback | implemented, verified locally | screenshots, `e2e/storefront.spec.ts` |
+| Launch check counts stand-ins and journeys without photos | implemented, verified locally | `scripts/tests/photo-check.test.mjs` |
+| `shared_by_line`, `partner_page` switches | implemented, off; partner text needs counsel; share attribution not built | |
+| Upload resizing, per-day photos, route maps, banner film upload | designed (DEC-28 proposals), not built | |
+
+**Owner, before launch**: Website → Photo library: upload your own photos and pick them for the banner and each
+place; `npm run launch:check` lists what is left.
+
 ## v0.17.0 · website audit gaps fixed; launch items ready to switch on (DEC-27)
 
 | Item | Status | Evidence |

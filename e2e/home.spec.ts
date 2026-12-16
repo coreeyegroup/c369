@@ -2,12 +2,15 @@
  * 0.11.0 home page redesign in a real browser (DEC-21): the banner search leads to the tour list with the search kept
  * in the address (0.13.0: active filters can be removed one at a time), holiday styles filter the list, a search with no match offers a custom trip, and on a phone the
  * browse links sit behind a menu button that works with the keyboard. 0.16.0 (DEC-26): colour modes, regions, symbols.
+ * 0.18.0 (DEC-28): on a phone the banner search opens as a full-screen sheet; the globe shows real places only.
  * Must never: depend on tours another spec created (it works with any catalogue, including an empty one).
  */
 import { expect, test } from '@playwright/test';
 
-test('banner search, holiday styles and the empty search', async ({ page }) => {
+test('banner search, holiday styles and the empty search', async ({ page }, info) => {
   await page.goto('/');
+  // 0.18.0: on a phone the search opens from the "Where to?" button as a full-screen sheet.
+  if (info.project.name === 'mobile') await page.locator('details.search-sheet > summary').click();
   const search = page.getByRole('search', { name: 'Search tours' });
   await search.getByLabel('Where to').fill('zzqx-nowhere');
   await search.getByLabel('Travellers').selectOption('3');
@@ -55,13 +58,14 @@ test('the menu button holds the browse links on a phone', async ({ page }, info)
   await expect(page).toHaveURL(/\/tours\?category=international$/);
 });
 
-test('0.16.0 symbols, not text: globe and orbits show, the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
+test('0.18.0 photographs and the globe of real places; the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.goto('/');
-  await expect(page.locator('canvas.universe.globe')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.hero2 img.photo').first()).toBeVisible();
+  // The globe appears only when journeys are on sale, and then names its places for screen readers.
+  if ((await page.locator('.world-band').count()) > 0) await expect(page.locator('canvas.connected-globe')).toHaveAttribute('role', 'img');
   await expect(page.getByRole('heading', { name: 'The meaning of 369' })).toHaveCount(0);
-  await expect(page.locator('svg.orbits').first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const faded = await page.evaluate(() => [...document.querySelectorAll('main section')].filter((s) => getComputedStyle(s).opacity !== '1').length);
   expect(faded).toBe(0);
@@ -76,7 +80,8 @@ test('0.16.0 light, dark and device modes: the choice applies at once and surviv
   // Default: follow the device (dark here).
   await expect(html).toHaveAttribute('data-mode', 'system');
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  const modes = page.getByRole('group', { name: 'Colour mode' });
+  // 0.18.0: the switch sits in the header on wide screens and in the footer; both work the same.
+  const modes = page.getByRole('group', { name: 'Colour mode' }).first();
   await modes.getByRole('button', { name: 'Light mode' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(modes.getByRole('button', { name: 'Light mode' })).toHaveAttribute('aria-pressed', 'true');

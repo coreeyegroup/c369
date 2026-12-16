@@ -10,12 +10,13 @@ import { AppModule } from './app.module';
 import { Config } from './config';
 
 /**
- * Photo uploads arrive as the raw image bytes (POST …/media with an image/* Content-Type). JSON routes are untouched.
+ * Photo uploads arrive as the raw image bytes (POST …/media, and 0.18.0 POST /api/admin/site-media, with an image/*
+ * Content-Type). JSON routes are untouched.
  * One byte over the limit stops reading and answers 413, so a large upload never fills memory.
  */
 function rawImageBody(limit: number) {
   return (req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'POST' || !/^\/api\/admin\/tours\/[^/]+\/media$/.test(req.path) || !/^image\//i.test(req.header('content-type') ?? '')) return next();
+    if (req.method !== 'POST' || !/^\/api\/admin\/(tours\/[^/]+\/media|site-media)$/.test(req.path) || !/^image\//i.test(req.header('content-type') ?? '')) return next();
     const chunks: Buffer[] = [];
     let size = 0;
     let done = false;

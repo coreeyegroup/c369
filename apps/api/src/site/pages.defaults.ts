@@ -124,4 +124,17 @@ export const DEFAULT_PAGE_BODIES: Record<SitePageSlug, string> = {
     'We want everyone to be able to find and book a journey here. Every step works with a keyboard, and photos carry a description for screen readers.',
     'If something does not work for you, contact us and we will help you book.',
   ].join('\n\n'),
+  partner: [
+    LEGAL_NOTE,
+    'Some people love recommending journeys to friends, family and colleagues. Our Member Program lets them do that in the open, with published terms.',
+    '## How it works',
+    '- Joining is free. There is no entry fee, subscription, starter kit or purchase, ever.',
+    '- A Member shares journeys from this site. Anyone who opens a shared journey sees the same page and pays the same price as everyone else.',
+    '- A Member earns a published commission only on a retail sale that came through them, after the traveller has paid and the journey has been delivered.',
+    '- Nothing is earned for bringing in other Members, and nobody earns from anyone else joining.',
+    '## No promises of income',
+    'What a Member earns depends only on the journeys travellers choose to buy. We publish the commission terms; we never promise or estimate an income.',
+    '## Before you decide',
+    'Read the Direct selling disclosures and the Member terms, and ask us anything. You can leave at any time.',
+  ].join('\n\n'),
 };

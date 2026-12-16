@@ -23,6 +23,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...site.holiday_styles.map((s) => ({ url: `${base}/travel-styles/${slugOf(s)}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.6 })),
     ...(site.private_enabled ? [{ url: `${base}/private`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.6 }] : []),
     { url: `${base}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
-    ...SITE_PAGES.map((p) => ({ url: `${base}/${p.slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.3 })),
+    ...SITE_PAGES.filter((p) => p.slug !== 'partner' || site.partner_page).map((p) => ({ url: `${base}/${p.slug}`, lastModified: now, changeFrequency: 'monthly' as const, priority: 0.3 })),
   ];
 }

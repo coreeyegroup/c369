@@ -10,6 +10,11 @@
  * keeps the browse links, a "Talk to us" link (WhatsApp or phone, once set) and a quiet sign-in link. The site's
  * title, description, Open Graph defaults and search-engine permission come from the Website settings
  * (search_indexing stays off until the public launch).
+ * 0.18.0 (DEC-28): the header lies transparent over a photo banner and turns solid on scroll; Destinations opens a
+ * mega menu of world regions with small photos and the destinations on sale (hover or keyboard focus, no script);
+ * the light, dark and device switch returns to the header on wide screens; on phones the menu is a full-screen sheet
+ * with large links and WhatsApp and call buttons at the foot; "Partner with us" joins the menu only while
+ * partner_page is on.
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the header beyond
  * the menu (owner, 14 Dec 2026: "Partner with us" in the menu and footer only, once those pages exist).
  */
@@ -23,8 +28,12 @@ import { Emblem } from '../components/Emblem';
 import { ModeToggle } from '../components/ModeToggle';
 import { modeScript } from '../lib/mode';
 import { SiteFooter } from '../components/SiteFooter';
-import { currentAccount, siteSettings } from '../lib/session';
-import { publicUrl, tel, whatsapp } from '../lib/site';
+import { HeaderScroll } from '../components/HeaderScroll';
+import { Photo, TypeTile } from '../components/Photo';
+import { WORLD_REGIONS, photoForPlace } from '@c369/contracts';
+import { currentAccount, publicTours, siteSettings } from '../lib/session';
+import { placesOf } from '../lib/places';
+import { publicUrl, real, slugOf, tel, whatsapp } from '../lib/site';
 import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,18 +65,21 @@ export async function generateViewport(): Promise<Viewport> {
 
 /** The browse links, shown in the header on wide screens and in the menu on phones. */
 const BROWSE = [
-  { href: '/tours', label: 'Destinations' },
-  { href: '/tours?category=domestic', label: 'India' },
-  { href: '/tours?category=international', label: 'International' },
+  { href: '/destinations', label: 'Destinations' },
+  { href: '/tours', label: 'Journeys' },
   { href: '/contact#plan', label: 'Plan a trip' },
 ];
 
-
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [account, site] = await Promise.all([currentAccount(), siteSettings()]);
-  const browse = site.private_enabled ? [...BROWSE.slice(0, 3), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(3)] : BROWSE;
+  const [account, site, tours] = await Promise.all([currentAccount(), siteSettings(), publicTours()]);
+  const browse = site.private_enabled ? [...BROWSE.slice(0, 2), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(2)] : BROWSE;
   const first = site.color_mode === 'dark' ? 'dark' : 'light';
-  const talk = site.contact_whatsapp ? whatsapp(site.contact_whatsapp, `Hello ${site.brand_name}, I would like help planning a trip.`) : site.contact_phone ? tel(site.contact_phone) : '';
+  const waNumber = real(site.contact_whatsapp);
+  const phone = real(site.contact_phone);
+  const talk = waNumber ? whatsapp(waNumber, `Hello ${site.brand_name}, I would like help planning a trip.`) : phone ? tel(phone) : '';
+  // Mega menu: each world region with its destinations on sale (most journeys first) and a small photo.
+  const places = placesOf(tours ?? [], site);
+  const mega = WORLD_REGIONS.map((r) => ({ region: r, photo: photoForPlace(site.site_photos, r), places: places.filter((p) => p.region === r).slice(0, 5) })).filter((c) => c.places.length > 0);
   const org = {
     '@context': 'https://schema.org',
     '@type': 'TravelAgency',
@@ -96,17 +108,58 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <BrandName name={site.brand_name} />
             </Link>
             <ul className="browse">
-              {browse.map((l) => (
-                <li key={l.href}>
-                  <Link href={l.href}>{l.label}</Link>
-                </li>
-              ))}
+              {browse.map((l) =>
+                l.href === '/destinations' && mega.length > 0 ? (
+                  <li key={l.href} className="has-mega">
+                    <Link href={l.href} aria-haspopup="true">
+                      {l.label}
+                    </Link>
+                    <div className="mega-panel">
+                      <div className="mega-cols">
+                        {mega.map((c) => (
+                          <div key={c.region} className="mega-col">
+                            <Link href={`/destinations/${slugOf(c.region)}`} className="mega-region">
+                              {c.photo ? <Photo photo={c.photo} decorative sizes="160px" /> : <TypeTile name={c.region} />}
+                              <strong>{c.region}</strong>
+                            </Link>
+                            <ul>
+                              {c.places.map((p) => (
+                                <li key={p.name}>
+                                  <Link href={`/tours?q=${encodeURIComponent(p.name)}`}>{p.name.split(',')[0]}</Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                      <Link href="/destinations" className="link-arrow">
+                        All destinations
+                      </Link>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={l.href}>
+                    <Link href={l.href}>{l.label}</Link>
+                  </li>
+                ),
+              )}
             </ul>
             <span className="spacer" />
+            <Link href="/tours#finder" className="icon-link search-link" aria-label="Search journeys">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+            </Link>
             {talk && (
               <a href={talk} className="pill-link talk" rel="noopener">
                 Talk to us
               </a>
+            )}
+            {site.mode_toggle && (
+              <span className="wide-only header-mode">
+                <ModeToggle fallback={site.color_mode} />
+              </span>
             )}
             {account ? (
               <>
@@ -128,42 +181,65 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <path d="M4 7h16M4 12h16M4 17h16" />
                 </svg>
               </summary>
-              <ul>
-                {browse.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href}>{l.label}</Link>
-                  </li>
-                ))}
-                <li className="menu-account">
-                  <Link href={account ? '/account' : '/sign-in'}>{account ? account.displayName : 'Sign in'}</Link>
-                </li>
-                <li>
-                  <Link href="/booking/lookup">Find your booking</Link>
-                </li>
-                <li>
-                  <Link href="/shortlist">Your shortlist</Link>
-                </li>
-                <li>
-                  <Link href="/help">Help</Link>
-                </li>
-                {site.contact_phone && (
+              <div className="menu-sheet">
+                <ul>
+                  {browse.map((l) => (
+                    <li key={l.href} className="menu-big">
+                      <Link href={l.href}>{l.label}</Link>
+                    </li>
+                  ))}
                   <li>
-                    <a href={tel(site.contact_phone)}>Call {site.contact_phone}</a>
+                    <Link href="/tours?category=domestic">India</Link>
                   </li>
-                )}
-                {site.mode_toggle && (
-                  <li className="menu-mode">
-                    <span>Appearance</span>
-                    <ModeToggle fallback={site.color_mode} />
+                  <li>
+                    <Link href="/tours?category=international">International</Link>
                   </li>
+                  <li>
+                    <Link href="/booking/lookup">Find your booking</Link>
+                  </li>
+                  <li>
+                    <Link href="/shortlist">Your shortlist</Link>
+                  </li>
+                  <li>
+                    <Link href="/help">Help</Link>
+                  </li>
+                  {site.partner_page && (
+                    <li>
+                      <Link href="/partner">Partner with us</Link>
+                    </li>
+                  )}
+                  <li className="menu-account">
+                    <Link href={account ? '/account' : '/sign-in'}>{account ? account.displayName : 'Sign in'}</Link>
+                  </li>
+                  {site.mode_toggle && (
+                    <li className="menu-mode">
+                      <span>Appearance</span>
+                      <ModeToggle fallback={site.color_mode} />
+                    </li>
+                  )}
+                </ul>
+                {(waNumber || phone) && (
+                  <p className="menu-reach">
+                    {waNumber && (
+                      <a href={whatsapp(waNumber, `Hello ${site.brand_name}, I would like help planning a trip.`)} className="button" rel="noopener">
+                        WhatsApp us
+                      </a>
+                    )}
+                    {phone && (
+                      <a href={tel(phone)} className="button ghost">
+                        Call {phone}
+                      </a>
+                    )}
+                  </p>
                 )}
-              </ul>
+              </div>
             </details>
           </nav>
         </header>
         <div id="content">{children}</div>
         <SiteFooter site={site} signedIn={!!account} />
         {site.fx_reveal && <Reveal />}
+        <HeaderScroll />
       </body>
     </html>
   );
