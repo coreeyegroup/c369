@@ -1816,7 +1816,7 @@ footer.site .footer-memberships { max-width: 1200px; margin-left: auto; margin-r
 .hero3 .hero2-text { max-width: 470px; }
 .home2 .hero3 form.search.hero-search { max-width: 780px; background: rgba(255, 255, 255, 0.96); }
 html[data-theme='dark'] .home2 .hero3 form.search.hero-search { background: rgba(10, 14, 28, 0.82); }
-.globe-card { position: absolute; left: 0; top: 0; z-index: 2; transition: opacity 0.4s ease; will-change: transform; }
+.globe-card { position: absolute; left: 0; top: 0; z-index: 2; transition: opacity 0.4s ease, visibility 0.4s; will-change: transform; }
 .globe-card a { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; min-width: 190px; max-width: 260px; padding: 12px 16px 13px; border-radius: 14px; background: rgba(7, 11, 24, 0.78); border: 1px solid rgba(244, 206, 130, 0.38); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff !important; text-decoration: none; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4); }
 .globe-card .gc-coords { grid-column: 1; font: 500 11px/1.4 ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: 0.08em; color: #f4ce82; }
 .globe-card strong { grid-column: 1; font: 500 26px/1.1 var(--serif); color: #fff; }

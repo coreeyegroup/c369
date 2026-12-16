@@ -292,8 +292,14 @@ export function WorldGlobe({ places, speed = 'calm', arcs = true, label }: { pla
           const x = right ? s.x + r + 14 : Math.max(minX, s.x - r - 14 - cw);
           const y = Math.min(h - card.offsetHeight - 8, Math.max(8, s.y - card.offsetHeight / 2));
           card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-          card.style.opacity = s.z > 0.25 ? '1' : '0';
-        } else card.style.opacity = '0';
+          // Hidden means hidden: no clicks and no keyboard focus while the place is behind the globe.
+          const show = s.z > 0.25;
+          card.style.opacity = show ? '1' : '0';
+          card.style.visibility = show ? 'visible' : 'hidden';
+        } else {
+          card.style.opacity = '0';
+          card.style.visibility = 'hidden';
+        }
       }
     }
 
@@ -445,7 +451,7 @@ export function WorldGlobe({ places, speed = 'calm', arcs = true, label }: { pla
     <div className="world-globe-box">
       <canvas ref={canvasRef} className="world-globe-canvas" role="img" aria-label={label} />
       {f && (
-        <div ref={cardRef} className="globe-card" style={{ opacity: 0 }}>
+        <div ref={cardRef} className="globe-card" style={{ opacity: 0, visibility: 'hidden' }}>
           <Link href={f.href}>
             <span className="gc-coords">{f.coords}</span>
             <strong>{f.name.split(',')[0]}</strong>
