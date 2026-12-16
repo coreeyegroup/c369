@@ -1855,3 +1855,28 @@ html[data-theme='dark'] .home2 .hero3 form.search.hero-search { background: rgba
 .world-board .wb-from { grid-area: from; font-size: 15px; color: #fff; text-align: right; }
 .world-board a:hover, .world-board a:focus-visible { background: rgba(244, 206, 130, 0.08); }
 @media (prefers-reduced-motion: reduce) { .world-board a { transition: none; } }
+
+/* 0.21.0 (DEC-31): "Passed from person to person" and the shared-by line. */
+.passed-band { margin-top: var(--section); }
+.home2 > section.passed-band { margin-top: var(--section); }
+.passed-inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 48px; align-items: center; }
+.passed-text h2 { font: 500 clamp(34px, 4vw, 56px)/1.04 var(--serif); margin: 0 0 18px; color: var(--ink); }
+.passed-text p { font-size: 18px; line-height: 1.65; max-width: 52ch; }
+.passed-text .custom-actions { justify-content: flex-start; text-align: left; margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px; }
+.passed-art { width: 100%; height: auto; }
+.pp-link { stroke: var(--line); stroke-width: 1.2; }
+.pp-route { fill: none; stroke: #c9a35a; stroke-width: 1.6; stroke-dasharray: 5 7; opacity: 0.85; }
+.pp-ring { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.pp-head, .pp-body { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.pp-person.on .pp-ring { stroke: #c9a35a; stroke-width: 1.8; }
+.pp-person.on .pp-head, .pp-person.on .pp-body { stroke: #a77f33; }
+.pp-light { fill: #e9b85a; filter: drop-shadow(0 0 6px rgba(233, 184, 90, 0.9)); }
+html[data-theme='dark'] .pp-person.on .pp-head, html[data-theme='dark'] .pp-person.on .pp-body { stroke: #f4ce82; }
+@media (prefers-reduced-motion: reduce) { .pp-light { display: none; } }
+@media (max-width: 900px) { .passed-inner { grid-template-columns: 1fr; gap: 24px; } }
+.site-header .shared-by { margin: 0; padding: 6px 24px 8px; text-align: center; font-size: 13px; letter-spacing: 0.02em; color: inherit; opacity: 0.92; border-top: 1px solid rgba(201, 163, 90, 0.25); }
+.site-header .shared-by span { color: #c9a35a; margin-right: 6px; }
+.share-link { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 14px 0; }
+.share-link label { flex: 1 1 280px; display: grid; gap: 4px; font-size: 13px; }
+.share-link input { font: 500 15px ui-monospace, Menlo, monospace; padding: 10px 12px; }
+.share-facts { padding-left: 18px; display: grid; gap: 6px; font-size: 15px; }

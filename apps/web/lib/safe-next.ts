@@ -14,5 +14,8 @@ export function safeNext(next: string | null | undefined, fallback = '/dashboard
     return fallback;
   }
   if (url.origin !== base) return fallback;
-  return `${url.pathname}${url.search}${url.hash}`;
+  const out = `${url.pathname}${url.search}${url.hash}`;
+  // Dot segments can normalise to "//host" (e.g. "/.//evil.example"), which a browser reads as another site.
+  if (out.startsWith('//') || out.startsWith('/\\')) return fallback;
+  return out;
 }

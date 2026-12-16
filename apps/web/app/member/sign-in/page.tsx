@@ -8,7 +8,7 @@ export default function MemberSignIn() {
   return (
     <main className="narrow">
       <h1>Member sign-in</h1>
-      <p>Sign in to follow the tours you share and your earnings from verified sales.</p>
+      <p>Welcome back. Sign in to get your share link and see the journeys people booked after you shared them.</p>
       <Suspense>
         <AuthForm mode="sign-in" audience={{ label: 'Member', roles: ['member'], home: '/member' }} />
       </Suspense>

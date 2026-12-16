@@ -27,6 +27,8 @@ import { PagesController } from './site/pages.controller';
 import { PagesService } from './site/pages.service';
 import { SiteController } from './site/site.controller';
 import { SiteService } from './site/site.service';
+import { ShareController } from './catalog/share.controller';
+import { ShareService } from './catalog/share.service';
 import { HealthController } from './health/health.controller';
 import { AccessController } from './identity/access.controller';
 import { AccessGuard } from './identity/access.guard';
@@ -40,12 +42,12 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
         { provide: EMAIL_SENDER, useValue: emailSender(cfg) },
-        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService,
+        DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService, ShareService,
         { provide: APP_GUARD, useClass: AccessGuard },
       ],
     };

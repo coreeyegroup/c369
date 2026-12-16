@@ -923,7 +923,7 @@ export const TOUR_SORT_LABELS: Record<TourSort, string> = {
 
 const text = (max: number) => z.string().trim().max(max);
 /** Home page sections that can be ordered or hidden (0.18.0, DEC-28). */
-export const HOME_SECTIONS = ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'private', 'specialists', 'reviews', 'inspiration', 'closing'] as const;
+export const HOME_SECTIONS = ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'passed', 'private', 'specialists', 'reviews', 'inspiration', 'closing'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 export const HOME_SECTION_LABELS: Record<HomeSection, string> = {
   promises: 'Promise band',
@@ -932,12 +932,22 @@ export const HOME_SECTION_LABELS: Record<HomeSection, string> = {
   journeys: 'Departing soon',
   globe: 'The world, connected (globe)',
   destinations: 'Destinations mosaic',
+  passed: 'Passed from person to person (journeys shared between people)',
   private: 'Private Travel & Experiences',
   specialists: 'People who look after you (needs the team list)',
   reviews: 'What travellers say (needs published reviews)',
   inspiration: 'Inspiration: seasonal collections',
   closing: 'Closing invitation',
 };
+/** Share links (0.21.0, DEC-31): a Member's link /s/<code> is remembered in the visitor's browser, and a booking made
+ * within the window records, once and for ever, that the Member shared it. Never changes a price or creates money. */
+export const SHARE_COOKIE = 'c369_by';
+export const SHARE_CODE_RE = /^[a-z0-9]{8}$/;
+export const SHARE_RULE = 'latest-link-v1';
+export const ShareMineSchema = z.object({ code: z.string(), path: z.string(), bookings: z.number().int(), confirmed: z.number().int(), windowDays: z.number().int() });
+export type ShareMine = z.infer<typeof ShareMineSchema>;
+export const SharedBySchema = z.object({ name: z.string() });
+
 export const SITE_SETTING_SCHEMAS = {
   brand_name: text(60).min(2),
   tagline: text(160),
@@ -1052,6 +1062,8 @@ export const SITE_SETTING_SCHEMAS = {
   home_regions: z.boolean(),
   /** Home page: the older "The meaning of 369" text section (off by default: the symbols carry the idea). */
   home_meaning: z.boolean(),
+  /** Home page: "Passed from person to person" (0.21.0). On: it shows even where a saved home_order predates it. */
+  home_passed: z.boolean(),
   /** Home page: the older "Who does what on your trip" band (off by default; the same facts stay on each tour page and in the footer). */
   home_roles: z.boolean(),
   /** Home page: the older "How booking works" steps (off by default; the page itself stays in the footer). */
@@ -1103,6 +1115,7 @@ export const SITE_SETTING_SCHEMAS = {
   collections: z.array(z.string().trim().min(3).max(300)).max(8),
   /** Tour pages opened from a Member's shared link: a small factual "Shared with you by" line (off until the owner and counsel approve). */
   shared_by_line: z.boolean(),
+  share_window_days: z.number().int().min(1).max(90),
   /** "Partner with us" page and its links in the menu and footer (off until counsel approves its words). */
   partner_page: z.boolean(),
 } as const;
@@ -1216,6 +1229,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mode_toggle: true,
   home_regions: true,
   home_meaning: false,
+  home_passed: true,
   home_roles: false,
   home_how: false,
   closing_title: 'Where will the world take you next?',
@@ -1247,7 +1261,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   international_details: true,
   share_tools: true,
   site_photos: DEFAULT_SITE_PHOTOS,
-  home_order: ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'private', 'specialists', 'reviews', 'closing'],
+  home_order: ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'passed', 'private', 'specialists', 'reviews', 'closing'],
   hero_style: 'globe',
   home_wide_open: true,
   hero_rotate: true,
@@ -1263,6 +1277,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'Islands and beaches | /tours?q=Maldives | place:Maldives',
   ],
   shared_by_line: false,
+  share_window_days: 30,
   partner_page: false,
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
@@ -1342,6 +1357,7 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   mode_toggle: 'Header: let visitors switch light, dark or device mode',
   home_regions: 'Home page: browse destinations by world region',
   home_meaning: 'Home page: show the "The meaning of 369" text section',
+  home_passed: 'Home page: show "Passed from person to person" (placed after Destinations if Home order does not list it)',
   home_roles: 'Home page: show the "Who does what on your trip" band',
   home_how: 'Home page: show the "How booking works" steps',
   closing_title: 'Home page: closing invitation title (empty = hidden)',
@@ -1368,7 +1384,8 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   story_season: 'Featured story: best season (empty = hidden)',
   globe_line: 'Globe section: line under the globe ({places} and {countries} are the real counts)',
   collections: 'Inspiration: seasonal collections (one per line: Title | web address | place:Name or style:Name for the photo)',
-  shared_by_line: 'Shared links: show "Shared with you by" on tour pages opened from a Member\'s link (owner and counsel to approve)',
+  shared_by_line: 'Shared links: show "Shared with you by <first name>" under the header after someone opens a Member\'s link (owner and counsel to approve)',
+  share_window_days: 'Shared links: days a Member\'s link is remembered in the visitor\'s browser (the latest link opened counts)',
   partner_page: 'Show the "Partner with us" page and its menu and footer links (counsel to approve its words first)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });

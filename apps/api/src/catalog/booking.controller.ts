@@ -6,9 +6,9 @@
  * Consumers: the website's tour, booking and dashboard pages; the staff booking desk.
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
-import { BOOKING_STATUSES, BookingLookupSchema, BookingTokenSchema, BookingDecisionSchema, CheckoutSchema, HoldSchema, QuoteRequestSchema, WaitlistSchema, type Booking, type Notice, type Quote } from '@c369/contracts';
+import { SHARE_COOKIE, BOOKING_STATUSES, BookingLookupSchema, BookingTokenSchema, BookingDecisionSchema, CheckoutSchema, HoldSchema, QuoteRequestSchema, WaitlistSchema, type Booking, type Notice, type Quote } from '@c369/contracts';
 import { parseBody } from '../common/validate';
-import { AuthedRequest, Can, CurrentUser, Public, SignedIn } from '../identity/access.guard';
+import { AuthedRequest, Can, CurrentUser, Public, SignedIn, readCookie } from '../identity/access.guard';
 import type { Principal } from '../identity/identity.service';
 import { meta } from '../identity/auth.controller';
 import { NotifyService } from '../notify/notify.service';
@@ -32,7 +32,7 @@ export class BookingController {
   @Post('holds')
   @Public()
   hold(@Body() body: unknown, @Req() req: AuthedRequest) {
-    return this.bookings.hold(parseBody(HoldSchema, body).quoteId, req.principal);
+    return this.bookings.hold(parseBody(HoldSchema, body).quoteId, req.principal, readCookie(req, SHARE_COOKIE));
   }
 
   @Get('bookings/:ref')

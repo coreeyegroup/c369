@@ -3,6 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.21.0 · people connecting people: share links (DEC-31)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Home "Passed from person to person" section, `home_passed` switch, placed on legacy saved orders | implemented, verified locally (desktop, phone, light, dark) | screenshots in `c369-0.21.0/`, page checks |
+| Member share link `/s/<code>`, share buttons use it, Member page welcome and counts | implemented, verified locally | `apps/api/test/share-links.test.ts`, screenshots |
+| `booking_share` frozen at hold (migration 0016, append-only, `latest-link-v1`, `share_window_days`, self_share) | implemented, verified (sandbox) | `share-links.test.ts` |
+| "Shared with you by" line, Partner page | implemented, switched off; counsel to approve; privacy notice to mention the cookie | |
+| Credits from shared bookings | designed (Phase 4), not built | |
+
 ## v0.20.0 · Wide Open homepage (DEC-30)
 
 The public homepage defaults to the approved Wide Open concept. Website settings can restore the existing layout. The destination switcher sends searches through the live catalogue contract. The existing programme toggle governs the Member Program link and page. Uploaded hero photography takes precedence over the licensed editorial fallback.

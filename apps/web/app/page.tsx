@@ -28,6 +28,7 @@ import { ConnectedGlobe } from '../components/ConnectedGlobe';
 import { WorldGlobe, type GlobePlace } from '../components/WorldGlobe';
 import { Stars } from '../components/Stars';
 import { WideOpen } from '../components/WideOpen';
+import { PassedOn } from '../components/PassedOn';
 import './wide-open.css';
 import { Universe } from '../components/Universe';
 import { publicTours, publishedReviews, siteSettings } from '../lib/session';
@@ -312,6 +313,9 @@ export default async function Home() {
         </div>
       </section>
     ),
+
+    // 0.21.0 (DEC-31): journeys travel from person to person; no numbers, no earning words.
+    passed: <PassedOn partner={site.partner_page} />,
 
     destinations: site.home_regions && places.length > 0 && (
       <section className="h-section wrap" aria-labelledby="places" id="regions">
@@ -606,7 +610,13 @@ export default async function Home() {
     </>
   );
 
-  const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i);
+  const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i && (k !== 'passed' || site.home_passed));
+  // A saved order from before 0.21.0 does not list 'passed': place it after Destinations (or before the closing band).
+  if (site.home_passed && !order.includes('passed')) {
+    const after = order.indexOf('destinations');
+    const at = after >= 0 ? after + 1 : order.includes('closing') ? order.indexOf('closing') : order.length;
+    order.splice(at, 0, 'passed');
+  }
   const closingAt = order.indexOf('closing');
   const showcase = site.home_wide_open && site.home_regions && order.includes('destinations');
   const photo = heroes.find((h) => !isStandIn(h));

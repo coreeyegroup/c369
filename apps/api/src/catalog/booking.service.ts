@@ -21,6 +21,7 @@ import type { Principal } from '../identity/identity.service';
 import { inScope } from '../identity/policy';
 import { NotifyService } from '../notify/notify.service';
 import { loadSiteSettings } from '../site/site.service';
+import { ShareService } from './share.service';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
@@ -123,8 +124,9 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   /* ---------- Hold ---------- */
 
   /** Reserves seats and rooms for a quote. Returns the booking and, for a guest, a one-time access token. */
-  async hold(quoteId: string, user: Principal | undefined): Promise<{ booking: Booking; guestToken: string | null }> {
+  async hold(quoteId: string, user: Principal | undefined, shareCookie?: string): Promise<{ booking: Booking; guestToken: string | null }> {
     const s = await loadBookingSettings(this.db.pool);
+    const shareWindow = shareCookie ? (await loadSiteSettings(this.db.pool)).share_window_days : 0;
     if (!user && !s.guest_checkout) throw new ForbiddenException('Please sign in to book.');
     const q = await this.db.pool.query(
       `SELECT q.*, q.expires_at <= now() AS expired, v.cancellation, v.policy_text, v.title FROM quote q JOIN tour_version v ON v.id = q.version_id WHERE q.id = $1`,
@@ -160,6 +162,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
           JSON.stringify({ cancellation: quote.cancellation, policyText: quote.policy_text }), s.hold_minutes, token ? sha(token) : null],
       );
       await BookingService.event(c, rows[0].id, null, 'held', user?.id ?? null, 'Seats and rooms held');
+      // 0.21.0 (DEC-31): freeze which Member's link this booking followed, if any. Never touches the price.
+      if (shareCookie) await ShareService.record(c, rows[0].id, user?.id ?? null, shareCookie, shareWindow);
       return rows[0].id as string;
     });
     return { booking: await this.load(id), guestToken: token };

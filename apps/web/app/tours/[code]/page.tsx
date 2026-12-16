@@ -28,7 +28,7 @@ import { PrintButton } from '../../../components/PrintButton';
 import { ShareTools } from '../../../components/ShareTools';
 import { Stars } from '../../../components/Stars';
 import { TripEnquiry } from '../../../components/TripEnquiry';
-import { publicTour, publishedReviews, siteSettings } from '../../../lib/session';
+import { publicTour, publishedReviews, siteSettings, myShare } from '../../../lib/session';
 import { day, nightsText, rupees } from '../../../lib/format';
 import { publicUrl, slugOf, tel } from '../../../lib/site';
 
@@ -62,7 +62,7 @@ function tierLabel(tiers: { daysBefore: number }[], i: number): string {
 
 export default async function Tour({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ departure?: string | string[] }> }) {
   const code = (await params).code;
-  const [t, site, reviews] = await Promise.all([publicTour(code), siteSettings(), publishedReviews(code, 6)]);
+  const [t, site, reviews, share] = await Promise.all([publicTour(code), siteSettings(), publishedReviews(code, 6), myShare()]);
   if (t === 'missing') notFound();
   if (t === null)
     return (
@@ -230,7 +230,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
         )}
         {abroad && site.tcs_note && <p className="note tcs-note">{site.tcs_note}</p>}
         <div className="tour-tools">
-          {site.share_tools && <ShareTools code={t.code} title={v.title} price={rupees(t.fromPrice)} />}
+          {site.share_tools && <ShareTools code={t.code} title={v.title} price={rupees(t.fromPrice)} by={share?.code} />}
           <PrintButton />
         </div>
       </header>
