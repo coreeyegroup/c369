@@ -21,7 +21,7 @@ import { api, message } from './api';
 import { PhotoLibrary } from './PhotoLibrary';
 
 const LONG: SiteSettingKey[] = ['story_text', 'collections', 'home_order', 'intro', 'address', 'featured_tours', 'hidden_tours', 'registered_office', 'branch_offices', 'registration_numbers', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'custom_trip_text', 'budget_steps', 'next_steps', 'brand_meaning', 'private_overview', 'private_philosophy', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement', 'private_form_intro', 'private_disclaimer', 'memberships', 'team', 'region_photos', 'region_intros', 'style_intros', 'tcs_note', 'reply_promise'];
-const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31], low_seats_alert: [0, 50] };
+const NUMBERS: Partial<Record<SiteSettingKey, [number, number]>> = { featured_count: [0, 24], grievance_ack_hours: [1, 168], grievance_resolve_days: [1, 31], low_seats_alert: [0, 50], share_window_days: [1, 90] };
 /** Money lists typed in whole rupees, one per line, and saved in paise. */
 const RUPEE_LISTS: SiteSettingKey[] = ['budget_steps'];
 /** Lists of tour web addresses (lower case, one per line or comma) and lists of texts (one per line, case kept). */
@@ -29,7 +29,7 @@ const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
 const TEXT_LISTS: SiteSettingKey[] = ['collections', 'home_order', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps', 'brand_meaning', 'private_overview', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement', 'memberships', 'team', 'region_photos', 'region_intros', 'style_intros'];
 /** Lists whose lines may start with an icon name ("lock | Discretion"). */
 const ICON_LISTS: SiteSettingKey[] = ['trust_points', 'private_values', 'private_capabilities'];
-const BOOLEANS: SiteSettingKey[] = ['home_wide_open', 'hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
+const BOOLEANS: SiteSettingKey[] = ['home_wide_open', 'hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_passed', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {

@@ -34,6 +34,9 @@ import {
   ReviewStaffSchema,
   ReviewSummarySchema,
   type ReviewSummary,
+  ShareMineSchema,
+  SharedBySchema,
+  type ShareMine,
 } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
@@ -194,3 +197,11 @@ const NO_REVIEWS: ReviewSummary = { count: 0, average: null, items: [] };
 export const publishedReviews = async (code?: string, limit = 20): Promise<ReviewSummary> =>
   (await getJson(`/api/reviews?limit=${limit}${code ? `&tour=${encodeURIComponent(code)}` : ''}`, (x) => ReviewSummarySchema.parse(x))) ?? NO_REVIEWS;
 export const adminReviews = (status?: string) => getJson(`/api/admin/reviews${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => ReviewStaffSchema.array().parse(x));
+
+/** 0.21.0 (DEC-31): a Member's own share link and counts (null when not a Member or signed out). */
+export const myShare = () => getJson('/api/me/share', (x) => ShareMineSchema.parse(x) as ShareMine);
+/** The first name behind the Member link this visitor opened, or '' (the API applies the window). */
+export async function sharedByName(): Promise<string> {
+  const r = await getJson('/api/share/by', (x) => SharedBySchema.parse(x));
+  return r?.name ?? '';
+}

@@ -4,6 +4,29 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.21.0] · 2026-12-16 · Agent: Claude
+- **People connecting people** (owner, 16 Dec: "change it rebuild - merge - push - commands, check what is good n
+  fits in current c369.coreeye.in", then "Ok proceed"; DEC-31). Migration 0016 (additive: two new append-only tables).
+  - **Kept from the live site**: the Wide Open opening (0.20.0), the globe, photos, search, every section and the
+    owner's saved home order and switches. Checked against c369.coreeye.in settings on 16 Dec.
+  - **Home: "Passed from person to person"**: people joined by lines with a point of light passing from one to the
+    next, and plain words: share a journey, the people you share with see the same price, get the same care and never
+    sign up for anything. New switch `home_passed` (default on); it is placed after Destinations even where a saved
+    Home order predates it (the live site's does), and can be moved or switched off in Website settings.
+  - **Share links finished**: each Member gets one link (`/s/<code>`); share buttons on a journey use it while the
+    Member is signed in. A booking held within `share_window_days` (new setting, default 30) of opening a link records
+    that Member once, in the hold's transaction (`booking_share`, append-only, rule `latest-link-v1`). Own-link
+    bookings are kept as `self_share` and never count. Prices and bookings never change; nothing creates money.
+  - **Member page welcome**: "Share journeys you believe in", the link with a Copy button, the rules in four lines,
+    and counts of bookings that followed the link. Sign-in page text welcomes Members back.
+  - **"Shared with you by <first name>"** under the header works now but stays off (`shared_by_line`), as does the
+    Partner page, until counsel approves. Counsel also: the privacy notice must mention the `c369_by` cookie.
+  - Verified: `npm run typecheck`, `npm test` (API 114 incl. new `share-links.test.ts` 7, web 10, scripts 20),
+    `npm run build`, Playwright 38 passed (2 phone-only skips); locally: link creation, redirect and cookie
+    (HttpOnly, Lax), shared-by line off and on, legacy home order shows the section, switch hides it. Screenshots
+    in the project folder `c369-0.21.0/`. Not verified: real phones and Safari, the cookie behind the live proxy.
+  - Next: Phase 4 credits read `booking_share`; counsel review of the three switched-off items.
+
 ## [0.20.0] · 2026-12-16 · Agent: Codex
 
 - Integrate the approved Wide Open homepage (DEC-30). It adds the large two-line opening, an interactive destination sequence, and the journey finder with the existing search fields. Website settings can restore the previous banner.

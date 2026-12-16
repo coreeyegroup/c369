@@ -31,7 +31,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { HeaderScroll } from '../components/HeaderScroll';
 import { Photo, TypeTile } from '../components/Photo';
 import { WORLD_REGIONS, photoForPlace } from '@c369/contracts';
-import { currentAccount, publicTours, siteSettings } from '../lib/session';
+import { currentAccount, publicTours, sharedByName, siteSettings } from '../lib/session';
 import { placesOf } from '../lib/places';
 import { publicUrl, real, slugOf, tel, whatsapp } from '../lib/site';
 import './globals.css';
@@ -72,6 +72,8 @@ const BROWSE = [
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [account, site, tours] = await Promise.all([currentAccount(), siteSettings(), publicTours()]);
+  // 0.21.0 (DEC-31): who shared this visit, only while the switch is on (counsel to approve the line first).
+  const sharedBy = site.shared_by_line ? await sharedByName() : '';
   const browse = site.private_enabled ? [...BROWSE.slice(0, 2), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(2)] : BROWSE;
   const first = site.color_mode === 'dark' ? 'dark' : 'light';
   const waNumber = real(site.contact_whatsapp);
@@ -235,6 +237,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </details>
           </nav>
+          {sharedBy && (
+            <p className="shared-by" data-testid="shared-by">
+              <span aria-hidden="true">✦</span> Shared with you by {sharedBy}. Same prices, same care.
+            </p>
+          )}
         </header>
         <div id="content">{children}</div>
         <SiteFooter site={site} signedIn={!!account} />

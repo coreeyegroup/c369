@@ -1,6 +1,6 @@
 {
   "name": "c369",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
   "description": "Connect369 platform: web storefront and workspaces, business API, PostgreSQL.",
   "license": "UNLICENSED",
