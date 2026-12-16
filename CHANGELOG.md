@@ -25,6 +25,9 @@ Rules: `AGENTS.md`.
     `npm run build`, Playwright 38 passed (2 phone-only skips); locally: link creation, redirect and cookie
     (HttpOnly, Lax), shared-by line off and on, legacy home order shows the section, switch hides it. Screenshots
     in the project folder `c369-0.21.0/`. Not verified: real phones and Safari, the cookie behind the live proxy.
+  - Security fix (review on this release): `safeNext` refused "//host" but a path such as "/.//evil.example"
+    normalised to "//evil.example", an open redirect through `/s/<code>?to=` and the sign-in return path. Now
+    refused, and the share route also checks the final origin; covered in `apps/web/lib/safe-next.test.mjs`.
   - Next: Phase 4 credits read `booking_share`; counsel review of the three switched-off items.
 
 ## [0.20.0] · 2026-12-16 · Agent: Codex

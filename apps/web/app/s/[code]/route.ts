@@ -14,8 +14,9 @@ const MAX_AGE_DAYS = 90; // the cookie lives up to the longest window the settin
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const to = safeNext(req.nextUrl.searchParams.get('to'), '/');
-  const res = NextResponse.redirect(new URL(to, req.nextUrl.origin), 302);
+  let target = new URL(safeNext(req.nextUrl.searchParams.get('to'), '/'), req.nextUrl.origin);
+  if (target.origin !== req.nextUrl.origin) target = new URL('/', req.nextUrl.origin); // belt and braces: same site only
+  const res = NextResponse.redirect(target, 302);
   const c = code.toLowerCase();
   if (SHARE_CODE_RE.test(c)) {
     const secure = req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https';
