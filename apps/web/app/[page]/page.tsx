@@ -31,6 +31,8 @@ export default async function SitePage({ params }: { params: Promise<{ page: str
   const { page } = await params;
   if (!isSitePageSlug(page)) notFound();
   const [p, site] = await Promise.all([sitePage(page), siteSettings()]);
+  // 0.18.0 (DEC-28): "Partner with us" is public only once the owner switches it on (counsel approves its words first).
+  if (page === 'partner' && !site.partner_page) notFound();
   if (!p) {
     return (
       <main className="narrow">

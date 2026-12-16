@@ -24,11 +24,15 @@ function totp(secret: string, offset = 0): string {
 test('the website opens without signing in; sign-in links are optional', async ({ page }, info) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
+  // 0.18.0: on phones the banner search opens from a "Where to?" button.
+  if (info.project.name === 'mobile') await expect(page.locator('details.search-sheet > summary')).toBeVisible();
+  else await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
   const main = page.getByRole('navigation', { name: 'Main' });
   // 0.16.0: on phones the sign-in link sits in the menu, beside the browse links.
   if (info.project.name === 'mobile') await main.locator('details.menu summary').click();
   await expect(main.getByRole('link', { name: 'Sign in' }).locator('visible=true').first()).toBeVisible();
+  // 0.18.0: the phone menu is a full-screen sheet; close it before reaching the footer.
+  if (info.project.name === 'mobile') await main.locator('details.menu summary').click();
   // 0.17.0 (DEC-27): one quiet account link in the footer; Member and staff sign-in live on the sign-in page.
   await page.getByRole('contentinfo').getByRole('link', { name: 'Sign in to your account' }).click();
   await expect(page.getByRole('link', { name: 'Member sign-in' })).toBeVisible();

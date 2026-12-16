@@ -1,11 +1,12 @@
 /**
  * All destinations (0.17.0, DEC-27): the world regions with journeys on sale, each opening its own page.
+ * 0.18.0 (DEC-28): photo tiles from the site photo library; a region without a photo shows a typographic tile.
  * Must never: list a region with nothing on sale as if it had journeys (it shows "Made to order").
  */
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { WORLD_REGIONS, mediaUrl, regionOf } from '@c369/contracts';
-import { Scene } from '../../components/Scene';
+import { WORLD_REGIONS, photoForPlace, regionOf } from '@c369/contracts';
+import { Photo, TypeTile } from '../../components/Photo';
 import { publicTours, siteSettings } from '../../lib/session';
 import { pick, slugOf } from '../../lib/site';
 
@@ -25,22 +26,18 @@ export default async function Destinations() {
         <h1>Where in the world?</h1>
         <p className="lead">Choose a part of the world to see its journeys, or <Link href="/tours">browse every journey</Link>.</p>
       </header>
-      <ul className="places big">
+      <ul className="bento regions">
         {WORLD_REGIONS.map((r) => {
           const n = count(r);
-          const photo = pick(site.region_photos, r);
+          const legacy = pick(site.region_photos, r);
+          const photo = /^[0-9a-f-]{36}$/i.test(legacy) ? { src: legacy.toLowerCase(), alt: '', focal: '50% 50%' } : photoForPlace(site.site_photos, r);
           return (
             <li key={r}>
-              <Link href={`/destinations/${slugOf(r)}`}>
-                {/^[0-9a-f-]{36}$/i.test(photo) ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-                  <img src={mediaUrl(photo)} alt="" loading="lazy" decoding="async" />
-                ) : (
-                  <Scene seed={r} />
-                )}
-                <span>
+              <Link href={`/destinations/${slugOf(r)}`} className="photo-tile">
+                {photo ? <Photo photo={photo} decorative sizes="(max-width: 640px) 50vw, 33vw" /> : <TypeTile name={r} />}
+                <span className="pt-text">
                   <strong>{r}</strong>
-                  {n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'Made to order'}
+                  <small>{n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'Made to order'}</small>
                 </span>
               </Link>
             </li>

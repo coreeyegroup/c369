@@ -1,28 +1,36 @@
 /**
- * Home page. 0.16.0 (DEC-26) traveller-first redesign, in order: a night-sky banner with the turning globe and one
- * search; four promises; browse by world region (destinations drawn from the tours on sale); journeys departing soon;
- * ways to travel, led by Private Travel with the 369 orbits; and a closing invitation to plan a trip. The 369 idea is
- * carried by shapes (emblem, globe arcs, orbits), not by text. The older sections (the meaning of 369, who does what,
- * how booking works) stay available as Website settings, off by default. Every text is a Website setting with a
- * standard default; an emptied list hides its section.
- * History: 0.11.0 (DEC-21), 0.12.0 (DEC-22), 0.14.0 effects (DEC-24), 0.15.0 private travel (DEC-25).
- * 0.17.0 (DEC-27): region tabs and holiday styles open their own destination and travel-style pages; memberships
- * and approvals as a strip under the promises, and published reviews from travellers who booked, once there are any.
+ * Home page. 0.18.0 (DEC-28) photographic redesign, phone first. The owner's verdict on 0.17.0 was "very very poor
+ * visually"; the cause was drawn scenes where photographs belong and one repeated rhythm. Now, in the order of the
+ * Website setting home_order (a section left out is hidden): a full-bleed banner of rotating photographs with one
+ * search (a single "Where to?" sheet on phones); a bold promise band; travel by feeling (style photo mosaic, a swipe
+ * row on phones); a featured destination story; journeys departing soon; the world, connected (a globe whose points
+ * are the destinations on sale); a destinations mosaic; Private Travel on a dark full-bleed photograph; the people who
+ * look after you (once real people are listed); what travellers say (only published reviews); seasonal collections
+ * (off by default); and a full-bleed closing invitation.
+ * Photos come from the site photo library (Website settings); a place or style without one shows a typographic tile.
+ * History: 0.11.0 (DEC-21), 0.12.0 (DEC-22), 0.14.0 effects (DEC-24), 0.15.0 private travel (DEC-25), 0.16.0 (DEC-26),
+ * 0.17.0 regions, memberships and reviews (DEC-27). The older meaning, roles and how-it-works sections stay behind
+ * their switches.
  * Must never: imply that buying a tour is linked to joining, recruiting or earning (customers buy without joining),
- * show reviews, ratings or numbers that are not real, or link to the Member Program (menu and footer only).
+ * show reviews, ratings or numbers that are not real, link to the Member Program (menu and footer only), or show a
+ * sentence written to staff.
  */
 import Link from 'next/link';
-import { WORLD_REGIONS, iconLine, mediaUrl, regionOf, type LineIcon as IconName, type SiteSettings, type TourPublic } from '@c369/contracts';
+import { Fragment, type ReactNode } from 'react';
+import { WORLD_REGIONS, iconLine, mediaUrl, photoForPlace, photoForStyle, photosFor, regionOf, type HomeSection, type LineIcon as IconName, type SitePhoto, type TourPublic } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
 import { Emblem } from '../components/Emblem';
-import { Universe } from '../components/Universe';
 import { LineIcon, iconFor } from '../components/LineIcon';
-import { Arcs } from '../components/Ornament';
 import { Orbits } from '../components/Orbits';
-import { Scene } from '../components/Scene';
+import { Photo, TypeTile } from '../components/Photo';
+import { HeroControls } from '../components/HeroControls';
+import { ConnectedGlobe } from '../components/ConnectedGlobe';
 import { Stars } from '../components/Stars';
+import { Universe } from '../components/Universe';
 import { publicTours, publishedReviews, siteSettings } from '../lib/session';
-import { slugOf } from '../lib/site';
+import { fill, placesOf } from '../lib/places';
+import { nightsText, rupees } from '../lib/format';
+import { real, slugOf, teamOf, tel, whatsapp } from '../lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,380 +43,553 @@ function months(): { value: string; label: string }[] {
   });
 }
 
-/** Destinations with their tour count, region and the first cover photo found, most tours first. */
-function destinations(tours: TourPublic[]) {
-  const by = new Map<string, { name: string; count: number; region: string | null; photo: { id: string; alt: string } | null }>();
-  for (const t of tours) {
-    const name = t.version.destination.trim();
-    const d = by.get(name.toLowerCase()) ?? { name, count: 0, region: regionOf(name, t.version.category), photo: null };
-    d.count += 1;
-    d.photo ??= t.version.images[0] ?? null;
-    by.set(name.toLowerCase(), d);
-  }
-  return [...by.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-}
-
-/** The banner photo: the chosen tour's cover, else the first featured tour that has a photo. */
-function heroPhoto(site: SiteSettings, tours: TourPublic[], featured: TourPublic[]) {
-  const chosen = site.hero_tour ? tours.find((t) => t.code === site.hero_tour) : undefined;
-  return (chosen ?? featured.find((t) => t.version.images.length) ?? tours.find((t) => t.version.images.length))?.version.images[0] ?? null;
-}
-
 const point = (line: string) => {
   const [title, ...rest] = line.split('|');
   return { title: title.trim(), text: rest.join('|').trim() };
 };
-/** Icons for the reasons to book when a line names none: checked, prices, one desk, terms, then any. */
-const TRUST_ICONS: IconName[] = ['shield', 'scales', 'bell', 'layers', 'compass', 'key'];
+/** Icons for the promises when a line names none. */
+const TRUST_ICONS: IconName[] = ['compass', 'scales', 'bell', 'shield', 'key', 'leaf'];
+
+function SearchFields({ places, idp }: { places: string[]; idp: string }) {
+  return (
+    <>
+      <label className="where">
+        <span>Where to</span>
+        <input id={`${idp}-q`} name="q" type="search" placeholder={places.length ? `${places.slice(0, 3).join(', ')}…` : 'A country, a city, a dream'} autoComplete="off" />
+      </label>
+      <label>
+        <span>When</span>
+        <select name="month" defaultValue="">
+          <option value="">Any month</option>
+          {months().map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>Travellers</span>
+        <select name="travellers" defaultValue="2">
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n} {n === 1 ? 'traveller' : 'travellers'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit">Find journeys</button>
+    </>
+  );
+}
 
 export default async function Home() {
   const [site, tours, reviews] = await Promise.all([siteSettings(), publicTours(), publishedReviews(undefined, 3)]);
   const list = tours ?? [];
-  const featured = pickFeatured(list, site.featured_tours, site.featured_count);
-  const hero = heroPhoto(site, list, featured);
-  const places = destinations(list);
+  const lib = site.site_photos;
+  const featured = pickFeatured(list, site.featured_tours, site.featured_count, lib);
+  const places = placesOf(list, site);
+  const placeNames = places.map((p) => p.name.split(',')[0]);
   const regions = WORLD_REGIONS.map((r) => ({ name: r, count: list.filter((t) => regionOf(t.version.destination, t.version.category) === r).length })).filter((r) => r.count > 0);
   const styleCount = (s: string) => list.filter((t) => t.version.styles.includes(s)).length;
-  const wa = site.contact_whatsapp ? `https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}` : '';
-  const privateTile = site.private_enabled && site.private_home;
-  return (
-    <main className="home">
-      <section className={`hero${hero ? ' has-photo' : ''}`} aria-labelledby="hero-title">
-        {hero && (
-          // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-          <img className="hero-photo" src={mediaUrl(hero.id)} alt="" fetchPriority="high" decoding="async" />
-        )}
-        <span className="sky" aria-hidden="true" />
-        {site.fx_globe && <Universe mode="globe" layout="side" speed={site.fx_speed} className="hero-universe" />}
-        {site.fx_arcs && <Arcs className="hero-arcs" />}
-        <div className="hero-inner wrap">
-          {site.tagline && (
-            <p className="eyebrow">
-              <span aria-hidden="true" className="eyebrow-rule" />
-              {site.tagline}
-            </p>
-          )}
-          <h1 id="hero-title">{site.hero_title}</h1>
-          {site.intro && <p className="hero-text">{site.intro}</p>}
-          <form className="search" action="/tours" method="get" role="search" aria-label="Search tours">
-            <label className="where">
-              <span>Where to</span>
-              <input name="q" type="search" placeholder={places.length ? `${places.slice(0, 3).map((p) => p.name.split(',')[0]).join(', ')}…` : 'A country, a city, a dream'} autoComplete="off" />
-            </label>
-            <label>
-              <span>When</span>
-              <select name="month" defaultValue="">
-                <option value="">Any month</option>
-                {months().map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Travellers</span>
-              <select name="travellers" defaultValue="2">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n} {n === 1 ? 'traveller' : 'travellers'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit">Find journeys</button>
-          </form>
-          {places.length > 1 && (
-            <p className="popular">
-              <span>Loved right now</span>
-              {places.slice(0, 5).map((p) => (
-                <Link key={p.name} href={`/tours?q=${encodeURIComponent(p.name)}`}>
-                  {p.name.split(',')[0]}
-                </Link>
-              ))}
-            </p>
-          )}
-        </div>
-      </section>
+  const wa = real(site.contact_whatsapp) ? whatsapp(site.contact_whatsapp, `Hello ${site.brand_name}, I would like help planning a trip.`) : '';
 
-      {site.trust_points.length > 0 && (
-        <section className="trust" aria-label="Why travel with us">
-          <ul className="wrap">
-            {site.trust_points.map((line, i) => {
-              const { icon, text } = iconLine(line);
-              const p = point(text);
-              return (
-                <li key={p.title}>
-                  <LineIcon name={icon ?? TRUST_ICONS[i] ?? iconFor(null, i)} size={26} />
-                  <span>
-                    <strong>{p.title}</strong>
-                    {p.text && <span>{p.text}</span>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+  // Banner: the library's banner photos; else a tour cover chosen in settings (0.11.0) or the first featured photo.
+  let heroes: SitePhoto[] = photosFor(lib, 'hero').slice(0, 5);
+  if (!heroes.length) {
+    const chosen = site.hero_tour ? list.find((t) => t.code === site.hero_tour) : undefined;
+    const img = (chosen ?? featured.find((t) => t.version.images.length))?.version.images[0];
+    if (img) heroes = [{ slot: 'hero', src: img.id, alt: img.alt, focal: '50% 50%', credit: '', licence: '', caption: '', link: '' }];
+  }
 
-      {site.memberships.length > 0 && (
-        <ul className="memberships home-memberships wrap" aria-label="Memberships and approvals">
-          {site.memberships.map((m) => (
-            <li key={m}>{m}</li>
-          ))}
+  // Featured destination story: its photo, and up to three journeys there.
+  const storyPhoto = photosFor(lib, 'story')[0] ?? (site.story_place ? photoForPlace(lib, site.story_place) : null);
+  const storyKey = site.story_place.trim().toLowerCase();
+  const storyTours = storyKey ? list.filter((t) => `${t.version.destination} ${t.version.title}`.toLowerCase().includes(storyKey)).slice(0, 3) : [];
+
+  // The world, connected: real destinations on sale, with real counts.
+  const globePoints = places.filter((p) => p.point).map((p) => ({ name: p.name, lat: p.point![0], lon: p.point![1], href: `/tours?q=${encodeURIComponent(p.name)}` }));
+  const countries = new Set(places.map((p) => p.country)).size;
+
+  const privatePhoto: Pick<SitePhoto, 'src' | 'alt' | 'focal'> | null = site.private_photo ? { src: site.private_photo, alt: '', focal: '50% 50%' } : (photosFor(lib, 'private')[0] ?? null);
+  const closingPhoto = photosFor(lib, 'closing')[0] ?? null;
+  const team = teamOf(site.team).map((m, i) => ({ ...m, extra: site.team[i].split('|').slice(3).map((x) => x.trim()).filter(Boolean) }));
+  const collections = site.collections
+    .map((l) => l.split('|').map((x) => x.trim()))
+    .filter(([title, href]) => title && href?.startsWith('/'))
+    .map(([title, href, ph = '']) => ({ title, href, photo: ph.startsWith('style:') ? photoForStyle(lib, ph.slice(6)) : photoForPlace(lib, ph.replace(/^place:/, '')) }));
+
+  const sections: Record<HomeSection, ReactNode> = {
+    promises: site.trust_points.length > 0 && (
+      <section className="promise-band" aria-label="Our promises">
+        {site.fx_field && <Universe mode="field" speed={site.fx_speed} className="band-universe" />}
+        <ul className="wrap">
+          {site.trust_points.map((line, i) => {
+            const { icon, text } = iconLine(line);
+            const p = point(text);
+            return (
+              <li key={p.title}>
+                <LineIcon name={icon ?? TRUST_ICONS[i] ?? iconFor(null, i)} size={34} />
+                <strong>{p.title}</strong>
+                {p.text && <span>{p.text}</span>}
+              </li>
+            );
+          })}
         </ul>
-      )}
+        {site.memberships.length > 0 && (
+          <ul className="memberships wrap" aria-label="Memberships and approvals">
+            {site.memberships.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+    ),
 
-      <div className="wrap">
-        {site.home_regions && places.length > 0 && (
-          <section aria-labelledby="places" id="regions">
-            <div className="section-head left">
-              <p className="label">Destinations</p>
-              <h2 id="places">Where in the world?</h2>
-            </div>
-            {regions.length > 1 && (
-              <nav className="region-tabs" aria-label="Browse by region">
-                <Link href="/destinations" className="on">
-                  All
+    feelings: site.holiday_styles.length > 0 && (
+      <section className="h-section wrap" aria-labelledby="feel-title" id="styles">
+        <header className="h-head">
+          <h2 id="feel-title">Travel by feeling</h2>
+          <p>Start with the kind of journey you want. We will find the place.</p>
+        </header>
+        <ul className="feel-grid swipe" aria-label="Travel styles">
+          {site.holiday_styles.map((s, i) => {
+            const n = styleCount(s);
+            const ph = photoForStyle(lib, s);
+            return (
+              <li key={s} className={i === 0 ? 'big' : undefined}>
+                <Link href={`/travel-styles/${slugOf(s)}`} className="photo-tile">
+                  {ph ? <Photo photo={ph} decorative sizes={i === 0 ? '(max-width: 640px) 75vw, 50vw' : '(max-width: 640px) 60vw, 25vw'} /> : <TypeTile name={s} />}
+                  <span className="pt-text">
+                    <strong>{s}</strong>
+                    <small>{n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'Made to order'}</small>
+                  </span>
                 </Link>
-                {regions.map((r) => (
-                  <Link key={r.name} href={`/destinations/${slugOf(r.name)}`}>
-                    {r.name} <small>{r.count}</small>
-                  </Link>
-                ))}
-              </nav>
-            )}
-            <ul className="places">
-              {places.slice(0, 8).map((p) => (
-                <li key={p.name}>
-                  <Link href={`/tours?q=${encodeURIComponent(p.name)}`}>
-                    {p.photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-                      <img src={mediaUrl(p.photo.id)} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <Scene seed={p.name} />
-                    )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ),
+
+    story: site.story_place && site.story_title && (
+      <section className="story-band" aria-labelledby="story-title">
+        <div className="story-photo">{storyPhoto ? <Photo photo={storyPhoto} sizes="(max-width: 900px) 100vw, 60vw" /> : <TypeTile name={site.story_place} />}</div>
+        <div className="story-text">
+          <p className="label">{site.story_place}</p>
+          <h2 id="story-title">{site.story_title}</h2>
+          {site.story_text && <p className="story-lede">{site.story_text}</p>}
+          {site.story_season && (
+            <p className="story-season">
+              <LineIcon name="leaf" size={18} /> {site.story_season}
+            </p>
+          )}
+          {storyTours.length > 0 ? (
+            <ul className="story-trips">
+              {storyTours.map((t) => (
+                <li key={t.code}>
+                  <Link href={`/tours/${t.code}`}>
+                    <strong>{t.version.title}</strong>
                     <span>
-                      {p.region && <small>{p.region}</small>}
-                      <strong>{p.name.split(',')[0]}</strong>
-                      {p.count} {p.count === 1 ? 'journey' : 'journeys'}
+                      {nightsText(t.version.nights)} · from {rupees(t.fromPrice)}
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          ) : null}
+          <p className="custom-actions">
+            <Link href={storyTours.length ? `/tours?q=${encodeURIComponent(site.story_place)}` : '/contact#plan'} className="button">
+              {storyTours.length ? `Journeys in ${site.story_place}` : `Plan a journey to ${site.story_place}`}
+            </Link>
+          </p>
+        </div>
+      </section>
+    ),
 
-        {site.featured_count > 0 && (
-          <section aria-labelledby="featured" id="soon">
-            <div className="section-head left split-head">
-              <div>
-                <p className="label">Journeys</p>
-                <h2 id="featured">Departing soon</h2>
-              </div>
-              {list.length > featured.length && (
-                <Link className="link-arrow" href="/tours">
-                  See all {list.length} journeys
+    journeys: site.featured_count > 0 && (
+      <section className="h-section wrap" aria-labelledby="featured" id="soon">
+        <header className="h-head split">
+          <div>
+            <h2 id="featured">Departing soon</h2>
+            <p>Dates you can still make, priced in full.</p>
+          </div>
+          {list.length > featured.length && (
+            <Link className="link-arrow" href="/tours">
+              See all {list.length} journeys
+            </Link>
+          )}
+        </header>
+        {tours === null ? (
+          <p className="error" role="alert">
+            Journeys could not be loaded. Please try again in a minute.
+          </p>
+        ) : featured.length === 0 ? (
+          <p className="empty">New journeys are on their way. Tell us where you would like to go and we will plan it with you.</p>
+        ) : (
+          <ul className={`cards tours swipe journeys-row${featured.length % 4 !== 0 && featured.length % 3 === 0 ? ' n3' : ''}`}>
+            {featured.map((t) => (
+              <li key={t.code}>
+                <TourCard t={t} lowSeats={site.low_seats_alert} photos={lib} />
+              </li>
+            ))}
+            {list.length > featured.length && (
+              <li className="see-all">
+                <Link href="/tours">
+                  <strong>See all {list.length} journeys</strong>
+                  <span aria-hidden="true">→</span>
                 </Link>
-              )}
-            </div>
-            {tours === null ? (
-              <p className="error" role="alert">
-                Journeys could not be loaded. Please try again in a minute.
-              </p>
-            ) : featured.length === 0 ? (
-              <p className="empty">New journeys are on their way.</p>
-            ) : (
-              <ul className="cards tours">
-                {featured.map((t) => (
-                  <li key={t.code}>
-                    <TourCard t={t} lowSeats={site.low_seats_alert} />
-                  </li>
-                ))}
-              </ul>
+              </li>
             )}
-          </section>
+          </ul>
         )}
+      </section>
+    ),
 
-        {(privateTile || site.holiday_styles.length > 0) && (
-          <section aria-labelledby="styles-title" id="styles">
-            <div className="section-head left">
-              <p className="label">Ways to travel</p>
-              <h2 id="styles-title">Travel your way</h2>
-            </div>
-            <div className="ways">
-              {privateTile && (
-                <section className={`private-feature${site.private_photo ? ' has-photo' : ''}`} aria-labelledby="pf-title">
-                  {site.private_photo && (
-                    // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-                    <img className="pf-photo" src={mediaUrl(site.private_photo)} alt="" loading="lazy" decoding="async" />
-                  )}
-                  {site.fx_motif && <Orbits className="pf-orbits" />}
-                  <div className="pf-inner">
-                    {site.private_eyebrow && <p className="label">{site.private_eyebrow}</p>}
-                    <h2 id="pf-title" className="crest-title">
-                      {site.private_title}
-                    </h2>
-                    {site.private_motto && <p className="pf-motto">{site.private_motto}</p>}
-                    {site.private_values.length > 0 && (
-                      <ul className="values-row" aria-label="Our values">
-                        {site.private_values.map(iconLine).map((v, i) => (
-                          <li key={v.text}>
-                            <LineIcon name={iconFor(v.icon, i)} size={22} />
-                            <span>{v.text}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {site.private_tagline && <p className="pf-tagline">{site.private_tagline}</p>}
-                    <p className="custom-actions">
-                      <Link href="/private" className="button">
-                        Discover private travel
-                      </Link>
-                      <Link href="/private#consult" className="button ghost">
-                        Start a conversation
-                      </Link>
-                    </p>
-                  </div>
-                </section>
-              )}
-              {site.holiday_styles.length > 0 && (
-                <ul className="style-tiles">
-                  {site.holiday_styles.map((s) => {
-                    const n = styleCount(s);
-                    return (
-                      <li key={s}>
-                        <Link href={`/travel-styles/${slugOf(s)}`}>
-                          <Scene seed={s} />
-                          <span className="name">{s}</span>
-                          <span className="count">{n > 0 ? `${n} ${n === 1 ? 'journey' : 'journeys'}` : 'Made to order'}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </section>
-        )}
-
-        {reviews.count > 0 && (
-          <section aria-labelledby="said" className="said">
-            <div className="section-head left">
-              <p className="label">From travellers who booked with us</p>
-              <h2 id="said">What travellers say</h2>
-              {reviews.average && (
-                <p className="rating-line">
-                  <Stars value={reviews.average} size={20} /> <strong>{reviews.average.toFixed(1)} out of 5</strong> from {reviews.count} review{reviews.count === 1 ? '' : 's'}
-                </p>
-              )}
-            </div>
-            <ul className="reviews cols">
-              {reviews.items.map((r, i) => (
-                <li key={i}>
-                  <Stars value={r.rating} />
-                  <h3>{r.title}</h3>
-                  <p>{r.body.length > 280 ? `${r.body.slice(0, 277)}…` : r.body}</p>
-                  <p className="note">
-                    {r.displayName} · <Link href={`/tours/${r.tourCode}#reviews`}>{r.tourTitle}</Link>
-                  </p>
+    globe: places.length > 0 && (
+      <section className="world-band" aria-labelledby="world-title">
+        <div className="wrap world-inner">
+          <div className="world-text">
+            {site.fx_motif && <Emblem size={64} className="world-emblem" />}
+            <h2 id="world-title">From India to the world</h2>
+            {site.globe_line && <p className="world-line">{fill(site.globe_line, { places: places.length, countries })}</p>}
+            <ul className="world-list" aria-label="Places with journeys on sale">
+              {places.slice(0, 18).map((p) => (
+                <li key={p.name}>
+                  <Link href={`/tours?q=${encodeURIComponent(p.name)}`}>{p.name.split(',')[0]}</Link>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          </div>
+          <div className="world-globe">
+            <ConnectedGlobe points={globePoints} arcs={site.fx_arcs} speed={site.fx_globe ? site.fx_speed : 'still'} label={`A globe with ${globePoints.length} places joined to India`} />
+          </div>
+        </div>
+      </section>
+    ),
 
-        {site.home_meaning && site.brand_meaning.length > 0 && (
-          <section className="meaning" aria-labelledby="meaning-title">
-            <div className="meaning-inner">
-              {site.fx_motif && (
-                <div className="meaning-art">
-                  <Emblem size={300} turning glow />
-                </div>
-              )}
-              <div>
-                <p className="label">Our name</p>
-                <h2 id="meaning-title">The meaning of 369</h2>
-                <ol className="meaning-list">
-                  {site.brand_meaning.map(point).map((p, i) => (
-                    <li key={p.title} className={`m${i + 1}`}>
-                      <strong>{p.title}</strong>
-                      {p.text && <span>{p.text}</span>}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {site.home_roles && site.role_company.length > 0 && site.role_operator.length > 0 && (
-          <section className="roles-band" aria-labelledby="roles">
-            {site.fx_field && <Universe mode="field" speed={site.fx_speed} className="band-universe" />}
-            <p className="label">Our promise</p>
-            <h2 id="roles">Who looks after your trip</h2>
-            <div className="roles-cols">
-              <div>
-                <h3>{site.brand_name}</h3>
-                <ul>
-                  {site.role_company.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <h3>Your local partner</h3>
-                <ul>
-                  {site.role_operator.map((x) => (
-                    <li key={x}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {site.home_how && (
-          <section aria-labelledby="how" className="how">
-            <div className="section-head">
-              <p className="label">Booking</p>
-              <h2 id="how">Three easy steps</h2>
-            </div>
-            <ol className="steps">
-              <li>
-                <strong>Choose your journey and date.</strong> The full price is shown upfront.
-              </li>
-              <li>
-                <strong>Tell us who is travelling.</strong> Your seats are held while you finish.
-              </li>
-              <li>
-                <strong>We confirm, then you pay.</strong> Nothing is charged before your trip is confirmed.
-              </li>
-            </ol>
-          </section>
-        )}
-      </div>
-
-      {(site.closing_title || site.custom_trip_text) && (
-        <section className="closing" aria-labelledby="closing-title">
-          {site.fx_motif && <Orbits className="closing-orbits" />}
-          <div className="wrap closing-inner">
-            {site.closing_title && <h2 id="closing-title">{site.closing_title}</h2>}
-            {site.custom_trip_text && <p>{site.custom_trip_text}</p>}
-            <p className="custom-actions">
-              <Link href="/contact#plan" className="button">
-                Plan a custom trip
+    destinations: site.home_regions && places.length > 0 && (
+      <section className="h-section wrap" aria-labelledby="places" id="regions">
+        <header className="h-head split">
+          <div>
+            <h2 id="places">Where in the world?</h2>
+            <p>From the backwaters at home to islands across the ocean.</p>
+          </div>
+          <Link className="link-arrow" href="/destinations">
+            All destinations
+          </Link>
+        </header>
+        {regions.length > 1 && (
+          <nav className="region-tabs" aria-label="Browse by region">
+            <Link href="/destinations" className="on">
+              All
+            </Link>
+            {regions.map((r) => (
+              <Link key={r.name} href={`/destinations/${slugOf(r.name)}`}>
+                {r.name} <small>{r.count}</small>
               </Link>
-              {wa && (
-                <a href={wa} className="button ghost">
-                  Chat on WhatsApp
-                </a>
+            ))}
+          </nav>
+        )}
+        <ul className="bento">
+          {places.slice(0, 7).map((p, i) => (
+            <li key={p.name} className={i === 0 ? 'wide' : undefined}>
+              <Link href={`/tours?q=${encodeURIComponent(p.name)}`} className="photo-tile">
+                {p.photo ? <Photo photo={p.photo} decorative sizes={i === 0 ? '(max-width: 640px) 100vw, 50vw' : '(max-width: 640px) 50vw, 25vw'} /> : <TypeTile name={p.name} />}
+                <span className="pt-text">
+                  {p.region && <small className="pt-kicker">{p.region}</small>}
+                  <strong>{p.name.split(',')[0]}</strong>
+                  <small>
+                    {p.count} {p.count === 1 ? 'journey' : 'journeys'}
+                  </small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+
+    private: site.private_enabled && site.private_home && (
+      <section className={`private-band private-feature${privatePhoto ? ' has-photo' : ''}`} aria-labelledby="pf-title">
+        {privatePhoto ? <Photo photo={privatePhoto} decorative className="band-photo" /> : site.fx_motif && <Orbits className="pf-orbits" />}
+        <div className="wrap private-inner">
+          {site.private_eyebrow && <p className="label">{site.private_eyebrow}</p>}
+          <h2 id="pf-title">{site.private_title}</h2>
+          {site.private_motto && <p className="pf-motto">{site.private_motto}</p>}
+          {site.private_values.length > 0 && (
+            <ul className="pf-values" aria-label="Our values">
+              {site.private_values.map(iconLine).map((v, i) => (
+                <li key={v.text}>
+                  <LineIcon name={iconFor(v.icon, i)} size={22} />
+                  <span>{v.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {site.private_tagline && <p className="pf-tagline">{site.private_tagline}</p>}
+          <p className="custom-actions">
+            <Link href="/private" className="button light">
+              Discover private travel
+            </Link>
+            <Link href="/private#consult" className="button ghost light">
+              Start a conversation
+            </Link>
+          </p>
+        </div>
+      </section>
+    ),
+
+    specialists: team.length > 0 && (
+      <section className="h-section wrap" aria-labelledby="people-title">
+        <header className="h-head">
+          <h2 id="people-title">People who look after you</h2>
+          <p>{site.office_hours ? `Here for you ${site.office_hours.replace(/^./, (c) => c.toLowerCase())}.` : 'Real people, one conversation away.'}</p>
+        </header>
+        <ul className="people swipe">
+          {team.map((m) => (
+            <li key={m.name}>
+              {m.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
+                <img src={mediaUrl(m.photo)} alt="" loading="lazy" decoding="async" />
+              ) : (
+                <span className="initials" aria-hidden="true">
+                  {m.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')}
+                </span>
               )}
+              <strong>{m.name}</strong>
+              {m.role && <span>{m.role}</span>}
+              {m.extra.map((x) => (
+                <small key={x}>{x}</small>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <p className="custom-actions">
+          {wa && (
+            <a href={wa} className="button" rel="noopener">
+              Chat on WhatsApp
+            </a>
+          )}
+          {real(site.contact_phone) && (
+            <a href={tel(site.contact_phone)} className="button ghost">
+              Call {site.contact_phone}
+            </a>
+          )}
+          <Link href="/contact#plan" className="button ghost">
+            Ask for a call back
+          </Link>
+        </p>
+      </section>
+    ),
+
+    reviews: reviews.count > 0 && (
+      <section aria-labelledby="said" className="h-section wrap said">
+        <header className="h-head">
+          <h2 id="said">What travellers say</h2>
+          {reviews.average && (
+            <p className="rating-line">
+              <Stars value={reviews.average} size={20} /> <strong>{reviews.average.toFixed(1)} out of 5</strong> from {reviews.count} review{reviews.count === 1 ? '' : 's'} by travellers who booked with us
             </p>
+          )}
+        </header>
+        <ul className="reviews cols">
+          {reviews.items.map((r, i) => (
+            <li key={i}>
+              <Stars value={r.rating} />
+              <h3>{r.title}</h3>
+              <p>{r.body.length > 280 ? `${r.body.slice(0, 277)}…` : r.body}</p>
+              <p className="note">
+                {r.displayName} · <Link href={`/tours/${r.tourCode}#reviews`}>{r.tourTitle}</Link>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+
+    inspiration: collections.length > 0 && (
+      <section className="h-section wrap" aria-labelledby="ideas-title">
+        <header className="h-head">
+          <h2 id="ideas-title">Ideas for the season</h2>
+        </header>
+        <ul className="ideas swipe">
+          {collections.map((c) => (
+            <li key={c.title}>
+              <Link href={c.href} className="photo-tile">
+                {c.photo ? <Photo photo={c.photo} decorative sizes="(max-width: 640px) 75vw, 33vw" /> : <TypeTile name={c.title} />}
+                <span className="pt-text">
+                  <strong>{c.title}</strong>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+
+    closing: (site.closing_title || site.custom_trip_text) && (
+      <section className={`closing-band${closingPhoto ? ' has-photo' : ''}`} aria-labelledby="closing-title">
+        {closingPhoto ? <Photo photo={closingPhoto} decorative className="band-photo" /> : site.fx_motif && <Orbits className="closing-orbits" />}
+        <div className="wrap closing-inner">
+          {site.closing_title && <h2 id="closing-title">{site.closing_title}</h2>}
+          {site.custom_trip_text && <p>{site.custom_trip_text}</p>}
+          <p className="custom-actions">
+            <Link href="/contact#plan" className="button light">
+              Plan a custom trip
+            </Link>
+            {wa && (
+              <a href={wa} className="button ghost light" rel="noopener">
+                Chat on WhatsApp
+              </a>
+            )}
+          </p>
+        </div>
+      </section>
+    ),
+  };
+
+  const legacy = (
+    <>
+      {site.home_meaning && site.brand_meaning.length > 0 && (
+        <section className="h-section wrap meaning" aria-labelledby="meaning-title">
+          <div className="meaning-inner">
+            {site.fx_motif && (
+              <div className="meaning-art">
+                <Emblem size={300} turning glow />
+              </div>
+            )}
+            <div>
+              <h2 id="meaning-title">The meaning of 369</h2>
+              <ol className="meaning-list">
+                {site.brand_meaning.map(point).map((p, i) => (
+                  <li key={p.title} className={`m${i + 1}`}>
+                    <strong>{p.title}</strong>
+                    {p.text && <span>{p.text}</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </section>
       )}
+      {site.home_roles && site.role_company.length > 0 && site.role_operator.length > 0 && (
+        <section className="h-section wrap roles-band" aria-labelledby="roles">
+          <h2 id="roles">Who looks after your trip</h2>
+          <div className="roles-cols">
+            <div>
+              <h3>{site.brand_name}</h3>
+              <ul>
+                {site.role_company.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3>Your local partner</h3>
+              <ul>
+                {site.role_operator.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
+      {site.home_how && (
+        <section aria-labelledby="how" className="h-section wrap how">
+          <h2 id="how">Three easy steps</h2>
+          <ol className="steps">
+            <li>
+              <strong>Choose your journey and date.</strong> The full price is shown upfront.
+            </li>
+            <li>
+              <strong>Tell us who is travelling.</strong> Your seats are held while you finish.
+            </li>
+            <li>
+              <strong>We confirm, then you pay.</strong> Nothing is charged before your trip is confirmed.
+            </li>
+          </ol>
+        </section>
+      )}
+    </>
+  );
+
+  const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i);
+  const closingAt = order.indexOf('closing');
+
+  return (
+    <main className="home home2">
+      <section className={`hero2${heroes.length ? ' has-photo' : ''}`} aria-labelledby="hero-title" data-under-header="">
+        <div className="hero2-media">
+          {heroes.map((h, i) => (
+            <figure key={`${h.src}-${i}`} className="hero2-slide" data-active={i === 0 ? '' : undefined}>
+              <Photo photo={h} priority={i === 0} sizes="100vw" />
+              {h.caption &&
+                (h.link ? (
+                  <figcaption>
+                    <Link href={h.link} tabIndex={i === 0 ? 0 : -1}>
+                      {h.caption}
+                    </Link>
+                  </figcaption>
+                ) : (
+                  <figcaption>{h.caption}</figcaption>
+                ))}
+            </figure>
+          ))}
+        </div>
+        <div className="hero2-inner wrap">
+          {site.tagline && <p className="hero2-kicker">{site.tagline}</p>}
+          <h1 id="hero-title">{site.hero_title}</h1>
+          {site.intro && <p className="hero2-text">{site.intro}</p>}
+          <form className="search hero-search" action="/tours" method="get" role="search" aria-label="Search tours">
+            <SearchFields places={placeNames} idp="hs" />
+          </form>
+          <details className="search-sheet">
+            <summary>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+              <span>Where to?</span>
+            </summary>
+            <div className="sheet">
+              <p className="sheet-title">Find your journey</p>
+              <form className="search" action="/tours" method="get" role="search" aria-label="Search tours">
+                <SearchFields places={placeNames} idp="ps" />
+              </form>
+              {placeNames.length > 0 && (
+                <p className="popular">
+                  {placeNames.slice(0, 6).map((p) => (
+                    <Link key={p} href={`/tours?q=${encodeURIComponent(p)}`}>
+                      {p}
+                    </Link>
+                  ))}
+                </p>
+              )}
+            </div>
+          </details>
+          {placeNames.length > 1 && (
+            <p className="popular hero-chips">
+              <span>Loved right now</span>
+              {placeNames.slice(0, 5).map((p) => (
+                <Link key={p} href={`/tours?q=${encodeURIComponent(p)}`}>
+                  {p}
+                </Link>
+              ))}
+            </p>
+          )}
+        </div>
+        <HeroControls count={heroes.length} rotate={site.hero_rotate} film={site.hero_film} captions={heroes.map((h) => h.caption)} />
+      </section>
+
+      {order.map((k, i) => (
+        <Fragment key={k}>
+          {i === closingAt && legacy}
+          {sections[k] || null}
+        </Fragment>
+      ))}
+      {closingAt < 0 && legacy}
     </main>
   );
 }

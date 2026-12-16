@@ -7,7 +7,7 @@
  */
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
-import { DEFAULT_SITE_SETTINGS, SITE_SETTING_KEYS, SITE_SETTING_SCHEMAS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { stockPhoto, DEFAULT_SITE_SETTINGS, SITE_SETTING_KEYS, SITE_SETTING_SCHEMAS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -38,6 +38,14 @@ export class SiteService {
       // The Private Travel banner must be a photo in the library; choosing it makes it public (MediaService.read).
       if (key === 'private_photo' && parsed.data && !(await c.query('SELECT 1 FROM media_asset WHERE id = $1', [parsed.data])).rowCount)
         throw new BadRequestException('No photo in the library has this id. Upload it on a tour first, then copy its image address.');
+      // 0.18.0 (DEC-28): every uploaded photo the library shows must exist; showing it makes it public.
+      if (key === 'site_photos') {
+        const ids = [...new Set((parsed.data as { src: string }[]).map((p) => p.src.toLowerCase()).filter((x) => !x.startsWith('stock:')))];
+        if (ids.length && (await c.query('SELECT 1 FROM media_asset WHERE id = ANY($1::uuid[])', [ids])).rowCount !== ids.length)
+          throw new BadRequestException('A photo in the library has an id that no uploaded photo has. Upload it first, then choose it.');
+        const unknown = (parsed.data as { src: string }[]).find((p) => p.src.startsWith('stock:') && !stockPhoto(p.src.slice(6)));
+        if (unknown) throw new BadRequestException(`There is no stand-in photo called ${unknown.src.slice(6)}.`);
+      }
       const before = await c.query('SELECT value FROM site_setting WHERE key = $1 FOR UPDATE', [key]);
       await c.query(
         `INSERT INTO site_setting (key, value, updated_by, updated_at) VALUES ($1, $2, $3, now())

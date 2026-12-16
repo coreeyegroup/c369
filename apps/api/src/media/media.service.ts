@@ -6,6 +6,9 @@
  * - Files are stored by their SHA-256, so the same photo uploaded twice is stored once.
  * - 0.15.0 (DEC-25): the photo chosen as the Private Travel banner (Website setting private_photo, set only by
  *   system.settings.configure and audited) is public too.
+ * - 0.18.0 (DEC-28): the site photo library. Staff with system.settings.configure upload photos without a tour
+ *   (purpose site_photo); a photo is public once the Website setting site_photos shows it. Photos named in the older
+ *   region_photos and team settings are public too (they were chosen for public pages in 0.17.0).
  * Must never: serve a photo that no published version shows (or the chosen banner) to someone without catalogue access, store anything
  * that is not one of the three image types, or let a version show another tour's photo.
  * Consumers: MediaController, CatalogService (checks a draft's photos).
@@ -71,6 +74,34 @@ export class MediaService {
     return toAsset(row);
   }
 
+  /** A photo for the site photo library (0.18.0): same checks as a tour photo, held without a tour. */
+  async uploadSite(by: Principal, data: unknown, originalName: string, meta: RequestMeta): Promise<MediaAsset> {
+    if (!Buffer.isBuffer(data) || data.length === 0) throw new UnsupportedMediaTypeException('Upload a JPEG, PNG or WebP photo.');
+    if (data.length > this.cfg.mediaMaxBytes) throw new PayloadTooLargeException(`The photo is larger than ${Math.round(this.cfg.mediaMaxBytes / 1048576)} MB. Save it smaller and try again.`);
+    const kind = sniffImage(data);
+    if (!kind) throw new UnsupportedMediaTypeException('Only JPEG, PNG or WebP photos can be uploaded.');
+    const sha = createHash('sha256').update(data).digest();
+    const same = await this.db.pool.query("SELECT * FROM media_asset WHERE purpose = 'site_photo' AND sha256 = $1", [sha]);
+    if (same.rows[0]) return toAsset(same.rows[0]);
+    const key = keyFor(sha.toString('hex'), kind.ext);
+    await this.store.put(key, data);
+    const name = originalName.replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 120);
+    const row = await this.db.tx(async (c) => {
+      const { rows } = await c.query(
+        "INSERT INTO media_asset (package_id, purpose, storage_key, content_type, bytes, sha256, original_name, uploaded_by) VALUES (NULL, 'site_photo', $1, $2, $3, $4, $5, $6) RETURNING *",
+        [key, kind.type, data.length, sha, name, by.id],
+      );
+      await audit(c, { actorType: 'user', actorId: by.id, action: 'media.uploaded', entityType: 'media_asset', entityId: rows[0].id, requestId: meta.requestId, details: { purpose: 'site_photo', bytes: data.length, type: kind.type, store: this.store.name } });
+      return rows[0];
+    });
+    return toAsset(row);
+  }
+
+  async listSite(): Promise<MediaAsset[]> {
+    const { rows } = await this.db.pool.query("SELECT * FROM media_asset WHERE purpose = 'site_photo' ORDER BY created_at DESC LIMIT 300");
+    return rows.map(toAsset);
+  }
+
   async list(packageId: string): Promise<MediaAsset[]> {
     const { rows } = await this.db.pool.query('SELECT * FROM media_asset WHERE package_id = $1 ORDER BY created_at DESC LIMIT 200', [packageId]);
     return rows.map(toAsset);
@@ -81,7 +112,9 @@ export class MediaService {
     const { rows } = await this.db.pool.query(
       `SELECT m.storage_key, m.content_type, encode(m.sha256, 'hex') AS sha,
               EXISTS (SELECT 1 FROM tour_version v WHERE v.package_id = m.package_id AND v.status = 'published' AND v.images @> jsonb_build_array(jsonb_build_object('id', m.id::text)))
-              OR EXISTS (SELECT 1 FROM site_setting s WHERE s.key = 'private_photo' AND s.value = to_jsonb(m.id::text)) AS is_public
+              OR EXISTS (SELECT 1 FROM site_setting s WHERE s.key = 'private_photo' AND s.value = to_jsonb(m.id::text))
+              OR EXISTS (SELECT 1 FROM site_setting s WHERE s.key = 'site_photos' AND s.value @> jsonb_build_array(jsonb_build_object('src', m.id::text)))
+              OR EXISTS (SELECT 1 FROM site_setting s, jsonb_array_elements_text(CASE WHEN jsonb_typeof(s.value) = 'array' THEN s.value ELSE '[]'::jsonb END) l WHERE s.key IN ('region_photos', 'team') AND position(m.id::text IN lower(l)) > 0) AS is_public
          FROM media_asset m WHERE m.id = $1`,
       [id],
     );

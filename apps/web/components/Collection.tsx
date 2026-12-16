@@ -1,35 +1,31 @@
 /**
- * A destination or travel-style page body (0.17.0, DEC-27): a banner (the region's photo from the Website settings,
- * else a drawn scene), the introduction, the journeys on sale, links to the other regions or styles, and an
+ * A destination or travel-style page body (0.17.0, DEC-27): a full-bleed photo banner (0.18.0: from the site photo
+ * library, else a typographic tile), the introduction, the journeys on sale, links to the other regions or styles, and an
  * invitation to plan a custom trip. Server component.
  * Must never: invent tours or facts (journeys come from the public API; texts from the Website settings).
  */
 import Link from 'next/link';
-import { mediaUrl, type TourPublic } from '@c369/contracts';
-import { Scene } from './Scene';
+import type { SitePhoto, TourPublic } from '@c369/contracts';
+import { Photo, TypeTile } from './Photo';
 import { TourCard } from './TourCard';
 
 type Props = {
   kind: string;
   name: string;
   intro: string;
-  photo: string;
+  photo: Pick<SitePhoto, 'src' | 'alt' | 'focal'> | null;
+  photos: SitePhoto[];
   tours: TourPublic[] | null;
   lowSeats: number;
   others: { name: string; href: string; count: number }[];
   plan: string;
 };
 
-export function Collection({ kind, name, intro, photo, tours, lowSeats, others, plan }: Props) {
+export function Collection({ kind, name, intro, photo, photos, tours, lowSeats, others, plan }: Props) {
   return (
     <main className="collection">
-      <section className={`collection-hero${photo ? ' has-photo' : ''}`} aria-labelledby="col-h">
-        {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-          <img src={mediaUrl(photo)} alt="" fetchPriority="high" decoding="async" />
-        ) : (
-          <Scene seed={name} className="collection-scene" />
-        )}
+      <section className={`collection-hero${photo ? ' has-photo' : ''}`} aria-labelledby="col-h" data-under-header="">
+        {photo ? <Photo photo={photo} decorative priority className="band-photo" /> : <TypeTile name={name} className="collection-scene" />}
         <div className="wrap collection-inner">
           <nav aria-label="Breadcrumb" className="crumbs">
             <Link href="/">Home</Link> <span aria-hidden="true">/</span> <span>{kind}</span>
@@ -55,7 +51,7 @@ export function Collection({ kind, name, intro, photo, tours, lowSeats, others, 
             <ul className="cards tours">
               {tours.map((t) => (
                 <li key={t.code}>
-                  <TourCard t={t} lowSeats={lowSeats} />
+                  <TourCard t={t} lowSeats={lowSeats} photos={photos} />
                 </li>
               ))}
             </ul>

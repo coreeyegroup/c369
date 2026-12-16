@@ -47,6 +47,7 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
     ...(site.private_enabled ? [{ href: '/private', label: site.private_menu_label }] : []),
     { href: '/contact#plan', label: 'Plan a trip' },
     { href: '/shortlist', label: 'Your shortlist' },
+    ...(site.partner_page ? [{ href: '/partner', label: 'Partner with us' }] : []),
   ];
   const legalName = real(site.legal_name);
   const office = real(site.registered_office);
@@ -55,7 +56,7 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
     <footer className="site">
       <div className="footer-cols">
         <div className="footer-brand">
-          {site.fx_motif && <Emblem size={44} className="footer-emblem" turning />}
+          {site.fx_motif && <Emblem size={64} className="footer-emblem" turning />}
           <BrandName name={site.brand_name} />
           {site.tagline && <p>{site.tagline}</p>}
           <ul className="reach">
@@ -137,6 +138,9 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
         {site.branch_offices && <p>Branch offices: {site.branch_offices.split('\n').filter(Boolean).join(' · ')}</p>}
         {numbers && <p>{numbers}</p>}
         {contact && <p className="contact-line">{contact}</p>}
+        <p>
+          <Link href="/photo-credits">Photo credits</Link>
+        </p>
         {site.show_operator && <p>Each journey is run by the local partner named on its page. {site.brand_name} looks after your booking, payment and support.</p>}
       </div>
     </footer>

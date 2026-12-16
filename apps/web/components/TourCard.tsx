@@ -1,59 +1,74 @@
 /**
- * One tour as a card (home page and tour list, 0.9.0; restyled 0.11.0): cover photo with its alt text, destination and
- * length, title, the operator who runs it (when the Website shows operators), the next departures and the lowest
- * adult price. Without a photo the card shows a plain coloured band. 0.13.0 (DEC-23): "Only N seats left" when the next
- * open departure is at or below the Website's low-seat alert (0 = never), so scarcity is shown only when it is real.
- * 0.16.0 (DEC-26): a drawn scene stands in for a missing photo, the length sits on the photo as a badge, and the
- * operator is named on the tour page rather than on every card.
- * 0.17.0 (DEC-27): the dates read "Next: 9 Jan · 1 more date" instead of two bare dates.
- * Must never: show anything the public tour view does not contain, or compute a price (fromPrice comes from the API).
+ * One journey as a card (home page, tour list, destination and style pages, shortlist). 0.18.0 (DEC-28), in the order
+ * travellers scan a trip card (Intrepid, Airbnb): a 4:5 photo with the length badge and a save heart, the destination,
+ * the name, the next date, real seats left only, "From ₹ per person", and the operator who runs it in small type.
+ * The photo is the tour's own cover, else its destination's photo from the site library, else a typographic tile.
+ * History: 0.9.0 card, 0.11.0 restyle, 0.13.0 honest low-seat line (DEC-23), 0.17.0 date line (DEC-27).
+ * Must never: show anything the public tour view does not contain, compute a price (fromPrice comes from the API), or
+ * show scarcity that is not a real seat count.
  */
 import Link from 'next/link';
-import { mediaUrl, type TourPublic } from '@c369/contracts';
+import { photoForPlace, type SitePhoto, type TourPublic } from '@c369/contracts';
 import { day, nightsText, rupees } from '../lib/format';
-import { Scene } from './Scene';
+import { Photo, TypeTile } from './Photo';
+import { ShortlistButton } from './ShareTools';
 
-export function TourCard({ t, lowSeats = 0 }: { t: TourPublic; lowSeats?: number }) {
+type Props = { t: TourPublic; lowSeats?: number; photos?: SitePhoto[]; save?: boolean; priority?: boolean };
+
+export function TourCard({ t, lowSeats = 0, photos = [], save = true, priority = false }: Props) {
   const upcoming = t.departures.filter((d) => d.availability !== 'closed');
   const first = upcoming.find((d) => d.availability === 'available') ?? upcoming[0];
   const more = upcoming.length - 1;
   const open = t.departures.find((d) => d.availability === 'available');
   const few = !!open && lowSeats > 0 && open.seatsLeft <= lowSeats;
-  const cover = t.version.images[0];
+  const own = t.version.images[0];
+  const lib = own ? null : photoForPlace(photos, t.version.destination);
   return (
-    <Link className="card tour-card" href={`/tours/${t.code}`}>
-      <span className="cover-wrap">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching; no image optimiser on the server yet
-          <img className="cover" src={mediaUrl(cover.id)} alt={cover.alt} loading="lazy" decoding="async" />
-        ) : (
-          <Scene seed={t.code} className="cover" />
-        )}
-        <span className="badge">{nightsText(t.version.nights)}</span>
-      </span>
-      <span className="kicker">{t.version.destination}</span>
-      <strong className="title">{t.version.title}</strong>
-      <span className="dates">
-        {first
-          ? `Next: ${day(first.startDate)}${first.availability === 'sold_out' ? ' (waitlist)' : ''}${more > 0 ? ` · ${more} more date${more === 1 ? '' : 's'}` : ''}`
-          : 'New dates coming soon'}
-      </span>
-      {few && (
-        <span className="few">
-          Only {open!.seatsLeft} {open!.seatsLeft === 1 ? 'seat' : 'seats'} left on {day(open!.startDate)}
+    <div className="tour-card-wrap">
+      <Link className="card tour-card" href={`/tours/${t.code}`}>
+        <span className="cover-wrap">
+          {own ? (
+            <Photo photo={{ src: own.id, alt: own.alt, focal: '50% 50%' }} className="cover" sizes="(max-width: 640px) 80vw, (max-width: 1100px) 45vw, 25vw" priority={priority} />
+          ) : lib ? (
+            <Photo photo={lib} className="cover" sizes="(max-width: 640px) 80vw, (max-width: 1100px) 45vw, 25vw" />
+          ) : (
+            <TypeTile name={t.version.destination} className="cover" />
+          )}
+          <span className="badge">{nightsText(t.version.nights)}</span>
         </span>
-      )}
-      <span className="from">
-        From <strong className="price">{rupees(t.fromPrice)}</strong> per person
-      </span>
-    </Link>
+        <span className="tc-body">
+          <span className="kicker">{t.version.destination}</span>
+          <strong className="title">{t.version.title}</strong>
+          <span className="dates">
+            {first
+              ? `Next: ${day(first.startDate)}${first.availability === 'sold_out' ? ' (waitlist)' : ''}${more > 0 ? ` · ${more} more date${more === 1 ? '' : 's'}` : ''}`
+              : 'New dates coming soon'}
+          </span>
+          {few && (
+            <span className="few">
+              Only {open!.seatsLeft} {open!.seatsLeft === 1 ? 'seat' : 'seats'} left on {day(open!.startDate)}
+            </span>
+          )}
+          <span className="from">
+            From <strong className="price">{rupees(t.fromPrice)}</strong> per person
+          </span>
+          {t.operator && <span className="operator">Hosted by {t.operator}</span>}
+        </span>
+      </Link>
+      {save && <ShortlistButton code={t.code} title={t.version.title} />}
+    </div>
   );
 }
 
-/** Featured tours first in the order staff chose, then the tours whose next departure is soonest. */
-export function pickFeatured(tours: TourPublic[], featured: string[], count: number): TourPublic[] {
+/**
+ * Featured tours first in the order staff chose, then the tours whose next departure is soonest. 0.18.0: among the
+ * automatic picks, journeys with their own photo come before those shown with a destination photo, and journeys with
+ * no photo at all come last, so a tile without a photo is never featured while photographed ones exist.
+ */
+export function pickFeatured(tours: TourPublic[], featured: string[], count: number, photos: SitePhoto[] = []): TourPublic[] {
   const soonest = (t: TourPublic) => t.departures.find((d) => d.availability !== 'closed')?.startDate ?? '9999-12-31';
+  const rank = (t: TourPublic) => (t.version.images.length ? 0 : photoForPlace(photos, t.version.destination) ? 1 : 2);
   const chosen = featured.map((c) => tours.find((t) => t.code === c)).filter((t): t is TourPublic => !!t);
-  const rest = tours.filter((t) => !chosen.includes(t)).sort((a, b) => soonest(a).localeCompare(soonest(b)));
+  const rest = tours.filter((t) => !chosen.includes(t)).sort((a, b) => rank(a) - rank(b) || soonest(a).localeCompare(soonest(b)));
   return [...chosen, ...rest].slice(0, count);
 }

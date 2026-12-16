@@ -5,7 +5,7 @@
  */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { WORLD_REGIONS, regionOf } from '@c369/contracts';
+import { WORLD_REGIONS, photoForPlace, regionOf } from '@c369/contracts';
 import { Collection } from '../../../components/Collection';
 import { publicTours, siteSettings } from '../../../lib/session';
 import { fromSlug, pick, publicUrl, slugOf } from '../../../lib/site';
@@ -26,13 +26,15 @@ export default async function Region({ params }: { params: Promise<{ region: str
   if (!r) notFound();
   const [site, all] = await Promise.all([siteSettings(), publicTours()]);
   const inRegion = (name: string) => (all ?? []).filter((t) => regionOf(t.version.destination, t.version.category) === name);
-  const photo = pick(site.region_photos, r);
+  const legacy = pick(site.region_photos, r);
+  const photo = /^[0-9a-f-]{36}$/i.test(legacy) ? { src: legacy.toLowerCase(), alt: '', focal: '50% 50%' } : photoForPlace(site.site_photos, r);
   return (
     <Collection
       kind="Destinations"
       name={r}
       intro={pick(site.region_intros, r)}
-      photo={/^[0-9a-f-]{36}$/i.test(photo) ? photo : ''}
+      photo={photo}
+      photos={site.site_photos}
       tours={all ? sortTours(inRegion(r), site.tour_sort_default, site.featured_tours) : null}
       lowSeats={site.low_seats_alert}
       others={WORLD_REGIONS.filter((x) => x !== r).map((x) => ({ name: x, href: `/destinations/${slugOf(x)}`, count: inRegion(x).length })).filter((x) => x.count > 0)}

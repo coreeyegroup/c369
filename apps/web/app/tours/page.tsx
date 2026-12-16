@@ -10,7 +10,8 @@
  * Must never: show drafts, internal notes or fields the API's public route leaves out.
  */
 import Link from 'next/link';
-import { TOUR_CATEGORIES, TOUR_SORT_LABELS, TOUR_SORTS, WORLD_REGIONS, rupees } from '@c369/contracts';
+import { TOUR_CATEGORIES, TOUR_SORT_LABELS, TOUR_SORTS, WORLD_REGIONS, photoForPlace, photoForStyle, rupees } from '@c369/contracts';
+import { Photo } from '../../components/Photo';
 import { publicTours, siteSettings } from '../../lib/session';
 import { TourCard } from '../../components/TourCard';
 import { AutoSubmitSelect } from '../../components/AutoSubmit';
@@ -47,9 +48,16 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
   if (f.travellers > 0) chips.push([`${f.travellers} ${f.travellers === 1 ? 'traveller' : 'travellers'}`, { travellers: '' }]);
   if (f.budget) chips.push([`Up to ${rupees(f.budget)}`, { budget: '' }]);
   if (f.length) chips.push([LENGTHS[f.length].label, { length: '' }]);
+  // 0.18.0 (DEC-28): a photo banner for the place or style asked for, from the site photo library.
+  const banner = f.style ? photoForStyle(site.site_photos, f.style) : f.region ? photoForPlace(site.site_photos, f.region) : f.q ? photoForPlace(site.site_photos, f.q) : category === 'domestic' ? photoForPlace(site.site_photos, 'India') : null;
   const budgets = site.budget_steps.includes(f.budget) || !f.budget ? site.budget_steps : [...site.budget_steps, f.budget].sort((a, b) => a - b);
   return (
     <main className="wide tours-page">
+      {banner && (
+        <div className="list-banner">
+          <Photo photo={banner} decorative priority sizes="(max-width: 1240px) 100vw, 1200px" />
+        </div>
+      )}
       <nav aria-label="Breadcrumb" className="crumbs">
         <Link href="/">Home</Link> <span aria-hidden="true">/</span> {category ? <Link href="/tours">Tours</Link> : <span aria-current="page">Tours</span>}
         {category && (
@@ -68,7 +76,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
           </Link>
         ))}
       </nav>
-      <form key={JSON.stringify(state)} className="finder" action="/tours" method="get" role="search" aria-label="Search tours">
+      <form key={JSON.stringify(state)} id="finder" className="finder" action="/tours" method="get" role="search" aria-label="Search tours">
         {category && <input type="hidden" name="category" value={category} />}
         {f.region && <input type="hidden" name="region" value={f.region} />}
         {f.style && <input type="hidden" name="style" value={f.style} />}
@@ -207,7 +215,7 @@ export default async function Tours({ searchParams }: { searchParams: Promise<Pa
         <ul className="cards tours">
           {tours.map((t) => (
             <li key={t.code}>
-              <TourCard t={t} lowSeats={site.low_seats_alert} />
+              <TourCard t={t} lowSeats={site.low_seats_alert} photos={site.site_photos} />
             </li>
           ))}
         </ul>

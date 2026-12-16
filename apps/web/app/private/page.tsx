@@ -8,7 +8,8 @@
  * this service to joining, recruiting or earning.
  */
 import { notFound } from 'next/navigation';
-import { iconLine, mediaUrl } from '@c369/contracts';
+import { iconLine, photosFor } from '@c369/contracts';
+import { Photo } from '../../components/Photo';
 import { Emblem } from '../../components/Emblem';
 import { LineIcon, iconFor } from '../../components/LineIcon';
 import { Arcs, Crest, SideHead, Tagline } from '../../components/Ornament';
@@ -28,13 +29,12 @@ export default async function PrivateTravel() {
   const values = site.private_values.map(iconLine);
   const scope = site.private_capabilities.map(iconLine);
   const half = Math.ceil(scope.length / 2);
+  // 0.18.0 (DEC-28): an uploaded banner (private_photo) wins; else the library's Private Travel photo.
+  const banner = site.private_photo ? { src: site.private_photo, alt: '', focal: '50% 50%' } : (photosFor(site.site_photos, 'private')[0] ?? null);
   return (
     <main className="private-page">
-      <section className={`p-hero${site.private_photo ? ' has-photo' : ''}`} aria-labelledby="p-title">
-        {site.private_photo && (
-          // eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching
-          <img className="p-photo" src={mediaUrl(site.private_photo)} alt="" fetchPriority="high" decoding="async" />
-        )}
+      <section className={`p-hero${banner ? ' has-photo' : ''}`} aria-labelledby="p-title" data-under-header="">
+        {banner && <Photo photo={banner} decorative priority className="p-photo" />}
         <span className="p-glow" aria-hidden="true" />
         {site.fx_arcs && <Arcs />}
         <div className="wrap p-hero-inner">

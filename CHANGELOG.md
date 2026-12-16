@@ -4,6 +4,45 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.18.0] · 2026-12-16 · Agent: Claude
+- **The public website becomes photographic** (owner, 16 Dec: the "Connect369 website redesign" prompt, then "now
+  build - merge - push - commands"; DEC-28). Migration 0015 (additive: media can now be a site photo).
+  - **Photo library** (Website → Photo library, `site_photos`): one list of photos for the banner (up to 5, turning
+    every 8 seconds with a pause button and dots, `hero_rotate`), the featured story, Private travel, the closing
+    invitation, each place (`place:Kerala / Alleppey / …`) and each holiday style. Staff upload their own photo
+    (JPEG, PNG or WebP, audited, private until a slot uses it) or pick a stand-in; each line has alt text, credit,
+    licence, focus point and, for the banner, a caption and link.
+  - **40 licensed stand-in photos** ship in `apps/web/public/photos/stock` (AVIF 640/1024 and WebP, about 7.8 MB),
+    from the Open Images dataset, each licensed CC BY 2.0 by its Flickr author, credited on the new `/photo-credits`
+    page and in the library. They are stand-ins: replace them with the owner's own photos before launch
+    (`npm run launch:check` now counts the stand-ins still shown and the journeys with no photo).
+  - **No photo, no broken look**: a journey uses its own cover, else its place's library photo, else a lettered tile
+    (the place name on a deep colour with the emblem). Journeys with a photo are featured first.
+  - **Home page, in an order staff can change** (`home_order`): photographic banner with search (on phones a
+    "Where to?" button opens a full-screen search sheet), promises, travel by feeling (photo mosaic; a swipe row on
+    phones), a featured destination story (`story_place`, `story_title`, `story_text`, `story_season`), departing
+    soon (cards with a heart to save, real low-seat notes and the operator's name), "From India to the world": a globe
+    of the real places on sale joined to India (`globe_line` with real counts; click a point to open it; listed as
+    links too), destinations mosaic with region tabs, Private travel and closing bands with full photographs,
+    specialists, reviews (only when real) and optional seasonal ideas (`collections`, off by default).
+  - **Header and menu**: transparent over the banner, solid after; Destinations opens a panel of regions with photos
+    and places on sale; a search icon; the colour switch on wide screens; on phones a full-screen menu with large
+    links, find booking, shortlist, help, appearance, and WhatsApp and call buttons.
+  - **Other pages**: tour pages open with a photo gallery and viewer (else the place photo, else the lettered tile);
+    destination, region, travel-style, tour list and Private travel pages use library photos.
+  - **Switches, off by default**: `shared_by_line` (ready for when share attribution exists; shows nothing today),
+    `partner_page` (a "Partner with us" page and menu/footer link for the Member Program; the text is a draft for
+    counsel; it promises no income and pays only on verified retail sales).
+  - Kept: booking, enquiries, complaints, legal pages and footer, staff desks, every earlier Website setting and
+    switch (`fx_field` now drifts behind the promises band; `fx_arcs` draws the globe's arcs), light, dark and device
+    modes, reduced motion, hidden tours, operator credit, reviews rules. No money, ledger or attribution change.
+  - Verified: `npm run typecheck`, `npm test` (API 107, web 8, scripts 20 incl. new photo tests), `npm run build`;
+    Playwright end-to-end 38 tests on desktop and phone (all pass after updating the home, account and private
+    specs for the new markup); screenshots before and after at 1440 px and on an iPhone 13 size, light and dark,
+    with 11 sample journeys. Not verified: real devices, Safari, the optional banner film (`hero_film`, needs a
+    file under 6 MB), a screen-reader pass, uploads larger than a few MB (no server-side resizing yet).
+  - Next: the owner replaces stand-in photos (Website → Photo library); proposals in DEC-28.
+
 ## [0.17.0] · 2026-12-15 · Agent: Claude
 - **The website audit's 21 gaps are fixed, and launch items are ready to switch on** (owner, 15 Dec: "audit it, give
   me gaps an missing", then "now build - merge - push - command to update"; DEC-27). Migration 0014.

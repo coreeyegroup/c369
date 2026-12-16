@@ -5,6 +5,7 @@
  */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { photoForStyle } from '@c369/contracts';
 import { Collection } from '../../../components/Collection';
 import { publicTours, siteSettings } from '../../../lib/session';
 import { fromSlug, pick, publicUrl, slugOf } from '../../../lib/site';
@@ -29,7 +30,8 @@ export default async function Style({ params }: { params: Promise<{ style: strin
       kind="Travel styles"
       name={s}
       intro={pick(site.style_intros, s)}
-      photo=""
+      photo={photoForStyle(site.site_photos, s)}
+      photos={site.site_photos}
       tours={all ? sortTours(tagged(s), site.tour_sort_default, site.featured_tours) : null}
       lowSeats={site.low_seats_alert}
       others={site.holiday_styles.filter((x) => x !== s).map((x) => ({ name: x, href: `/travel-styles/${slugOf(x)}`, count: tagged(x).length }))}

@@ -5,6 +5,9 @@
  * Consumers: apps/api (responses), apps/web (parsing API answers).
  */
 import { z } from 'zod';
+import { DEFAULT_SITE_PHOTOS, SitePhotoSchema } from './photos';
+
+export * from './photos';
 
 /** Liveness: the API process is up. Never touches the database. */
 export const HealthSchema = z.object({
@@ -916,6 +919,22 @@ export const TOUR_SORT_LABELS: Record<TourSort, string> = {
 };
 
 const text = (max: number) => z.string().trim().max(max);
+/** Home page sections that can be ordered or hidden (0.18.0, DEC-28). */
+export const HOME_SECTIONS = ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'private', 'specialists', 'reviews', 'inspiration', 'closing'] as const;
+export type HomeSection = (typeof HOME_SECTIONS)[number];
+export const HOME_SECTION_LABELS: Record<HomeSection, string> = {
+  promises: 'Promise band',
+  feelings: 'Travel by feeling (travel styles)',
+  story: 'Featured destination story',
+  journeys: 'Departing soon',
+  globe: 'The world, connected (globe)',
+  destinations: 'Destinations mosaic',
+  private: 'Private Travel & Experiences',
+  specialists: 'People who look after you (needs the team list)',
+  reviews: 'What travellers say (needs published reviews)',
+  inspiration: 'Inspiration: seasonal collections',
+  closing: 'Closing invitation',
+};
 export const SITE_SETTING_SCHEMAS = {
   brand_name: text(60).min(2),
   tagline: text(160),
@@ -1059,6 +1078,28 @@ export const SITE_SETTING_SCHEMAS = {
   international_details: z.boolean(),
   /** Share buttons (WhatsApp, copy link) and the shortlist heart on tours. */
   share_tools: z.boolean(),
+  // 0.18.0 (DEC-28): photographic redesign. The photo library, the home page order and its new sections.
+  /** The site photo library: banner, story, Private Travel, closing band, destinations and travel styles. */
+  site_photos: z.array(SitePhotoSchema).max(300),
+  /** Home page sections in order; a section left out is hidden. */
+  home_order: z.array(z.enum(HOME_SECTIONS)).max(HOME_SECTIONS.length),
+  /** Banner: rotate slowly through the banner photos (every 8 seconds, with a pause button; never with reduced motion). */
+  hero_rotate: z.boolean(),
+  /** Banner: a short muted film loop (a web address on this site, under 6 MB); empty = photographs only. Never plays with reduced motion or data saver. */
+  hero_film: z.union([z.literal(''), z.string().trim().max(300).regex(/^\/[^\s]*\.(mp4|webm)$/i, 'A web address on this site ending in .mp4 or .webm')]),
+  /** Featured destination story: the place (its journeys are listed), title, text and best season. */
+  story_place: text(80),
+  story_title: text(120),
+  story_text: text(400),
+  story_season: text(120),
+  /** The "world, connected" line under the globe; {places} and {countries} are replaced by the real counts. */
+  globe_line: text(160),
+  /** Seasonal collections ("Inspiration"), one per line: Title | web address on this site | place or style for the photo. */
+  collections: z.array(z.string().trim().min(3).max(300)).max(8),
+  /** Tour pages opened from a Member's shared link: a small factual "Shared with you by" line (off until the owner and counsel approve). */
+  shared_by_line: z.boolean(),
+  /** "Partner with us" page and its links in the menu and footer (off until counsel approves its words). */
+  partner_page: z.boolean(),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -1093,9 +1134,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hero_tour: '',
   trust_points: [
     'compass | Handpicked journeys | Every route chosen and checked by people who travel',
-    'scales | The whole price, upfront | Every tax and fee shown before you pay',
-    'bell | With you all the way | One team on call before, during and after your trip',
-    'shield | Book with confidence | Fair cancellation terms, shown before you pay',
+    'scales | The whole price, upfront | See every tax and fee before you hold seats',
+    'bell | One team, start to finish | With you before, during and after your trip',
+    'shield | Hold your seats free | Pay only after we confirm your booking',
   ],
   holiday_styles: ['Honeymoon', 'Family holidays', 'Adventure and treks', 'Pilgrimage', 'Weekend getaways', 'Senior-friendly', 'Group and corporate'],
   show_operator: true,
@@ -1200,6 +1241,22 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   tcs_note: 'For journeys outside India, tax collected at source (TCS) is added by law when you pay, at the rate then in force. It is not a fee: you can claim it back against your income tax.',
   international_details: true,
   share_tools: true,
+  site_photos: DEFAULT_SITE_PHOTOS,
+  home_order: ['promises', 'feelings', 'story', 'journeys', 'globe', 'destinations', 'private', 'specialists', 'reviews', 'closing'],
+  hero_rotate: true,
+  hero_film: '',
+  story_place: 'Kerala',
+  story_title: 'Wake on the backwaters of Kerala.',
+  story_text: 'Houseboats drift past coconut groves, fishing nets rise against the evening sky, and the days slow to the pace of the water. Spend a night afloat, then climb into the cool tea hills of Munnar.',
+  story_season: 'Best from October to March',
+  globe_line: 'From your doorstep to {places} places across {countries} countries.',
+  collections: [
+    'Winter in the Himalaya | /tours?style=Adventure%20and%20treks | style:Adventure and treks',
+    'Diwali getaways | /tours?style=Weekend%20getaways | style:Weekend getaways',
+    'Islands and beaches | /tours?q=Maldives | place:Maldives',
+  ],
+  shared_by_line: false,
+  partner_page: false,
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -1246,13 +1303,13 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   low_seats_alert: 'Show "Only N seats left" at or below this many seats (0 = never)',
   next_steps: 'Booking page: what happens after a request (one step per line; empty = hidden)',
   fx_globe: 'Effects: turning globe of connected light points in the home banner',
-  fx_field: 'Effects: drifting constellation behind the "Our promise" band',
+  fx_field: 'Effects: drifting constellation behind the promises band under the banner',
   fx_reveal: 'Effects: sections rise gently into view on scroll',
   fx_motif: 'Effects: the 3-6-9 emblem in headings, the meaning section and the footer',
   fx_speed: 'Effects: how they move',
   brand_meaning: 'Home page "The meaning of 369" (three lines: Title | text; empty = hidden)',
   site_theme: 'Retired in 0.16.0 (use Colour mode): older noir or ivory theme',
-  fx_arcs: 'Effects: fine gold arcs across the corners of the banner and dark sections, with a slow light along them',
+  fx_arcs: 'Effects: gold arcs from India on the globe, and fine arcs on the Private travel banner',
   private_enabled: 'Private Travel & Experiences: show the page, the menu link and the consultation form',
   private_home: 'Private Travel & Experiences: feature it on the home page',
   private_menu_label: 'Private Travel: menu link text',
@@ -1292,6 +1349,18 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   tcs_note: 'International journeys: note on tax collected at source (empty = hidden)',
   international_details: 'International journeys: ask nationality, date of birth and passport validity at checkout',
   share_tools: 'Share buttons and the shortlist on tours',
+  site_photos: 'Photo library: banner, story, Private Travel, closing band, destinations and travel styles',
+  home_order: 'Home page: sections in order (a section left out is hidden)',
+  hero_rotate: 'Banner: rotate slowly through the banner photos (pause button; never with reduced motion)',
+  hero_film: 'Banner: short muted film loop, a web address on this site ending .mp4 or .webm (empty = photographs only)',
+  story_place: 'Featured story: destination (its journeys are listed; change it by season)',
+  story_title: 'Featured story: title',
+  story_text: 'Featured story: text',
+  story_season: 'Featured story: best season (empty = hidden)',
+  globe_line: 'Globe section: line under the globe ({places} and {countries} are the real counts)',
+  collections: 'Inspiration: seasonal collections (one per line: Title | web address | place:Name or style:Name for the photo)',
+  shared_by_line: 'Shared links: show "Shared with you by" on tour pages opened from a Member\'s link (owner and counsel to approve)',
+  partner_page: 'Show the "Partner with us" page and its menu and footer links (counsel to approve its words first)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 
@@ -1308,6 +1377,7 @@ export const SITE_PAGES = [
   { slug: 'privacy', title: 'Privacy notice', legal: true },
   { slug: 'direct-selling', title: 'Direct selling disclosures', legal: true },
   { slug: 'accessibility', title: 'Accessibility', legal: false },
+  { slug: 'partner', title: 'Partner with us', legal: true },
 ] as const;
 export type SitePageSlug = (typeof SITE_PAGES)[number]['slug'];
 export const SITE_PAGE_SLUGS = SITE_PAGES.map((p) => p.slug) as SitePageSlug[];

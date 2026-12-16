@@ -33,7 +33,7 @@ export function ShortlistView() {
     <ul className="cards tours">
       {saved.map((t) => (
         <li key={t.code} className="saved">
-          <TourCard t={t} />
+          <TourCard t={t} save={false} />
           <button type="button" className="link-button" onClick={() => writeShortlist(readShortlist().filter((c) => c !== t.code))}>
             Remove {t.version.title}
           </button>

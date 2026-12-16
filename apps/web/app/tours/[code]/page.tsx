@@ -13,13 +13,16 @@
  * about this journey (always, even before contact numbers are set), share and shortlist, print or save trip notes,
  * plain availability ("Available", "Only N left"), cancellation as day ranges, and search and sharing data
  * (title with length and price, Open Graph photo, canonical address, TouristTrip, breadcrumb and FAQ structured data).
+ * 0.18.0 (DEC-28): a photo gallery header (one large and four small, a swipe row on phones, a full-screen viewer);
+ * a tour without photos shows its destination's photo from the site library, else a typographic tile.
  * Must never: show internal fields, or compute the price (the API quotes it; supplements are shown as given).
  */
 import Link from 'next/link';
-import { Scene } from '../../../components/Scene';
+import { Gallery } from '../../../components/Gallery';
+import { Photo, TypeTile } from '../../../components/Photo';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { FITNESS_WORDS, mediaUrl, regionOf } from '@c369/contracts';
+import { FITNESS_WORDS, mediaUrl, photoForPlace, regionOf } from '@c369/contracts';
 import { BookingForm } from '../../../components/BookingForm';
 import { PrintButton } from '../../../components/PrintButton';
 import { ShareTools } from '../../../components/ShareTools';
@@ -153,6 +156,7 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
     ['book', 'Book'],
   ].filter((x): x is [string, string] => !!x);
   const few = (n: number) => site.low_seats_alert > 0 && n <= site.low_seats_alert;
+  const placePhoto = photoForPlace(site.site_photos, v.destination);
   return (
     <main className="wide tour-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
@@ -161,6 +165,15 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
         {region ? <Link href={`/destinations/${slugOf(region)}`}>{region}</Link> : <Link href={`/tours?category=${v.category}`}>{abroad ? 'International' : 'India'}</Link>}{' '}
         <span aria-hidden="true">/</span> <span aria-current="page">{v.title}</span>
       </nav>
+      {v.images.length > 0 ? (
+        <Gallery images={v.images} />
+      ) : placePhoto ? (
+        <div className="tour-banner">
+          <Photo photo={placePhoto} priority sizes="100vw" />
+        </div>
+      ) : (
+        <TypeTile name={v.destination} className="tour-banner" />
+      )}
       <header className="tour-head">
         <p className="label">{v.destination}</p>
         <h1>{v.title}</h1>
@@ -221,19 +234,6 @@ export default async function Tour({ params, searchParams }: { params: Promise<{
           <PrintButton />
         </div>
       </header>
-      {v.images.length === 0 && <Scene seed={t.code} className="tour-scene" />}
-      {v.images.length > 0 && (
-        <ul className={`gallery n${Math.min(v.images.length, 5)}`} aria-label="Photos">
-          {v.images.map((im, i) => (
-            <li key={im.id}>
-              <a href={mediaUrl(im.id)} target="_blank" rel="noopener">
-                {/* eslint-disable-next-line @next/next/no-img-element -- served by the API with its own caching */}
-                <img src={mediaUrl(im.id)} alt={im.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" fetchPriority={i === 0 ? 'high' : undefined} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
       <nav className="on-page" aria-label="On this page">
         <ul>
           {sections.map(([id, label]) => (
