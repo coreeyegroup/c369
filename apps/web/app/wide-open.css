@@ -1,0 +1,74 @@
+/* Wide Open homepage presentation. Scope styles to the homepage and its search dialog. */
+.wide-home { --wide-ink: #20281e; --wide-moss: #e4e9c9; --wide-lime: #dceba0; --wide-dark: #172321; --wide-paper: #fffbee; --wide-space: clamp(18px, 4.3vw, 72px); }
+.wide-home .wide-hero { display: grid; grid-template-columns: 1.06fr .94fr; align-items: center; gap: 22px; position: relative; isolation: isolate; overflow: clip; padding: clamp(42px, 5.5vw, 83px) var(--wide-space) clamp(34px, 5vw, 72px); background: var(--wide-moss); color: var(--wide-ink); }
+.wide-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), #71805a25 calc(25% - 1px), #71805a25 25%); pointer-events: none; }
+.wide-copy { min-width: 0; z-index: 1; }
+.wide-home .wide-label { font: 700 .69rem/1.4 'Inter Variable', sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+.wide-home .wide-copy h1 { margin: 19px 0 24px; font: 700 clamp(4rem, 9.7vw, 10.8rem)/.83 'Inter Variable', sans-serif; letter-spacing: -.084em; word-spacing: .045em; color: var(--wide-ink); overflow-wrap: anywhere; }
+.wide-copy h1 span { display: block; color: #485738; }
+.wide-home .wide-copy .wide-intro { color: #333e30; max-width: 39ch; font-size: clamp(.92rem, 1.2vw, 1.08rem); margin-bottom: 23px; }
+.wide-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.wide-home .wide-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 9px 16px; min-height: 49px; font: 700 .8rem/1.2 'Inter Variable', sans-serif; text-decoration: none; background: #212921; color: #fffcef; border: 1px solid transparent; }
+.wide-home .wide-button:hover { background: #394536; }
+.wide-home .wide-button.wide-outline { background: transparent; color: var(--wide-ink); border-color: currentColor; }
+.wide-home .wide-button.wide-outline:hover { background: #34413613; }
+.wide-art { min-width: 0; height: clamp(310px, 43vw, 643px); position: relative; isolation: isolate; margin: 0; }
+.wide-art::before { content: ''; position: absolute; inset: -11px 11px 11px calc(3% - 10px); border: 1px solid #66704b; z-index: -1; }
+.wide-photo { position: absolute; inset: 0 0 0 3%; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% 76%, 78% 100%, 0 100%); background: #3c5344; }
+.wide-photo img { position: absolute; top: -4%; left: -4%; width: 108%; height: 108%; max-width: none; object-fit: cover; object-position: center 54%; filter: saturate(.87); transform: translate(var(--wide-x, 0px), var(--wide-y, 0px)); transition: transform .45s cubic-bezier(.16,.75,.26,1); }
+.wide-art a.wide-stamp { position: absolute; left: -11px; bottom: 13%; z-index: 1; width: 62px; height: 62px; display: grid; place-items: center; border: 1px solid #273c22; border-radius: 50%; background: var(--wide-lime); color: #20311d; font-size: 1.55rem; text-decoration: none; transform: translate(calc(var(--wide-x, 0px) * -.65), calc(var(--wide-y, 0px) * -.65)); transition: transform .5s; }
+.wide-art figcaption { position: absolute; right: 0; bottom: 0; max-width: 57%; background: var(--wide-moss); color: #33422b; border-top: 1px solid #879369; padding: 9px 0 0 7px; font-size: .75rem; text-align: right; }
+.wide-search { padding-block: 12px; }
+.wide-home .wide-search form.search.hero-search { max-width: none; margin: 0; box-shadow: none; border: 1px solid var(--line); }
+.wide-home .wide-search details > summary { box-shadow: none; border: 1px solid var(--line); }
+.wide-home .promise-band { border-bottom: 1px solid var(--line); }
+.wide-home .wide-explore { background: var(--wide-dark); color: var(--wide-paper); padding: clamp(62px, 8vw, 108px) var(--wide-space) clamp(58px, 7vw, 95px); }
+.wide-heading { display: flex; justify-content: space-between; align-items: end; gap: 25px; margin-bottom: 26px; }
+.wide-home .wide-heading h2 { color: var(--wide-paper); margin: 11px 0 0; font: 700 clamp(3.45rem, 7vw, 8rem)/.9 'Inter Variable', sans-serif; letter-spacing: -.085em; }
+.wide-home .wide-heading > p { color: #e1e5d7; max-width: 30ch; font-size: .86rem; }
+.wide-explore .wide-label { color: var(--wide-lime); }
+.wide-track { position: relative; }
+.wide-explore[data-scroll='on'] .wide-track { height: calc(186svh + 120px); }
+.wide-explore[data-scroll='on'] .wide-stage { position: sticky; top: clamp(15px, 5vh, 60px); }
+.wide-scene { display: grid; grid-template-columns: 1.48fr .72fr; min-height: 470px; border: 1px solid #a2ad8e75; background: #21322c; }
+.wide-scene[hidden] { display: none; }
+.wide-scene-photo { position: relative; overflow: hidden; min-height: 470px; }
+.wide-scene-photo .photo, .wide-scene-photo picture, .wide-scene-photo .type-tile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wide-explore[data-motion='on'] .wide-scene:not([hidden]) .photo { animation: wide-arrive .75s ease-out both; }
+@keyframes wide-arrive { from { transform: scale(1.07); opacity: .72; } to { transform: scale(1); opacity: 1; } }
+.wide-scene-copy { padding: clamp(20px, 4vw, 57px); display: flex; flex-direction: column; align-items: start; justify-content: center; }
+.wide-home .wide-scene-copy h3 { margin: 13px 0 15px; color: var(--wide-paper); font: 400 clamp(3rem, 5.4vw, 6rem)/.86 'Cormorant Garamond Variable', Georgia, serif; letter-spacing: -.045em; }
+.wide-home .wide-scene-copy p:not(.wide-label) { color: #edf0dd; max-width: 33ch; font-size: .88rem; margin: 0 0 20px; }
+.wide-home .wide-button.wide-lime, .wide-home .wide-button.wide-lime:hover { background: var(--wide-lime); color: #1b291d; }
+.wide-jump { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.wide-home .wide-jump button { background: transparent; border: 1px solid #d7ddc66c; color: var(--wide-paper); min-height: 44px; padding: 7px 14px; font-size: .78rem; }
+.wide-home .wide-jump [aria-pressed=true] { background: var(--wide-lime); color: var(--wide-ink); border-color: var(--wide-lime); }
+.wide-progress { height: 2px; margin-top: 13px; background: #bfc6b944; }
+.wide-progress span { display: block; height: 100%; background: var(--wide-lime); }
+.wide-home dialog.wide-dialog { width: min(570px, calc(100% - 30px)); padding: clamp(19px, 5vw, 40px); background: var(--bg); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 22px 80px #121913a8; }
+.wide-dialog::backdrop { background: #101911cc; }
+.wide-home .wide-dialog h2 { margin: 0 36px 15px 0; font: 700 clamp(2.55rem, 6vw, 4rem)/.92 'Inter Variable', sans-serif; letter-spacing: -.07em; }
+.wide-home .wide-close { position: absolute; right: 10px; top: 10px; min-height: 44px; min-width: 44px; border: 1px solid var(--line); background: transparent; color: var(--fg); font-size: 20px; }
+.wide-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wide-fields label { display: grid; gap: 4px; font-size: .84rem; min-width: 0; }
+.wide-fields label:first-child, .wide-fields button { grid-column: 1 / -1; }
+.wide-fields input, .wide-fields select { width: 100%; min-width: 0; border: 1px solid var(--line); min-height: 44px; background: var(--surface); color: var(--fg); padding: 7px 9px; }
+.wide-fields button { background: var(--book); color: var(--on-book); min-height: 46px; border: 0; }
+.wide-home .h-head h2 { font-family: 'Inter Variable', sans-serif; font-weight: 670; letter-spacing: -.075em; }
+html[data-theme='dark'] .wide-home { --wide-moss: #28362a; --wide-ink: #f0f3d9; --wide-dark: #141e1c; }
+html[data-theme='dark'] .wide-home .wide-copy h1 span { color: #dceba0; }
+html[data-theme='dark'] .wide-home .wide-copy .wide-intro, html[data-theme='dark'] .wide-art figcaption { color: #e4ebd2; }
+html[data-theme='dark'] .wide-home .wide-jump [aria-pressed=true] { color: #20281e; }
+@media (max-width: 810px) {
+  .wide-home .wide-hero { grid-template-columns: 1fr; gap: 24px; padding-top: 39px; }
+  .wide-home .wide-copy h1 { font-size: clamp(3.85rem, 14.2vw, 7rem); margin: 14px 0 17px; }
+  .wide-art { height: clamp(260px, 66vw, 430px); margin-left: 12px; }
+  .wide-art a.wide-stamp { width: 49px; height: 49px; left: -7px; }
+  .wide-heading { display: grid; gap: 13px; }
+  .wide-scene { grid-template-columns: 1fr; min-height: 0; }
+  .wide-scene-photo { min-height: 0; height: clamp(200px, 54vw, 360px); }
+  .wide-scene-copy { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wide-home .wide-photo img, .wide-home .wide-art .wide-stamp, .wide-home .wide-explore .wide-scene .photo { animation: none !important; transition: none !important; transform: none !important; }
+}

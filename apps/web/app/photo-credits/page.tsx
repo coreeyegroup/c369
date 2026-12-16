@@ -20,6 +20,16 @@ export default async function PhotoCredits() {
       <h1>Photo credits</h1>
       <p className="lede">The photographs on this site and the people who took them.</p>
       <ul className="credit-list">
+        {site.home_wide_open && (
+          <li>
+            {/* Packaged editorial photo, served from this application. */}
+            <img src="/photos/home/faroe-mobile.webp" width="120" height="120" alt="A waterfall off the cliffs at Gásadalur" loading="lazy" />
+            <div><strong>Gásadalur, Faroe Islands</strong><p>
+              Photograph by Andrew St Lawrence, <a href="https://unsplash.com/photos/TOLpHefimGg" rel="noopener nofollow">on Unsplash</a>, under the{' '}
+              <a href="https://unsplash.com/license" rel="noopener nofollow">Unsplash License</a>. Cropped and resized.
+            </p></div>
+          </li>
+        )}
         {photos.map((p) => {
           const s = photoSource(p);
           const stock = s.kind === 'stock' ? stockPhoto(s.slug) : undefined;

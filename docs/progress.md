@@ -3,6 +3,12 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.20.0 · Wide Open homepage (DEC-30)
+
+The public homepage defaults to the approved Wide Open concept. Website settings can restore the existing layout. The destination switcher sends searches through the live catalogue contract. The existing programme toggle governs the Member Program link and page. Uploaded hero photography takes precedence over the licensed editorial fallback.
+
+Verification: production build and workspace typecheck passed. All 137 script, web and PostgreSQL API tests passed. The targeted Playwright run passed 17 browser tests, with the phone-only test skipped on desktop. It covered homepage search, destination controls, reduced motion, display modes, guest booking and Member sign-in and dashboard access in desktop and phone-sized Chromium. Production deployment remains an operator action.
+
 ## v0.19.0 · the world, connected: a living globe banner (DEC-29)
 
 | Item | Status | Evidence |

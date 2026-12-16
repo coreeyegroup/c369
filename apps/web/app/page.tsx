@@ -17,7 +17,7 @@
  */
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
-import { WORLD_REGIONS, iconLine, mediaUrl, photoSource, pointOf, photoForPlace, photoForStyle, photosFor, regionOf, type HomeSection, type LineIcon as IconName, type SitePhoto, type TourPublic } from '@c369/contracts';
+import { WORLD_REGIONS, iconLine, mediaUrl, photoSource, pointOf, photoForPlace, photoForStyle, photosFor, regionOf, type HomeSection, type LineIcon as IconName, type SitePhoto, type TourPublic, isStandIn } from '@c369/contracts';
 import { pickFeatured, TourCard } from '../components/TourCard';
 import { Emblem } from '../components/Emblem';
 import { LineIcon, iconFor } from '../components/LineIcon';
@@ -27,6 +27,8 @@ import { HeroControls } from '../components/HeroControls';
 import { ConnectedGlobe } from '../components/ConnectedGlobe';
 import { WorldGlobe, type GlobePlace } from '../components/WorldGlobe';
 import { Stars } from '../components/Stars';
+import { WideOpen } from '../components/WideOpen';
+import './wide-open.css';
 import { Universe } from '../components/Universe';
 import { publicTours, publishedReviews, siteSettings } from '../lib/session';
 import { coordsOf, fill, placesOf } from '../lib/places';
@@ -606,10 +608,31 @@ export default async function Home() {
 
   const order = site.home_order.filter((k, i, a) => a.indexOf(k) === i);
   const closingAt = order.indexOf('closing');
+  const showcase = site.home_wide_open && site.home_regions && order.includes('destinations');
+  const photo = heroes.find((h) => !isStandIn(h));
+  const chapters = [
+    { place: 'Kerala', title: 'Follow the backwaters.', body: 'Wake up by the water, watch life along the banks, then head inland to the tea country of Munnar.' },
+    { place: 'Italy', title: 'Take the scenic route.', body: 'Watch life along a Venetian canal, find a quiet spot for lunch and make time to explore on foot.' },
+    { place: 'Japan', title: 'See the seasons change.', body: 'Take your time in Kyoto’s temple gardens and see how the light changes on the water.' },
+  ].map((chapter) => ({ ...chapter, photo: photoForPlace(lib, chapter.place) }));
+  const wide = site.home_wide_open && (
+    <WideOpen
+      title={site.hero_title === 'The world, connected.' ? 'The world, wide open.' : site.hero_title}
+      tagline={site.tagline}
+      intro={site.intro}
+      featuredPhoto={photo}
+      chapters={showcase ? chapters : []}
+      animate={site.fx_reveal && site.fx_speed !== 'still'}
+      assurance={order[0] === 'promises' ? sections.promises : undefined}
+      desktopSearch={<SearchFields places={placeNames} idp="hs" />}
+      mobileSearch={<SearchFields places={placeNames} idp="ps" />}
+      dialogSearch={<SearchFields places={placeNames} idp="wide-dialog" />}
+    />
+  );
 
   return (
-    <main className="home home2">
-      {globeMode ? (
+    <main className={`home home2${wide ? ' wide-home' : ''}`}>
+      {wide || (globeMode ? (
         <section className="hero3" aria-labelledby="hero-title" data-under-header="">
           <div className="hero3-sky" aria-hidden="true" />
           <div className="hero3-globe">
@@ -644,12 +667,12 @@ export default async function Home() {
           <div className="hero2-inner wrap">{heroText}</div>
           <HeroControls count={heroes.length} rotate={site.hero_rotate} film={site.hero_film} captions={heroes.map((h) => h.caption)} />
         </section>
-      )}
+      ))}
 
       {order.map((k, i) => (
         <Fragment key={k}>
           {i === closingAt && legacy}
-          {sections[k] || null}
+          {!(wide && i === 0 && k === 'promises') && (sections[k] || null)}
         </Fragment>
       ))}
       {closingAt < 0 && legacy}

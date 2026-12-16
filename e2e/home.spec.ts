@@ -58,12 +58,15 @@ test('the menu button holds the browse links on a phone', async ({ page }, info)
   await expect(page).toHaveURL(/\/tours\?category=international$/);
 });
 
-test('0.19.0 the globe of real places in the banner; the meaning of 369 text is off by default; reduced motion hides nothing', async ({ browser }) => {
+test('the configured homepage and reduced-motion mode keep content readable', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.goto('/');
   // 0.19.0 (DEC-29): the banner is the globe of places by default (Website setting hero_style); photographs otherwise.
-  if ((await page.locator('.hero3').count()) > 0) {
+  if (await page.locator('.wide-hero').count()) {
+    await expect(page.locator('.wide-photo img')).toBeVisible();
+    await expect(page.locator('.wide-explore')).toHaveAttribute('data-scroll', 'off');
+  } else if ((await page.locator('.hero3').count()) > 0) {
     await expect(page.locator('canvas.world-globe-canvas')).toHaveAttribute('role', 'img');
     await expect(page.locator('canvas.world-globe-canvas')).toHaveAttribute('aria-label', /globe of the world/);
   } else await expect(page.locator('.hero2 img.photo').first()).toBeVisible();
@@ -100,4 +103,38 @@ test('0.16.0 browse by region: the region tab filters the journeys and can be re
   await expect(page.getByRole('navigation', { name: 'Region' }).getByRole('link', { name: 'Europe' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: 'Remove filter: Europe' }).click();
   await expect(page).toHaveURL(/\/tours$/);
+});
+
+
+test('Wide Open changes destination and hands the selected place to the current search', async ({ page }, info) => {
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/The world,\s*wide open\./);
+  const showcase = page.locator('.wide-explore');
+  await page.locator('.wide-actions').getByRole('link', { name: 'Explore destinations' }).click();
+  const chooser = showcase.getByRole('group', { name: 'Choose a destination' });
+  await expect(chooser).toBeVisible();
+  if (info.project.name === 'desktop') {
+    await expect(showcase).toHaveAttribute('data-scroll', 'on');
+    await showcase.locator('.wide-track').evaluate((track) => {
+      const stage = track.querySelector('.wide-stage') as HTMLElement;
+      const offset = parseFloat(getComputedStyle(stage).top) || 0;
+      const range = track.clientHeight - stage.offsetHeight;
+      window.scrollTo({ top: window.scrollY + track.getBoundingClientRect().top - offset + range / 2, behavior: 'instant' });
+    });
+    await expect(chooser.getByRole('button', { name: 'Italy' })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await chooser.getByRole('button', { name: 'Japan' }).click();
+  await expect(showcase.getByRole('heading', { name: 'See the seasons change.' })).toBeVisible();
+  const open = showcase.getByRole('link', { name: 'Find Japan journeys' });
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Where to')).toHaveValue('Japan');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await dialog.getByLabel('Travellers').selectOption('2');
+  await dialog.getByRole('button', { name: 'Find journeys' }).click();
+  await expect(page).toHaveURL(/\/tours\?q=Japan&month=&travellers=2$/);
 });

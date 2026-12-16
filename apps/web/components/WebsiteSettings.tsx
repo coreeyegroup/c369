@@ -29,7 +29,7 @@ const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
 const TEXT_LISTS: SiteSettingKey[] = ['collections', 'home_order', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps', 'brand_meaning', 'private_overview', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement', 'memberships', 'team', 'region_photos', 'region_intros', 'style_intros'];
 /** Lists whose lines may start with an icon name ("lock | Discretion"). */
 const ICON_LISTS: SiteSettingKey[] = ['trust_points', 'private_values', 'private_capabilities'];
-const BOOLEANS: SiteSettingKey[] = ['hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
+const BOOLEANS: SiteSettingKey[] = ['home_wide_open', 'hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {
