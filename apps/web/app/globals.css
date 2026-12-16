@@ -1550,7 +1550,7 @@ html[data-theme='dark'] .home2 form.search label { color: var(--muted); }
 .home2 .popular span { color: rgba(255, 255, 255, 0.85) !important; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
 .search-sheet { display: none; }
 .hero2-controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
-.hero2-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+.hero2-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; filter: brightness(0.72); }
 .hero2-dots { position: absolute; right: 28px; bottom: 64px; display: flex; gap: 8px; align-items: center; pointer-events: auto; }
 .hero2-dot { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
 .hero2-dot::after { content: ''; width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.5); transition: width 0.3s ease, background 0.3s ease; }
@@ -1783,3 +1783,10 @@ footer.site .footer-memberships { max-width: 1200px; margin-left: auto; margin-r
 .hero2-kicker { font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 600; color: rgba(255, 255, 255, 0.9) !important; margin: 0 0 18px; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4); }
 .private-band .pf-tagline { color: rgba(255, 255, 255, 0.85) !important; font-size: 16px; margin: -12px 0 30px; }
 .promise-band { position: relative; overflow: hidden; isolation: isolate; } .promise-band .band-universe { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.7; pointer-events: none; }
+/* The phone menu sheet has a light background in light mode: its links keep the page colours even while the header
+   sits over the banner photograph (where the header's own links turn white). */
+.site-header[data-over] nav.mainbar details.menu .menu-sheet a:not(.button) { color: var(--fg) !important; text-shadow: none; }
+.site-header[data-over] nav.mainbar details.menu .menu-sheet li.menu-big a { color: var(--ink) !important; }
+/* While the phone menu is open, the header is solid again so the brand and the close button stay visible. */
+.site-header[data-over]:has(details.menu[open]) { background: var(--bg) !important; }
+.site-header[data-over]:has(details.menu[open]) nav.mainbar .brand, .site-header[data-over]:has(details.menu[open]) details.menu > summary, .site-header[data-over]:has(details.menu[open]) .icon-link, .site-header[data-over]:has(details.menu[open]) nav.mainbar > a { color: var(--fg) !important; text-shadow: none; }

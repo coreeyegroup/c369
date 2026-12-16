@@ -34,8 +34,10 @@ export function HeroControls({ count, rotate, film, captions }: { count: number;
   }, [rotate, calm, paused, count, showFilm]);
 
   return (
+    <>
+    {/* The film covers the banner photo (a sibling of the photo layer, not inside the zero-height controls). */}
+    {showFilm && <video className="hero2-film" src={film} autoPlay muted loop playsInline preload="none" aria-hidden="true" />}
     <div ref={ref} className="hero2-controls">
-      {showFilm && <video className="hero2-film" src={film} autoPlay muted loop playsInline preload="none" aria-hidden="true" />}
       {count > 1 && !showFilm && (
         <div className="hero2-dots" role="group" aria-label="Banner photos">
           {rotate && !calm && (
@@ -53,5 +55,6 @@ export function HeroControls({ count, rotate, film, captions }: { count: number;
         </div>
       )}
     </div>
+    </>
   );
 }
