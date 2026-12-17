@@ -68,8 +68,8 @@ export function TrustHome({ site, tours, places, reviews, months }: Props) {
     .sort((a, b) => featuredRank(a.t.code) - featuredRank(b.t.code) || a.d.startDate.localeCompare(b.d.startDate))
     .slice(0, site.featured_count);
   const groupFrom = tours.length ? Math.min(...tours.map((t) => t.fromPrice)) : 0;
-  const india = places.filter((p) => p.country === 'India').slice(0, 6);
-  const abroad = places.filter((p) => p.country !== 'India').slice(0, 6);
+  const india = places.filter((p) => p.country === 'india').slice(0, 6);
+  const abroad = places.filter((p) => p.country !== 'india').slice(0, 6);
   const trust = site.trust_points.slice(0, 4).map((l) => {
     const [title, ...rest] = l.replace(/^[a-z-]+\s*\|\s*(?=.*\|)/i, '').split('|');
     return { title: title.trim(), text: rest.join('|').trim() };

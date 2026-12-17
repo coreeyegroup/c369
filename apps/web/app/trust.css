@@ -93,7 +93,7 @@ main.th:not(.dash) { max-width: none; padding: 0; }
 .th .band .btn { border-color: var(--band-accent); color: var(--band-accent); }
 .th .band .btn.solid { background: var(--band-accent); color: #13201a; }
 .th .mono { width: 48px; height: 48px; border-radius: 50%; background: var(--deep); color: #efe9da; display: grid; place-items: center; font: 400 17px var(--serif); flex: none; overflow: hidden; }
-.th .mono img { width: 100%; height: 100%; object-fit: cover; }
+.th .mono img { position: static; width: 100%; height: 100%; object-fit: cover; }
 .th .row { display: flex; gap: 14px; align-items: center; }
 .th .pic { position: relative; overflow: hidden; background: var(--surface-2); }
 .th .pic img, .th .pic .type-tile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
