@@ -8,6 +8,15 @@ import { expect, test } from '@playwright/test';
 
 test('private travel featured on the home page and in the menu', async ({ page }, info) => {
   await page.goto('/');
+  // 0.22.0 (DEC-32): the Quiet Trust layout shows a Privilege journeys band; the classic layout keeps its feature.
+  if (await page.locator('#privilege-journeys').count()) {
+    const band = page.locator('#privilege-journeys');
+    await expect(band.getByRole('heading', { level: 2 })).toBeVisible();
+    if (info.project.name !== 'mobile') await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Private travel' }).first()).toBeVisible();
+    await band.getByRole('link', { name: 'Begin a privilege journey' }).click();
+    await expect(page).toHaveURL(/\/private$/);
+    return;
+  }
   const feature = page.locator('section.private-feature');
   await expect(feature.getByRole('heading', { level: 2, name: 'Private Travel & Experiences' })).toBeVisible();
   await expect(feature.getByRole('list', { name: 'Our values' }).getByRole('listitem')).toHaveCount(4);

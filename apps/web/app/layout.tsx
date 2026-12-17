@@ -15,13 +15,22 @@
  * the light, dark and device switch returns to the header on wide screens; on phones the menu is a full-screen sheet
  * with large links and WhatsApp and call buttons at the foot; "Partner with us" joins the menu only while
  * partner_page is on.
- * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the header beyond
+ * 0.22.0 (DEC-32): while home_layout is "trust", data-look="trust" restyles the site (trust.css), the header names
+ * group and custom trips, and a slim top bar holds the phone and hours, "Find your booking", "Member Program" (while
+ * member_program_page is on) and "Member area" (owner approved the preview with this bar on 17 Dec 2026).
+ * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the page body;
+ * outside the top bar they stay in the menu and footer. Earlier rule kept for the classic layout: no Member Program
+ * links in the header beyond
  * the menu (owner, 14 Dec 2026: "Partner with us" in the menu and footer only, once those pages exist).
  */
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/cormorant-garamond';
+import '@fontsource/libre-caslon-text/400.css';
+import '@fontsource/libre-caslon-text/400-italic.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
 import { Reveal } from '../components/Reveal';
 import { BrandName } from '../components/BrandName';
 import { Emblem } from '../components/Emblem';
@@ -35,6 +44,7 @@ import { currentAccount, publicTours, sharedByName, siteSettings } from '../lib/
 import { placesOf } from '../lib/places';
 import { publicUrl, real, slugOf, tel, whatsapp } from '../lib/site';
 import './globals.css';
+import './trust.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await siteSettings();
@@ -63,6 +73,14 @@ export async function generateViewport(): Promise<Viewport> {
   };
 }
 
+/** 0.22.0 (DEC-32): browse links of the quiet-trust site; Private travel joins before "Plan a trip" while it is on. */
+const TRUST_BROWSE = [
+  { href: '/destinations', label: 'Destinations' },
+  { href: '/tours', label: 'Group trips' },
+  { href: '/#custom', label: 'Custom trips' },
+  { href: '/contact#plan', label: 'Plan a trip' },
+];
+
 /** The browse links, shown in the header on wide screens and in the menu on phones. */
 const BROWSE = [
   { href: '/destinations', label: 'Destinations' },
@@ -74,7 +92,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [account, site, tours] = await Promise.all([currentAccount(), siteSettings(), publicTours()]);
   // 0.21.0 (DEC-31): who shared this visit, only while the switch is on (counsel to approve the line first).
   const sharedBy = site.shared_by_line ? await sharedByName() : '';
-  const browse = site.private_enabled ? [...BROWSE.slice(0, 2), { href: '/private', label: site.private_menu_label }, ...BROWSE.slice(2)] : BROWSE;
+  const trust = site.home_layout === 'trust';
+  // 0.22.0 (DEC-32): the quiet-trust site names the three ways to travel in the header.
+  const base = trust ? TRUST_BROWSE : BROWSE;
+  const browse = site.private_enabled ? [...base.slice(0, base.length - 1), { href: '/private', label: site.private_menu_label }, ...base.slice(base.length - 1)] : base;
   const first = site.color_mode === 'dark' ? 'dark' : 'light';
   const waNumber = real(site.contact_whatsapp);
   const phone = real(site.contact_phone);
@@ -93,7 +114,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     openingHours: undefined,
   };
   return (
-    <html lang="en-IN" data-theme={first} data-mode={site.color_mode} suppressHydrationWarning>
+    <html lang="en-IN" data-theme={first} data-mode={site.color_mode} data-look={trust ? 'trust' : undefined} suppressHydrationWarning>
       <head>
         {/* Before paint: the visitor's saved mode, or the site's; "system" follows the device. */}
         <script dangerouslySetInnerHTML={{ __html: modeScript(site.color_mode) }} />
@@ -103,6 +124,37 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a className="skip" href="#content">
           Skip to content
         </a>
+        {trust && (
+          <div className="topbar">
+            <div className="wrap">
+              {(phone || real(site.office_hours)) && (
+                <p className="reach">
+                  {phone && (
+                    <>
+                      Call <a href={tel(phone)} className="strong">{phone}</a>
+                    </>
+                  )}
+                  {real(site.office_hours) && <span>{phone ? ' · ' : ''}{site.office_hours}</span>}
+                </p>
+              )}
+              <ul aria-label="Bookings and Members">
+                <li>
+                  <Link href="/booking/lookup">Find your booking</Link>
+                </li>
+                {site.member_program_page && (
+                  <li>
+                    <Link href="/member-program">Member Program</Link>
+                  </li>
+                )}
+                <li>
+                  <Link href={account?.roles.includes('member') ? '/member' : '/member/sign-in'} className="strong">
+                    Member area
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+        )}
         <header className="site-header">
           <nav aria-label="Main" className="mainbar wrap">
             <Link href="/" className="brand" aria-label={`${site.brand_name} home`}>

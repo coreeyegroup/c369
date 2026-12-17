@@ -3,6 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.22.0 · Quiet Trust website (DEC-32)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Quiet Trust home (`home_layout`, default `trust`; `classic` kept) with trip finder, ways to travel, departures, custom trips, privilege, places, undertakings, partners, people, contact | implemented, verified locally (desktop and phone) | build, typecheck, `e2e/home.spec.ts`, `e2e/private.spec.ts`, screenshots |
+| Top bar and "Work with us" footer column | implemented, verified locally | `e2e/account.spec.ts`, screenshots |
+| `/member-program` (no rates), `/travel-partners` (contact only) | implemented, verified locally | screenshots, build |
+| Member area: My trips and My business | implemented, verified locally | `e2e/dashboards.spec.ts` |
+| Polishing pass, partner application form, rates on the Member Program page | not started (owner; counsel for rates) | |
+
 ## v0.21.0 · people connecting people: share links (DEC-31)
 
 | Item | Status | Evidence |

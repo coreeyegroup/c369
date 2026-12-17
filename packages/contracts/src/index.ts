@@ -845,6 +845,9 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 export const FX_SPEEDS = ['still', 'calm', 'lively'] as const;
 /** The home banner (0.19.0, DEC-29): a living globe of your places' photographs, or full photographs that turn. */
 export const HERO_STYLES = ['globe', 'photo'] as const;
+/** Home page layout (0.22.0, DEC-32): "trust" is the quiet-trust page built around the three ways to travel; "classic" keeps the 0.18 to 0.21 photo, globe and Wide Open page. */
+export const HOME_LAYOUTS = ['trust', 'classic'] as const;
+export const HOME_LAYOUT_LABELS: Record<(typeof HOME_LAYOUTS)[number], string> = { trust: 'Quiet trust: group, custom and privilege trips', classic: 'Classic: photo, globe or Wide Open banner' };
 export const HERO_STYLE_LABELS: Record<(typeof HERO_STYLES)[number], string> = { globe: 'The world, connected: a globe of your places, each in its photograph', photo: 'Full photographs that turn (the Photo library banner photos)' };
 export const FX_SPEED_LABELS: Record<(typeof FX_SPEEDS)[number], string> = { still: 'Still (drawn, not moving)', calm: 'Calm', lively: 'Lively' };
 
@@ -1118,6 +1121,14 @@ export const SITE_SETTING_SCHEMAS = {
   share_window_days: z.number().int().min(1).max(90),
   /** "Partner with us" page and its links in the menu and footer (off until counsel approves its words). */
   partner_page: z.boolean(),
+  // 0.22.0 (DEC-32): the quiet-trust site built around group, custom and privilege trips.
+  home_layout: z.enum(HOME_LAYOUTS),
+  /** Member Program information page (/member-program) and its links in the top bar and footer. */
+  member_program_page: z.boolean(),
+  /** Travel partners page (/travel-partners) for travel companies, and its footer link. */
+  travel_partners_page: z.boolean(),
+  /** Contact for travel companies who want to partner (an email address or phone); empty = the main contact. */
+  partners_contact: text(120),
 } as const;
 export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
@@ -1279,6 +1290,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   shared_by_line: false,
   share_window_days: 30,
   partner_page: false,
+  home_layout: 'trust',
+  member_program_page: true,
+  travel_partners_page: true,
+  partners_contact: '',
 };
 /** Marks a default that must be replaced before the public launch (shown to staff as a warning). */
 export const PLACEHOLDER_MARK = '[Placeholder]';
@@ -1387,6 +1402,10 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   shared_by_line: 'Shared links: show "Shared with you by <first name>" under the header after someone opens a Member\'s link (owner and counsel to approve)',
   share_window_days: 'Shared links: days a Member\'s link is remembered in the visitor\'s browser (the latest link opened counts)',
   partner_page: 'Show the "Partner with us" page and its menu and footer links (counsel to approve its words first)',
+  home_layout: 'Home page layout: quiet trust (group, custom and privilege trips) or the classic banner page',
+  member_program_page: 'Show the Member Program information page and its links in the top bar and footer',
+  travel_partners_page: 'Show the travel partners page for travel companies and its footer link',
+  partners_contact: 'Travel partners page: email or phone for travel companies (empty = the main contact)',
 };
 export const UpdateSiteSettingSchema = z.object({ key: z.enum(SITE_SETTING_KEYS as [SiteSettingKey, ...SiteSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 
