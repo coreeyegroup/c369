@@ -205,3 +205,18 @@ export async function sharedByName(): Promise<string> {
   const r = await getJson('/api/share/by', (x) => SharedBySchema.parse(x));
   return r?.name ?? '';
 }
+
+/* ---------- Payments, suppliers and aftercare (0.23.0, DEC-33) ---------- */
+
+export type SupplierRow = { id: string; name: string; kind: 'hotel' | 'transport' | 'dmc' | 'activity' | 'guide' | 'airline' | 'other'; contactName: string; email: string; phone: string; gstin: string; address: string; notes: string; status: string; updatedAt: string };
+export type ExceptionRow = { kind: string; id: string; bookingId: string; reference: string; amount: number | null; reason: string; action: string; at: string };
+export type PaymentRow = { id: string; bookingId: string; reference: string; purpose: string; method: string; amount: number; capturedAmount: number | null; status: string; provider: string; providerPaymentId: string | null; evidenceRef: string | null; review: string | null; reviewed: boolean; createdAt: string; capturedAt: string | null };
+export type RunRow = { id: string; from: string; to: string; counts: Record<string, number>; by: string | null; at: string };
+export type ManifestDeparture = { id: string; startDate: string; tourTitle: string; bookings: number };
+export type RecoveryRow = { id: string; bookingId: string; reference: string; supplierId: string; supplierName: string; expected: number; recovered: number; status: string; note: string; updatedAt: string };
+export const suppliersList = () => getJson('/api/admin/suppliers', (x) => x as SupplierRow[]);
+export const paymentExceptions = () => getJson('/api/admin/payments/exceptions', (x) => x as ExceptionRow[]);
+export const recentPayments = () => getJson('/api/admin/payments', (x) => x as PaymentRow[]);
+export const reconciliationRuns = () => getJson('/api/admin/payments/runs', (x) => x as RunRow[]);
+export const manifestDepartures = () => getJson('/api/admin/manifests', (x) => x as ManifestDeparture[]);
+export const recoveries = () => getJson('/api/admin/recoveries', (x) => x as RecoveryRow[]);

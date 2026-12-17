@@ -627,10 +627,11 @@ released automatically within a minute. If a departure is sold out, the form off
 5. Open **Emails to the customer (n)** on the card to see each email, when it was written and its status; **Show the
    text** shows exactly what was (or would be) sent.
 
-A confirmed booking cannot be cancelled here yet; that comes with refunds in Phase 3. Customers who gave only a mobile
-number get no message yet (SMS is planned): call or message them.
+A confirmed booking is cancelled through **Payments and aftercare** on its card (section 8.15), so the refund is
+worked out and approved. Customers who gave a mobile number also get a text message (sandbox first, section 8.15).
 
-The **Waitlist** section lists people waiting for sold-out dates; contact them yourself when seats open.
+The **Waitlist** section lists people waiting for sold-out dates. When seats free up they are offered automatically,
+in order, for 24 hours (booking options); the **Offer** column shows who has been offered seats.
 
 ### 8.8 Booking options (Owner or Developer)
 
@@ -647,6 +648,18 @@ the **Developer**. Everyone else sees the values only. Type the new value and a 
 | Waitlist when sold out | Yes |
 | Infants take a seat | No |
 | Email the customer about their booking | Yes |
+| Customers can pay online | Yes (only works when the server has payments on, section 8.15) |
+| Customers can pay before the desk confirms | No |
+| Deposit to secure a booking (% of the price; 0 = pay in full) | 25 |
+| Balance due this many days before departure | 30 |
+| An online payment page stays open for (minutes) | 30 |
+| Vouchers only once fully paid | Yes |
+| Cancellation charge never more than what was paid | Yes |
+| Offer freed seats to the waitlist automatically | Yes |
+| A waitlist offer is kept for (hours) | 24 |
+| Text the customer about their booking (SMS) | Yes |
+| Flag bookings waiting for confirmation longer than (hours) | 48 |
+| Remind about the balance this many days before it is due | 7 |
 
 "Email the customer about their booking" switches booking emails off for the business even when the server can send
 them (section 8.9).
@@ -857,6 +870,48 @@ They are published with the version, like the rest of the tour.
 **Reviews** (`/admin/reviews`, catalog.publish). Waiting reviews come first. Publish or hide each with a short note.
 You cannot decide on a review of your own booking.
 
+### 8.15 Payments, cancellations, refunds, documents and suppliers (0.23.0)
+
+**No real money moves.** The server has two payment modes, set in `/etc/c369/c369.env`:
+
+| `PAYMENT_PROVIDER` | What customers see |
+|---|---|
+| `off` (standard on the server) | "Online payment is not open yet. Our team will send you bank transfer details." Staff record what was paid. |
+| `sandbox` | Pay buttons open a **test payment page** marked SANDBOX (Pay successfully, Make it fail, Leave without paying). Receipts and invoices are marked TEST. |
+
+To try the sandbox on the server: add `PAYMENT_PROVIDER=sandbox` to `/etc/c369/c369.env`, then
+`sudo systemctl restart c369-api`. Remove the line (or set `off`) and restart to close it again. A real payment
+company (Razorpay, Cashfree, PayU, Stripe) needs the Owner's approval, a new adapter and live keys; it is not built.
+
+**What the customer does** (on their booking page, under **Payment and documents**): pays the deposit (25%) or in
+full, later the balance; sees receipts, invoice, travel voucher and credit notes and prints them; asks to cancel the
+whole booking or some travellers, sees the estimated refund first, and can withdraw the request.
+
+**What the desk does** (Bookings, open **Payments and aftercare** on a booking card):
+
+| Part | Who | What |
+|---|---|---|
+| Payments | Finance (record), a second person (verify) | Record a bank transfer, UPI, cash or cheque with its reference; another person verifies it against the bank statement. Online payments arrive by themselves. |
+| Refunds | Finance asks, an approver decides | Ask for a refund (goodwill, overpayment). Approve or decline needs "Approve refunds" and a person other than the one who asked; above ₹50,000 only the **Owner** (Access settings, "Above this amount the Owner must approve"). An approved refund paid outside the payment company is marked **Paid** with the bank reference. |
+| Cancellation | Desk asks, an approver decides | Cancel all or some travellers with a cause (customer, operator, supplier, force majeure). The refund follows the booking's own cancellation tiers; operator or supplier cause refunds 100%. Another person with "Approve cancellations" decides, and may change the refund with a reason. |
+| Changes | Desk | Replace a traveller, add or remove add-ons, change the itinerary. Each change re-prices the booking, is kept in **Changes after booking**, and the customer is told. |
+| Suppliers | Supplier desk | Link the hotel, transport or local operator with their confirmation number and cost; record money to recover from a supplier. |
+| Delivery | Desk | After the trip, mark it completed, partly delivered or no-show. Issue (or re-issue) the travel voucher. |
+| Documents | Desk | View and print the receipt, invoice, voucher and credit notes. Numbers run per financial year (RCT/2026-27/000001). |
+
+**Payments** (staff menu) lists what needs a person: payments to review (late, overpaid, disputed), refunds and
+cancellations waiting for a decision, bookings waiting for confirmation too long. **Reconcile** compares the
+payment company's settlement report (fee and GST) with our records and lists differences.
+
+**Suppliers** (staff menu) keeps hotels, transport, local operators and guides with contacts and GSTIN, departure
+manifests (who travels, with which supplier) and supplier recoveries.
+
+**Phone bookings**: Bookings, **Book for a caller**: choose the tour, departure and travellers; the customer gets the
+same emails and booking link as if they had booked online.
+
+**Texts (SMS)**: written for every booking message to customers with a mobile number and shown on the desk as
+"Not sent (sandbox)". Real sending needs an Indian DLT-registered SMS gateway (proposal; Owner approval).
+
 ---
 
 ## 9. Members and Customers
@@ -879,13 +934,10 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 
 | Area | What is missing | Planned phase |
 |---|---|---|
-| Payments | Online payment, receipts, invoices, balances | 3 |
-| Cancelling a confirmed booking, refunds | The desk cannot cancel a confirmed booking | 3 |
-| SMS and WhatsApp messages | Booking emails work (8.9); customers who gave only a mobile number get no message | proposal (same outbox) |
+| Real payment company (live payments) | Sandbox and offline payments work (8.15); a live provider needs the Owner's approval and keys | proposal |
+| Real SMS sending and WhatsApp | Texts are written and shown in sandbox (8.15); sending needs a DLT-registered gateway | proposal (same outbox) |
+| GST breakdown on invoices | Invoices show the total; tax lines after a CA reviews them | proposal |
 | Photos on other storage | Photos are on the server's disk (backed up with each deploy); S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze B2) and automatic resizing are proposals | proposal |
-| Vouchers and travel documents, supplier records | Not built | 3 |
-| Staff-created bookings (phone bookings) | Staff book through the public page like a customer | 2 follow-up |
-| Automatic waitlist offers | Staff contact waitlisted people themselves | 2 follow-up |
 | Forgot-password by email or SMS | An administrator resets the password | not scheduled; proposal |
 | Member enrolment, referral links, attribution | Not built | 4 |
 | Commission plans, earnings, adjustments | Not built | 5 |

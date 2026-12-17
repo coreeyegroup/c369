@@ -3,6 +3,7 @@
  * and booking emails through the outbox. Runs against a real PostgreSQL database (TEST_DATABASE_URL).
  * Must never: send real email (the sender here is the sandbox or a stub), or weaken the two-person publish rule.
  */
+import { SandboxSms } from '../src/notify/sms.adapter';
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { INestApplication } from '@nestjs/common';
@@ -218,7 +219,7 @@ describe('0.9.0 storefront (PostgreSQL)', { skip: skipNoDb }, () => {
       },
     };
     const cfg = testConfig({ email: { provider: 'smtp', from: 'Connect369 <bookings@example.com>', replyTo: '', smtpUrl: 'smtp://x', pollSeconds: 3600 } });
-    const svc = new NotifyService(app.get(DatabaseService), cfg, failing);
+    const svc = new NotifyService(app.get(DatabaseService), cfg, failing, new SandboxSms());
     await pool.query(`UPDATE notification SET status = 'sent' WHERE status = 'pending'`);
     const { rows } = await pool.query(
       `INSERT INTO notification (dedupe_key, channel, template, recipient, subject, body_text) VALUES ('test:fail', 'email', 'received', 'nobody@example.com', 'Hi', 'Body') RETURNING id`,

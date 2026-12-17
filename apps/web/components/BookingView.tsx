@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { BOOKING_STATUS_WORDS, type Booking, type ReviewState } from '@c369/contracts';
 import { Stars } from './Stars';
 import { api, message } from './api';
+import { BookingMoney } from './BookingMoney';
 import { day, ist, rupees } from '../lib/format';
 
 const KIND_LABEL = { adult: 'Adult', child_bed: 'Child with bed', child_no_bed: 'Child without bed', infant: 'Infant' } as const;
@@ -108,11 +109,12 @@ export function BookingView({ reference, token, initial, readOnly = false, desk,
   const qs = token ? `?t=${encodeURIComponent(token)}` : '';
 
   const load = useCallback(async () => {
-    const r = await api('GET', `/api/bookings/${encodeURIComponent(reference)}${qs}`);
+    // A guest who found the booking with reference and email reloads the same way (0.23.0, after a payment).
+    const r = email && !token ? await api('POST', '/api/bookings/lookup', { reference, email }) : await api('GET', `/api/bookings/${encodeURIComponent(reference)}${qs}`);
     setLoading(false);
     if (r.ok) setB(r.data);
     else setError(r.status === 404 ? 'We could not find this booking with this link. Use the full link from your booking, sign in, or find it with your email.' : message(r));
-  }, [reference, qs]);
+  }, [reference, qs, email, token]);
   useEffect(() => {
     if (!initial) void load();
   }, [initial, load]);
@@ -223,7 +225,7 @@ export function BookingView({ reference, token, initial, readOnly = false, desk,
             </section>
           )}
           {b.status === 'confirmed' && <ReviewBox reference={b.reference} token={token} email={email} enabled={!!desk?.reviews} />}
-          {b.status === 'confirmed' && <p className="note">We will send your payment request and travel details here and by email. Nothing has been charged yet.</p>}
+          {b.status !== 'held' && b.status !== 'hold_expired' && b.money && <BookingMoney booking={b} token={token} email={email} onChange={setB} reload={load} />}
           {token && b.status !== 'held' && (
             <div className="save-box">
               <p>

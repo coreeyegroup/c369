@@ -30,6 +30,17 @@ import { SiteService } from './site/site.service';
 import { ShareController } from './catalog/share.controller';
 import { ShareService } from './catalog/share.service';
 import { HealthController } from './health/health.controller';
+import { AftercareController } from './aftercare/aftercare.controller';
+import { AftercareService } from './aftercare/aftercare.service';
+import { WaitlistOffers } from './aftercare/waitlist.offers';
+import { SMS_SENDER, smsSender } from './notify/sms.adapter';
+import { DocumentService } from './payments/document.service';
+import { PaymentController } from './payments/payment.controller';
+import { PaymentService } from './payments/payment.service';
+import { offProvider } from './payments/off.provider';
+import { PAYMENT_PROVIDER } from './payments/provider';
+import { RefundService } from './payments/refund.service';
+import { SandboxProvider } from './payments/sandbox.provider';
 import { AccessController } from './identity/access.controller';
 import { AccessGuard } from './identity/access.guard';
 import { AccessService } from './identity/access.service';
@@ -42,11 +53,19 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController, PaymentController, AftercareController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
         { provide: EMAIL_SENDER, useValue: emailSender(cfg) },
+        { provide: SMS_SENDER, useValue: smsSender(cfg) },
+        {
+          // 0.23.0 (DEC-33): sandbox or off. No live provider exists; adding one is a new adapter and the owner's approval.
+          provide: PAYMENT_PROVIDER,
+          useFactory: (db: DatabaseService) => (cfg.payments.provider === 'sandbox' ? new SandboxProvider(db.pool, cfg.payments.webhookSecret, cfg.publicUrl) : offProvider),
+          inject: [DatabaseService],
+        },
+        DocumentService, RefundService, PaymentService, WaitlistOffers, AftercareService,
         DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService, ShareService,
         { provide: APP_GUARD, useClass: AccessGuard },
       ],

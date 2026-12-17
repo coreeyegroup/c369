@@ -4,6 +4,39 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.23.0] · 2026-12-17 · Agent: Claude
+- **Phase 3: payments, delivery and aftercare, in a sandbox** (owner, 17 Dec: "now proceed to next build, build
+  everything in detail, build/ test - merge - push - commands to update"; DEC-33). Migration 0017 (additive: new
+  tables, new columns with defaults, one new permission, new booking options).
+  - **Payments behind an adapter**: `PAYMENT_PROVIDER` `sandbox` (test payment page, signed events) or `off`
+    (standard on the server). No live provider exists; any other value refuses to start. Deposit (25%), full or
+    balance with amounts fixed by the server; one open payment per booking; signed, de-duplicated, append-only
+    events; the provider is asked again before an unpaid order closes; late captures never revive a booking (a refund
+    is raised); overpayments and chargebacks become exceptions; balance reminders.
+  - **Offline payments** (bank transfer, UPI, cash, cheque) recorded by one person, verified by another.
+  - **Cancelling confirmed bookings** (whole or some travellers) by the customer or desk, decided by another person;
+    refunds from the booking's frozen tiers (100% for operator or supplier cause), approved by a person other than
+    the requester and by the Owner above ₹50,000; refunds retried safely and settled offline when needed.
+  - **Documents**: receipts, invoices, travel vouchers and credit notes numbered per financial year, printable, TEST
+    in sandbox; vouchers once fully paid.
+  - **Aftercare**: traveller substitution, add-ons, itinerary changes (each re-prices and tells the customer),
+    delivery outcome, suppliers and their confirmations, departure manifests, supplier recoveries.
+  - **Phone bookings** by staff, **automatic waitlist offers** (24 hours), **booking texts** through the outbox
+    (sandbox, never sent), stale-confirmation alerts, reconciliation against the settlement report.
+  - **Review fixes** (Codex on PR 24): refund approvals lock the booking first, so two approvals cannot spend the same
+    payment twice; verifying or reviewing a payment, closing a dispute and marking an offline refund paid check the
+    booking is in the person's scope; a partial cancellation counts per-person add-ons changed after booking.
+  - **Screens**: Payment and documents on the customer's booking page; test payment page; staff Payments and
+    Suppliers desks, "Book for a caller", and "Payments and aftercare" on each booking card. 12 new booking options.
+- **Verified**: `npm run build`, `npm run typecheck`, unit tests (30 pass), API tests against PostgreSQL 16 (129 pass,
+  15 new in `payments.test.ts`: full journey, partial and full cancellation with the Owner threshold, late capture,
+  forged and delayed events, offline two-person payments, waitlist offer and phone booking, suppliers and changes,
+  not-available refund, lost refund answer), smoke test, Playwright desktop and phone (36 pass, 4 skipped as before;
+  the booking journey now pays in the sandbox and opens the receipt).
+- **Not verified**: a real payment company (none is connected), real SMS delivery, GST lines on invoices (need a CA),
+  printing on paper, real phones and Safari, a screen reader pass.
+- **Next**: choose a payment company and approve live keys (owner); CA review of invoice tax lines; SMS gateway.
+
 ## [0.22.0] · 2026-12-17 · Agent: Claude
 - **Quiet Trust website** (owner, 16 Dec: chose "C: Quiet Trust" after the benchmark of Black Tomato, Aman,
   Abercrombie & Kent, Oberoi and Coutts; 17 Dec, after the four-page preview: "build this, build - merge - push -

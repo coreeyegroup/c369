@@ -3,12 +3,13 @@
  * chosen by permission (DEC-15), so nobody sees a link that leads to an empty or refused page.
  * 0.15.0: Enquiries (private consultation requests), with the same permission as complaints.
  * 0.17.0: Reviews (traveller reviews to publish), for people who publish tours (catalog.publish).
+ * 0.23.0: Payments (payments.read, or the refund and cancellation approvers) and Suppliers (suppliers.read).
  * Must never: decide access. The API and the page guards decide; this only chooses which links to show.
  */
 import Link from 'next/link';
 import type { Account } from '@c369/contracts';
 
-export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'payments' | 'suppliers' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
 
 interface Item {
   id: StaffArea;
@@ -24,6 +25,8 @@ export const STAFF_AREAS: Item[] = [
   { id: 'overview', label: 'Overview', href: '/admin', show: () => true },
   { id: 'tours', label: 'Tours', href: '/admin/tours', show: (c) => has(c, 'catalog.read', 'catalog.tours.update', 'catalog.publish') },
   { id: 'bookings', label: 'Bookings', href: '/admin/bookings', show: (c) => has(c, 'bookings.read') },
+  { id: 'payments', label: 'Payments', href: '/admin/payments', show: (c) => has(c, 'payments.read', 'refunds.approve', 'bookings.cancel.approve') },
+  { id: 'suppliers', label: 'Suppliers', href: '/admin/suppliers', show: (c) => has(c, 'suppliers.read') },
   { id: 'accounts', label: 'Accounts', href: '/admin/accounts', show: (c) => has(c, 'access.users.read') },
   { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
   { id: 'grievances', label: 'Complaints', href: '/admin/grievances', show: (c) => has(c, 'cases.read') },

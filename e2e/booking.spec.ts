@@ -38,6 +38,7 @@ async function signIn(page: Page, who: { login: string; password: string }) {
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000 + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 test('desk drafts → approver publishes → guest books → desk confirms', async ({ browser }, info) => {
+  test.setTimeout(90_000); // the whole journey, now with an online payment, takes longer than one page check
   const tag = `${info.project.name}${Date.now()}`.toLowerCase();
   const code = `e2e-${tag}`;
   const title = `E2E Hampi ${tag}`;
@@ -118,7 +119,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   // 4. The desk confirms; the guest sees it, and can find it again with reference + email.
   await desk.goto('/admin/bookings?status=pending_confirmation');
   const row = desk.locator('ul.queue li', { hasText: reference });
-  await row.getByPlaceholder(/Reason/).fill('Hotel confirmed');
+  await row.getByLabel(`Reason for ${reference}`).fill('Hotel confirmed');
   await row.getByRole('button', { name: 'Confirm' }).click();
   await expect(desk.getByRole('status')).toContainText(`${reference}: confirmed`);
   await guest.reload();
@@ -133,4 +134,20 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   // Without the link's token, the booking stays private.
   await other.goto(`/booking/${reference}`);
   await expect(other.getByText('We could not find this booking')).toBeVisible();
+
+  // 5. 0.23.0: the guest pays online in the sandbox (no real money), gets a receipt, invoice and voucher, and the
+  // desk sees the payment. The departure is 30 days away, so the balance is already due: only "Pay in full" is offered.
+  const money = guest.getByRole('region', { name: 'Payment and documents' });
+  await expect(money).toContainText('No real money moves');
+  const [payTab] = await Promise.all([guest.waitForEvent('popup'), money.getByRole('button', { name: /Pay in full: ₹20,200/ }).click()]);
+  await payTab.waitForURL(/\/pay\/sandbox\//);
+  await expect(payTab.getByText('no real money moves')).toBeVisible();
+  await payTab.getByRole('button', { name: 'Pay successfully' }).click();
+  // The test page closes itself after a moment; the booking page learns the result from the server.
+  await expect(money.getByRole('button', { name: /Payment receipt RCT\// })).toBeVisible({ timeout: 15_000 });
+  await expect(money.getByRole('button', { name: /Travel voucher and itinerary VCH\// })).toBeVisible();
+  await money.getByRole('button', { name: /Payment receipt RCT\// }).click();
+  await expect(guest.getByRole('dialog')).toContainText('TEST');
+  await desk.goto('/admin/payments');
+  await expect(desk.getByText(reference).first()).toBeVisible();
 });

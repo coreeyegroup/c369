@@ -5,7 +5,7 @@
  * Dependencies: process.env, the VERSION and RELEASE files at the repository (or release) root.
  * Consumers: main.ts, health controller, database service, migration CLI.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
@@ -48,6 +48,34 @@ export interface Config {
    * your own server) set by SMTP_URL in secrets.env. "off" writes nothing.
    */
   email: { provider: 'sandbox' | 'smtp' | 'off'; from: string; replyTo: string; smtpUrl: string; pollSeconds: number };
+  /**
+   * Online payments (0.23.0, DEC-33). "sandbox": our own test payment company (a page on this site plays the bank; no
+   * money exists); "off": no online payment (staff record bank transfers, which a second person verifies). Default:
+   * sandbox outside production, off in production unless PAYMENT_PROVIDER=sandbox is set on purpose. No live
+   * provider is wired: a real one needs the owner's approval and its own adapter (AGENTS.md §4 rule 7).
+   * webhookSecret signs provider events (PAYMENT_WEBHOOK_SECRET in secrets.env; a development value otherwise).
+   */
+  payments: { provider: 'sandbox' | 'off'; webhookSecret: string; sweepSeconds: number };
+  /** Customer text messages (0.23.0): "sandbox" writes them to the outbox and the desk without sending; "off" writes none. */
+  sms: { provider: 'sandbox' | 'off' };
+}
+
+function paymentsConfig(env: string): Config['payments'] {
+  const provider = (process.env.PAYMENT_PROVIDER ?? (env === 'production' ? 'off' : 'sandbox')).trim().toLowerCase();
+  if (!['sandbox', 'off'].includes(provider)) throw new Error(`PAYMENT_PROVIDER must be sandbox or off (got "${provider}"). A live provider needs the owner's approval and its own adapter.`);
+  // Production without a set secret gets a random one per start: the sandbox signs its own events in this process, so
+  // nobody outside can predict it. Elsewhere a fixed development value keeps local runs repeatable.
+  const secret =
+    process.env.PAYMENT_WEBHOOK_SECRET ||
+    (env === 'production' ? randomBytes(32).toString('base64url') : createHash('sha256').update(`c369 payment webhook ${env}`).digest('base64url'));
+  const sweep = Number(process.env.PAYMENT_SWEEP_SECONDS ?? 60);
+  return { provider: provider as Config['payments']['provider'], webhookSecret: secret, sweepSeconds: Number.isFinite(sweep) && sweep >= 1 ? sweep : 60 };
+}
+
+function smsConfig(): Config['sms'] {
+  const provider = (process.env.SMS_PROVIDER ?? 'sandbox').trim().toLowerCase();
+  if (!['sandbox', 'off'].includes(provider)) throw new Error(`SMS_PROVIDER must be sandbox or off (got "${provider}").`);
+  return { provider: provider as Config['sms']['provider'] };
 }
 
 function dataKey(env: string): Buffer | null {
@@ -113,6 +141,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     mediaDir: process.env.MEDIA_DIR || (process.env.STATE_DIRECTORY ? join(process.env.STATE_DIRECTORY.split(':')[0], 'media') : join(root, 'var', 'media')),
     mediaMaxBytes: Math.round((Number(process.env.MEDIA_MAX_MB ?? 5) || 5) * 1024 * 1024),
     email: emailConfig(),
+    payments: paymentsConfig(env),
+    sms: smsConfig(),
     ...overrides,
   };
 }

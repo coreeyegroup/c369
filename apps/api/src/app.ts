@@ -47,7 +47,8 @@ function rawImageBody(limit: number) {
 }
 
 export async function createApp(cfg: Config): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule.register(cfg), { logger: ['error', 'warn', 'log'] });
+  // rawBody (0.23.0): payment provider events are verified over the exact bytes received (req.rawBody).
+  const app = await NestFactory.create(AppModule.register(cfg), { logger: ['error', 'warn', 'log'], rawBody: true });
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
   const http = app.getHttpAdapter().getInstance();

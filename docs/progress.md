@@ -3,6 +3,20 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.23.0 · Phase 3: payments, delivery and aftercare in a sandbox (DEC-33)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Payment adapter (`sandbox` / `off`), test payment page, signed idempotent events, late and lost answers, sweeps | implemented, verified (sandbox) | `apps/api/test/payments.test.ts`, `e2e/booking.spec.ts` step 5 |
+| Deposit / full / balance with server-fixed amounts; balance reminders | implemented, verified (sandbox) | payments.test journey |
+| Offline payments recorded by one person, verified by another | implemented, verified | payments.test offline case |
+| Cancellation (whole or some travellers) with frozen tiers; refunds with two people and Owner above threshold | implemented, verified (sandbox) | payments.test cancellation, threshold and lost-refund cases |
+| Receipts, invoices, vouchers, credit notes (per financial year, TEST in sandbox) | implemented, verified locally | payments.test, browser test views a receipt |
+| Substitution, add-ons, itinerary change, fulfilment, suppliers, manifests, recoveries | implemented, verified | payments.test supplier case |
+| Phone bookings, automatic waitlist offers, booking texts (sandbox) | implemented, verified | payments.test waitlist case |
+| Payments desk (exceptions, reconciliation), Suppliers desk, staff aftercare panel | implemented, verified locally | build, browser test opens the payments desk |
+| Real payment company, real SMS, GST lines on invoices | not started (owner approval; CA) | |
+
 ## v0.22.0 · Quiet Trust website (DEC-32)
 
 | Item | Status | Evidence |
@@ -183,7 +197,7 @@ region and tour photos; then switch on `search_indexing`, and `reviews_enabled` 
 | Booking desk queue, customer booking status, sold-out, expired, waitlist | implemented, verified locally | both |
 | Booking options with defaults (DEC-17) | implemented, verified locally | `booking.test.ts` |
 | Automatic waitlist offers, staff-created bookings, region/branch on bookings | designed, not built | DEC-17 proposals |
-| Payments, invoices, vouchers, refunds, cancelling confirmed bookings | Phase 3 | |
+| Payments, invoices, vouchers, refunds, cancelling confirmed bookings | built in 0.23.0 (sandbox) | DEC-33 |
 
 Phase 2 exit evidence (build plan): operator publishes a departure and a Customer reserves it through the UI (browser
 test); two concurrent attempts at the last seat give one reservation (API test); expired holds release capacity once
@@ -221,12 +235,21 @@ business and is not started in this repository. Open decisions: `docs/specs/Conn
 1. Access reviews and masked fields with audited reveal (with the Member/KYC screens), approval for activations.
 2. Storage adapter for private documents.
 3. Staging environment (separate database and settings) on the same server.
-4. Phase 3: payments (adapter, sandbox), invoices, supplier confirmation evidence, refunds and cancellations.
-5. Phase 2 follow-ups: desk search and booking detail page (gap 11), staff-created bookings (gap 12), row editors for
-   the tour form (gap 14), forgot-password by email (gap 15), waitlist offers, SMS through the notification outbox.
+4. Phase 3 follow-ups (DEC-33): a real payment adapter once the owner approves a provider and its keys; GST lines on
+   invoices after a CA reviews them; DLT-registered SMS gateway; payment links by text.
+5. Phase 2 follow-ups: desk search and booking detail page (gap 11), row editors for the tour form (gap 14),
+   forgot-password by email (gap 15). Staff bookings, waitlist offers and SMS were built in 0.23.0.
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.23.0 (Claude): DEC-33. API `apps/api/src/payments/` (provider adapter: `provider.ts`, `sandbox.provider.ts`,
+  `off.provider.ts`; pure money rules in `money.ts` and `books.ts`, unit-tested; `payment.service.ts`,
+  `refund.service.ts`, `document.service.ts`, `payment.controller.ts`) and `apps/api/src/aftercare/` (changes,
+  suppliers, manifests, phone bookings, `waitlist.offers.ts`). Texts: `notify/sms.adapter.ts`, templates in
+  `notify/templates.ts`. Web: `BookingMoney`, `SandboxPay`, `DocumentView` (customer), `BookingAftercare`,
+  `PaymentsDesk`, `SupplierDesk`, `PhoneBookingForm` (staff). Migration 0017. New booking options are rows in
+  `booking_setting` and show on the desk by themselves. A live provider is a new class implementing
+  `PaymentProvider`; `config.ts` refuses any `PAYMENT_PROVIDER` other than sandbox/off until one exists.
 - 0.15.0 (Claude): DEC-25. Theme tokens at the top of `globals.css` (`--surface`, `--btn`, `--deep`, tints) restated
   under `html[data-theme='noir']`; the "0.15.0 noir and gold" block holds crests, arcs, icon rows and the private page.
   `components/Ornament.tsx` (Crest, SideHead, Tagline, Arcs), `components/LineIcon.tsx` (names in `LINE_ICONS`,

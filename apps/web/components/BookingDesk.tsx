@@ -2,19 +2,21 @@
 /**
  * Booking desk (Phase 2, DEC-17): the queue (pending confirmations first), confirm / not confirm / cancel with a
  * reason, the waitlist, and the booking options with their defaults. Each control follows its own permission.
- * Must never: cancel a confirmed booking here (refunds come with Phase 3; the API refuses), or change an option
- * without a reason.
+ * 0.23.0 (DEC-33): each booking carries its payments and aftercare panel (BookingAftercare); a confirmed booking is
+ * cancelled there, with the policy refund and a second person's approval.
+ * Must never: cancel a confirmed booking without that approval (the API refuses), or change an option without a reason.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { BOOKING_SETTING_KEYS, BOOKING_SETTING_LABELS, BOOKING_STATUSES, BOOKING_STATUS_SHORT, BOOKING_STATUS_WORDS, NOTICE_STATUS_WORDS, type Booking, type BookingSettingKey, type BookingSettings, type BookingStatus } from '@c369/contracts';
 import { api, message } from './api';
+import { BookingAftercare, type SupplierOption } from './BookingAftercare';
 import { day, ist, rupees } from '../lib/format';
 
 type WaitRow = { id: string; tourTitle: string; startDate: string; seats: number; contactName: string; contactEmail: string | null; contactMobile: string | null; status: string; createdAt: string };
 
-export function BookingDesk({ bookings, status, waitlist, settings, can, counts = {} }: { bookings: Booking[]; status: string; waitlist: WaitRow[] | null; settings: BookingSettings | null; can: string[]; counts?: Record<string, number> }) {
+export function BookingDesk({ bookings, status, waitlist, settings, can, counts = {}, suppliers = [] }: { bookings: Booking[]; status: string; waitlist: WaitRow[] | null; settings: BookingSettings | null; can: string[]; counts?: Record<string, number>; suppliers?: SupplierOption[] }) {
   const router = useRouter();
   const canDecide = can.includes('bookings.update');
   const canConfigure = can.includes('system.settings.configure');
@@ -125,6 +127,7 @@ export function BookingDesk({ bookings, status, waitlist, settings, can, counts 
                   </ul>
                 </details>
               )}
+              {b.status !== 'held' && b.status !== 'hold_expired' && <BookingAftercare b={b} can={can} suppliers={suppliers} />}
               {canDecide && (b.status === 'pending_confirmation' || b.status === 'held') && (
                 <form className="row-actions" onSubmit={decide(b)}>
                   <input name="reason" required minLength={3} placeholder="Reason (saved with the booking)" aria-label={`Reason for ${b.reference}`} />
@@ -162,6 +165,7 @@ export function BookingDesk({ bookings, status, waitlist, settings, can, counts 
                 <th scope="col">Seats</th>
                 <th scope="col">Contact</th>
                 <th scope="col">Since</th>
+                <th scope="col">Offer</th>
               </tr>
             </thead>
             <tbody>
@@ -176,6 +180,7 @@ export function BookingDesk({ bookings, status, waitlist, settings, can, counts 
                     {w.contactMobile ? ` · ${w.contactMobile}` : ''}
                   </td>
                   <td>{ist(w.createdAt)}</td>
+                  <td>{w.status === 'offered' ? 'Seats offered' : w.status === 'closed' ? 'Closed' : 'Waiting'}</td>
                 </tr>
               ))}
             </tbody>
