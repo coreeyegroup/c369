@@ -30,8 +30,10 @@ Rules: `AGENTS.md`.
     disputes, work orders, programme settings).
   - **Counsel switches, off by default**: `member_enrolment`, `freelancer_applications`, `kyc_collection`,
     `invite_links`, `self_purchase_counts`. Placeholder agreement pages `member-agreement`, `freelancer-agreement`.
-- **Verified**: `npm run typecheck`, `npm run build`, unit tests (30 pass), API tests against PostgreSQL 16 (143 pass,
-  14 new in `member-workspaces.test.ts`), migrations 0001–0018 on a fresh database, smoke test, Playwright desktop
+  - **Review fixes** (Codex on PR 25): Member and fee statements group by the Asia/Kolkata month; checked-out
+    bookings without a share link are backfilled as unattributed, so staff can find and correct them.
+- **Verified**: `npm run typecheck`, `npm run build`, unit tests (30 pass), API tests against PostgreSQL 16 (144 pass,
+  15 new in `member-workspaces.test.ts`), migrations 0001–0018 on a fresh database, smoke test, Playwright desktop
   and phone (dashboards and the new `members.spec.ts` pass; full run 37 pass before the panel-name fix, rerun of the
   changed specs passes).
 - **Not verified**: counsel review of agreements and switches, a real KYC provider, real phones and Safari, a screen

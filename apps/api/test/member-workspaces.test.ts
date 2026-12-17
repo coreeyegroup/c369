@@ -18,11 +18,19 @@ import { IdentityService } from '../src/identity/identity.service';
 import { currentStep, totpAt } from '../src/identity/mfa';
 import { AttributionService } from '../src/programme/attribution.service';
 import { workOutEligibility } from '../src/programme/eligibility';
+import { istMonth } from '../src/programme/programme.common';
 import { MIGRATIONS, client, resetDb, skipNoDb, testConfig } from './helpers';
 
 const PW = 'test-pass-1';
 type C = ReturnType<typeof client>;
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000 + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+describe('statement months', () => {
+  it('groups by the date in Asia/Kolkata, not UTC', () => {
+    assert.equal(istMonth('2027-01-31T20:00:00.000Z'), '2027-02');
+    assert.equal(istMonth('2027-01-31T18:29:00.000Z'), '2027-01');
+  });
+});
 
 describe('eligibility-v1 (pure rules)', () => {
   const base = {

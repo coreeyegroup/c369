@@ -24,7 +24,7 @@ import type { Principal, RequestMeta } from '../identity/identity.service';
 import { totalsOf } from '../payments/books';
 import { todayIst } from '../payments/money';
 import { workOutEligibility } from './eligibility';
-import { ACTIVE_MEMBER, findMember, initials, loadProgrammeSettings, memberActive } from './programme.common';
+import { ACTIVE_MEMBER, findMember, initials, istMonth, loadProgrammeSettings, memberActive } from './programme.common';
 
 type Q = Pool | PoolClient;
 interface Candidate {
@@ -180,12 +180,12 @@ export class AttributionService implements OnModuleInit, OnModuleDestroy {
       reason: r.reason ?? 'Waiting for the booking to be confirmed', basis: Number(r.basis ?? 0), eligibleSince: r.eligible_since ? r.eligible_since.toISOString() : null,
     }));
     const bucket = (list: typeof sales, st: EligibilityState) => ({ count: list.filter((x) => x.state === st).length, basis: list.filter((x) => x.state === st).reduce((n, x) => n + x.basis, 0) });
-    const months = [...new Set(sales.map((x) => x.creditedAt.slice(0, 7)))].sort().reverse();
+    const months = [...new Set(sales.map((x) => istMonth(x.creditedAt)))].sort().reverse();
     return {
       sales,
       summary: { estimated: bucket(sales, 'estimated'), eligible: bucket(sales, 'eligible'), held: bucket(sales, 'held'), not_eligible: bucket(sales, 'not_eligible') },
       statements: months.map((m) => {
-        const list = sales.filter((x) => x.creditedAt.startsWith(m));
+        const list = sales.filter((x) => istMonth(x.creditedAt) === m);
         return { month: m, credited: list.length, estimated: bucket(list, 'estimated'), eligible: bucket(list, 'eligible'), held: bucket(list, 'held'), notEligible: bucket(list, 'not_eligible') };
       }),
       holdDays: s.eligibility_hold_days,

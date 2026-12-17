@@ -292,3 +292,12 @@ SELECT s.booking_id, 'tour', 1, s.member_id, 'link', 'backfill-0.24 from ' || s.
   FROM booking_share s JOIN booking b ON b.id = s.booking_id
  WHERE b.status NOT IN ('held', 'hold_expired')
 ON CONFLICT DO NOTHING;
+
+-- 12. Every other booking already checked out gets an unattributed version 1, so staff can find it in the
+--     unattributed list and correct it when a Member shows they made the sale.
+INSERT INTO sale_attribution (booking_id, line_key, version_no, member_id, source, rule, candidates)
+SELECT b.id, 'tour', 1, NULL, 'none', 'backfill-0.24 none', '[]'::jsonb
+  FROM booking b
+ WHERE b.status NOT IN ('held', 'hold_expired')
+   AND NOT EXISTS (SELECT 1 FROM sale_attribution a WHERE a.booking_id = b.id)
+ON CONFLICT DO NOTHING;

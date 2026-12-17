@@ -55,3 +55,8 @@ export function initials(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
   return parts.length ? parts.slice(0, 3).map((p) => `${p[0]!.toUpperCase()}.`).join(' ') : 'Customer';
 }
+
+/** The statement month (YYYY-MM) of a UTC timestamp, in Asia/Kolkata as shown to people (AGENTS.md §5). */
+export function istMonth(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
+}

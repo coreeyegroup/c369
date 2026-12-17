@@ -18,6 +18,7 @@ import type { FeeStatement, WorkAssignment, WorkStatus } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
+import { istMonth } from './programme.common';
 
 const SELECT = `SELECT w.*, to_char(w.due_date, 'YYYY-MM-DD') AS due, f.display_name AS freelancer_name, cb.display_name AS created_by_name, b.reference, v.title AS tour_title
   FROM work_assignment w JOIN app_user f ON f.id = w.freelancer_id JOIN app_user cb ON cb.id = w.created_by
@@ -65,7 +66,7 @@ export class WorkService {
   }
 
   static statements(list: WorkAssignment[]): FeeStatement {
-    const month = (w: WorkAssignment) => (w.feeDecidedAt ?? w.events.at(-1)?.at ?? w.createdAt).slice(0, 7);
+    const month = (w: WorkAssignment) => istMonth(w.feeDecidedAt ?? w.events.at(-1)?.at ?? w.createdAt);
     const months = [...new Set(list.filter((w) => w.status === 'approved' || w.status === 'completed').map(month))].sort().reverse();
     return months.map((m) => {
       const approved = list.filter((w) => w.status === 'approved' && month(w) === m);
