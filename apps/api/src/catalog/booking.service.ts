@@ -20,6 +20,13 @@ import { DatabaseService } from '../db/database.service';
 import type { Principal } from '../identity/identity.service';
 import { inScope } from '../identity/policy';
 import { NotifyService } from '../notify/notify.service';
+import { CONFIG, type Config } from '../config';
+import { WaitlistOffers } from '../aftercare/waitlist.offers';
+import { inr, totalsOf } from '../payments/books';
+import { DocumentService } from '../payments/document.service';
+import { bookingExtras } from '../payments/extras';
+import { dueOf, netPaid, payOptions, todayIst } from '../payments/money';
+import { RefundService } from '../payments/refund.service';
 import { loadSiteSettings } from '../site/site.service';
 import { ShareService } from './share.service';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
@@ -41,6 +48,9 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(NotifyService) private readonly notify: NotifyService,
+    @Inject(DocumentService) private readonly docs: DocumentService,
+    @Inject(WaitlistOffers) private readonly offers: WaitlistOffers,
+    @Inject(CONFIG) private readonly cfg: Config,
   ) {}
 
   onModuleInit(): void {
@@ -54,9 +64,9 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   /* ---------- Quote ---------- */
 
-  async quote(req: QuoteRequest, user: Principal | undefined): Promise<Quote> {
+  async quote(req: QuoteRequest, user: Principal | undefined, opts: { staff?: boolean } = {}): Promise<Quote> {
     const s = await loadBookingSettings(this.db.pool);
-    if (!user && !s.guest_checkout) throw new ForbiddenException('Please sign in to get a quote.');
+    if (!user && !s.guest_checkout && !opts.staff) throw new ForbiddenException('Please sign in to get a quote.');
     const dep = await this.db.pool.query(`${DEPARTURE_SQL.replace('$CUTOFF', '$2')} WHERE d.id = $1`, [req.departureId, s.booking_cutoff_days]);
     const d = dep.rows[0];
     if (!d) throw new NotFoundException('Departure not found.');
@@ -124,10 +134,10 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   /* ---------- Hold ---------- */
 
   /** Reserves seats and rooms for a quote. Returns the booking and, for a guest, a one-time access token. */
-  async hold(quoteId: string, user: Principal | undefined, shareCookie?: string): Promise<{ booking: Booking; guestToken: string | null }> {
+  async hold(quoteId: string, user: Principal | undefined, shareCookie?: string, opts: { staff?: boolean } = {}): Promise<{ booking: Booking; guestToken: string | null }> {
     const s = await loadBookingSettings(this.db.pool);
     const shareWindow = shareCookie ? (await loadSiteSettings(this.db.pool)).share_window_days : 0;
-    if (!user && !s.guest_checkout) throw new ForbiddenException('Please sign in to book.');
+    if (!user && !s.guest_checkout && !opts.staff) throw new ForbiddenException('Please sign in to book.');
     const q = await this.db.pool.query(
       `SELECT q.*, q.expires_at <= now() AS expired, v.cancellation, v.policy_text, v.title FROM quote q JOIN tour_version v ON v.id = q.version_id WHERE q.id = $1`,
       [quoteId],
@@ -184,12 +194,15 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         await this.notify.enqueue(c, b.id, 'hold_expired');
       }
       return rows.length;
+    }).then(async (n) => {
+      if (n) await this.offers.offer(departureId).catch(() => undefined);
+      return n;
     });
   }
 
   /* ---------- Checkout and changes ---------- */
 
-  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; travellers: { fullName: string; kind: string; age: number | null; nationality?: string | null; dateOfBirth?: string | null }[]; passportsValid?: boolean; gstin?: string }): Promise<Booking> {
+  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; travellers: { fullName: string; kind: string; age: number | null; nationality?: string | null; dateOfBirth?: string | null }[]; passportsValid?: boolean; gstin?: string }, opts: { template?: 'received' | 'phone_booking'; staffId?: string; note?: string } = {}): Promise<Booking> {
     const b = await this.authorised(ref, access, false);
     await this.releaseExpired(b.departure_id);
     if (!input.contactEmail && !input.contactMobile) throw new BadRequestException('Give an email or a mobile number so we can reach you.');
@@ -236,8 +249,11 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age, nationality, date_of_birth) VALUES ($1, $2, $3, $4, $5, $6, $7)', [
           b.id, ++i, t.fullName, t.kind, t.age, t.nationality || null, t.dateOfBirth || null,
         ]);
-      await BookingService.event(c, b.id, 'held', 'pending_confirmation', access.user?.id ?? null, 'Checkout completed');
-      await this.notify.enqueue(c, b.id, 'received');
+      await BookingService.event(c, b.id, 'held', 'pending_confirmation', opts.staffId ?? access.user?.id ?? null, opts.staffId ? `Booked by phone: ${opts.note ?? ''}` : 'Checkout completed');
+      if (opts.staffId) await c.query(`UPDATE booking SET channel = 'phone', created_by_staff = $2 WHERE id = $1`, [b.id, opts.staffId]);
+      const s = await loadBookingSettings(c);
+      const lines = s.pay_before_confirmation && s.online_payments && this.cfg.payments.provider !== 'off' ? ['You can pay now from your booking page, or wait for our confirmation. If we cannot confirm, everything you paid is refunded.'] : undefined;
+      await this.notify.enqueue(c, b.id, opts.template ?? 'received', { lines });
     });
     return this.load(b.id);
   }
@@ -245,6 +261,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
   /** The Customer (or guest) cancels before confirmation: capacity goes back at once. */
   async cancelByCustomer(ref: string, access: { user?: Principal; token?: string }): Promise<Booking> {
     const b = await this.authorised(ref, access, false);
+    if (netPaid(await totalsOf(this.db.pool, b.id)) > 0) throw new ConflictException('You have paid towards this booking: ask to cancel it instead, so we can work out your refund.');
     await this.transition(b.id, ['held', 'pending_confirmation'], 'cancelled', access.user?.id ?? null, 'Cancelled by the Customer before confirmation');
     return this.load(b.id);
   }
@@ -257,7 +274,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     else if (action === 'reject') await this.transition(id, ['pending_confirmation'], 'rejected', by.id, reason);
     else {
       const cur = await this.db.pool.query('SELECT status FROM booking WHERE id = $1', [id]);
-      if (cur.rows[0]?.status === 'confirmed') throw new ConflictException('Cancelling a confirmed booking comes with the refund process (Phase 3).');
+      if (cur.rows[0]?.status === 'confirmed') throw new ConflictException('A confirmed booking is cancelled with "Cancel booking" in its aftercare panel: it works out the refund from the policy and a second person approves it.');
       await this.transition(id, ['held', 'pending_confirmation'], 'cancelled', by.id, reason);
     }
     await this.db.pool.query('UPDATE booking SET operator_note = $2 WHERE id = $1', [id, reason]);
@@ -277,11 +294,35 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       }
       await c.query('UPDATE booking SET status = $2, updated_at = now() WHERE id = $1', [id, to]);
       await BookingService.event(c, id, b.status, to, actor, reason);
+      // Phase 3 (0.23.0): money paid before confirmation goes back (requested here, approved by a second person).
+      const paidBack = to === 'rejected' || to === 'cancelled' ? await RefundService.refundAllRequested(c, id, to === 'rejected' ? 'not_available' : 'cancellation', `Booking ${to === 'rejected' ? 'could not be confirmed' : 'cancelled before confirmation'}: ${reason}`, actor) : 0;
+      const backLine = paidBack ? ['Everything you paid will be refunded to the way you paid; you will get an email when it is sent.'] : undefined;
       // The customer hears about every outcome after checkout (a hold cancelled before checkout has no contact yet).
-      if (to === 'confirmed') await this.notify.enqueue(c, id, 'confirmed');
-      else if (to === 'rejected') await this.notify.enqueue(c, id, 'not_available');
-      else if (to === 'cancelled' && b.status === 'pending_confirmation') await this.notify.enqueue(c, id, 'cancelled');
+      if (to === 'confirmed') {
+        await this.docs.invoice(c, id, actor);
+        const v = await this.docs.voucher(c, id, actor);
+        await this.notify.enqueue(c, id, 'confirmed', { lines: await this.payLines(c, id) });
+        if (v) await this.notify.enqueue(c, id, 'voucher_ready', { key: v, lines: [`Voucher: ${v}`] });
+      } else if (to === 'rejected') await this.notify.enqueue(c, id, 'not_available', { lines: backLine });
+      else if (to === 'cancelled' && b.status === 'pending_confirmation') await this.notify.enqueue(c, id, 'cancelled', { lines: backLine });
     });
+    if (to === 'cancelled' || to === 'rejected') {
+      const d = await this.db.pool.query('SELECT departure_id FROM booking WHERE id = $1', [id]);
+      await this.offers.offer(d.rows[0]?.departure_id).catch(() => undefined);
+    }
+  }
+
+  /** What to pay after confirmation, in plain words (none when nothing is due or online payment is closed). */
+  private async payLines(c: PoolClient, id: string): Promise<string[] | undefined> {
+    const s = await loadBookingSettings(c);
+    const t = await totalsOf(c, id);
+    if (dueOf(t) <= 0) return ['Your booking is fully paid.'];
+    const d = await c.query(`SELECT to_char(d.start_date, 'YYYY-MM-DD') AS start FROM booking b JOIN departure d ON d.id = b.departure_id WHERE b.id = $1`, [id]);
+    const o = payOptions(t, { depositPercent: s.deposit_percent, startDate: d.rows[0].start, balanceDueDays: s.balance_due_days, today: todayIst() });
+    const online = s.online_payments && this.cfg.payments.provider !== 'off';
+    const dep = o.options.find((x) => x.option === 'deposit');
+    const how = online ? 'Pay online from your booking page.' : 'Our team will send you bank transfer details.';
+    return dep ? [`To secure your place, pay a deposit of ${inr(dep.amount)} now and the balance by ${o.balanceDueDate}. ${how}`] : [`Amount to pay: ${inr(dueOf(t))}. ${how}`];
   }
 
   private static async event(c: PoolClient, bookingId: string, from: string | null, to: string, actor: string | null, reason: string): Promise<void> {
@@ -377,6 +418,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
       category: b.category, gstin: b.gstin ?? '',
       createdAt: b.created_at.toISOString(), events: ev.rows.map((e) => ({ from: e.from_status, to: e.to_status, reason: e.reason, at: e.at.toISOString() })),
       notices: withNotices ? await this.notify.forBooking(id) : [],
+      ...(await bookingExtras(this.db.pool, this.cfg, id, withNotices)),
     };
   }
 

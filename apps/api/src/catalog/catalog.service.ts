@@ -23,6 +23,8 @@ import type { Principal, RequestMeta } from '../identity/identity.service';
 
 export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   quote_minutes: 30, hold_minutes: 30, booking_cutoff_days: 2, max_travellers: 20, guest_checkout: true, waitlist_enabled: true, infant_takes_seat: false, customer_emails: true,
+  online_payments: true, pay_before_confirmation: false, deposit_percent: 25, balance_due_days: 30, payment_minutes: 30, voucher_needs_full_payment: true,
+  cancellation_charge_capped: true, waitlist_auto_offer: true, waitlist_offer_hours: 24, customer_sms: true, stale_confirmation_hours: 48, balance_reminder_days: 7,
 };
 
 export async function loadBookingSettings(q: Pool | PoolClient): Promise<BookingSettings> {

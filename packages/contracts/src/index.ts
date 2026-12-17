@@ -270,6 +270,7 @@ export const PERMISSION_CATALOGUE = [
   { code: 'payments.read', module: 'Payments and refunds', phase: 3, label: 'View payments' },
   { code: 'refunds.request', module: 'Payments and refunds', phase: 3, label: 'Request refunds' },
   { code: 'refunds.approve', module: 'Payments and refunds', phase: 3, label: 'Approve refunds' },
+  { code: 'payments.record', module: 'Payments and refunds', phase: 3, label: 'Record and verify offline payments, reconcile, close disputes' },
   // Suppliers (phase 3)
   { code: 'suppliers.read', module: 'Suppliers', phase: 3, label: 'View suppliers' },
   { code: 'suppliers.update', module: 'Suppliers', phase: 3, label: 'Edit suppliers and allotments' },
@@ -754,6 +755,133 @@ export const NOTICE_STATUS_WORDS: Record<Notice['status'], string> = {
   failed: 'Failed',
 };
 
+/* ---------- Phase 3: payment, fulfillment and aftercare (0.23.0, DEC-33) ---------- */
+
+export const FULFILLMENT_STATES = ['not_started', 'completed', 'partially_performed', 'no_show'] as const;
+export const FULFILLMENT_WORDS: Record<(typeof FULFILLMENT_STATES)[number], string> = {
+  not_started: 'Not travelled yet', completed: 'Travelled: completed', partially_performed: 'Partly delivered', no_show: 'Did not travel (no-show)',
+};
+export const TRAVELLER_STATES = ['active', 'cancelled', 'substituted', 'no_show'] as const;
+export const PAYMENT_STATUSES = ['created', 'captured', 'failed', 'expired', 'unverified', 'rejected'] as const;
+export const PAYMENT_STATUS_WORDS: Record<(typeof PAYMENT_STATUSES)[number], string> = {
+  created: 'Started, not paid yet', captured: 'Paid', failed: 'Failed', expired: 'Not completed in time', unverified: 'Recorded, waiting for a second person to verify', rejected: 'Not verified',
+};
+export const PAYMENT_METHODS = ['online', 'bank_transfer', 'upi', 'cash', 'cheque'] as const;
+export const REFUND_STATUSES = ['requested', 'approved', 'rejected', 'processing', 'succeeded', 'failed'] as const;
+export const REFUND_STATUS_WORDS: Record<(typeof REFUND_STATUSES)[number], string> = {
+  requested: 'Waiting for approval', approved: 'Approved, being sent', rejected: 'Not approved', processing: 'Sent to the payment company', succeeded: 'Refunded', failed: 'Failed: the team is looking into it',
+};
+export const REFUND_KINDS = ['cancellation', 'partial_cancellation', 'not_available', 'late_capture', 'overpayment', 'amendment', 'goodwill'] as const;
+export const CANCELLATION_CAUSES = ['customer', 'operator', 'supplier', 'force_majeure'] as const;
+export const DOCUMENT_KINDS = ['receipt', 'invoice', 'voucher', 'credit_note'] as const;
+export const DOCUMENT_WORDS: Record<(typeof DOCUMENT_KINDS)[number], string> = { receipt: 'Payment receipt', invoice: 'Invoice', voucher: 'Travel voucher and itinerary', credit_note: 'Credit note' };
+export const SUPPLIER_KINDS = ['hotel', 'transport', 'dmc', 'activity', 'guide', 'airline', 'other'] as const;
+
+export const BookingMoneySchema = z.object({
+  /** Price agreed plus every amendment (add-ons, cancellations), in paise. */
+  value: z.number(),
+  paid: z.number(),
+  refunded: z.number(),
+  /** Lost chargebacks: money the provider took back. */
+  disputed: z.number(),
+  /** value − (paid − refunded − disputed); never below 0 here (credit shows separately). */
+  due: z.number(),
+  credit: z.number(),
+  depositAmount: z.number(),
+  balanceDueDate: z.string().nullable(),
+  /** What the Customer may pay now, with server-computed amounts; empty when nothing is due or paying is closed. */
+  options: z.array(z.object({ option: z.enum(['deposit', 'full', 'balance']), amount: z.number(), label: z.string() })),
+  /** Why paying online is not offered now, in plain words (or null). */
+  closedReason: z.string().nullable(),
+  sandbox: z.boolean(),
+});
+export type BookingMoney = z.infer<typeof BookingMoneySchema>;
+
+export const PaymentSchema = z.object({
+  id: z.string(), purpose: z.enum(['deposit', 'full', 'balance']), method: z.enum(PAYMENT_METHODS), amount: z.number(), capturedAmount: z.number().nullable(),
+  status: z.enum(PAYMENT_STATUSES), provider: z.string(), providerPaymentId: z.string().nullable(), evidenceRef: z.string().nullable(), review: z.string().nullable(),
+  reviewed: z.boolean(), createdAt: z.string(), capturedAt: z.string().nullable(), createdBy: z.string().nullable(),
+});
+export type Payment = z.infer<typeof PaymentSchema>;
+export const RefundSchema = z.object({
+  id: z.string(), paymentId: z.string(), kind: z.enum(REFUND_KINDS), amount: z.number(), reason: z.string(), status: z.enum(REFUND_STATUSES),
+  calc: z.record(z.string(), z.unknown()), requestedBy: z.string().nullable(), approvedBy: z.string().nullable(), provider: z.string(),
+  providerRefundId: z.string().nullable(), offlineRef: z.string().nullable(), lastError: z.string().nullable(), createdAt: z.string(), completedAt: z.string().nullable(),
+});
+export type Refund = z.infer<typeof RefundSchema>;
+export const DocumentSummarySchema = z.object({ id: z.string(), kind: z.enum(DOCUMENT_KINDS), number: z.string(), amount: z.number(), status: z.enum(['issued', 'superseded']), issuedAt: z.string() });
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
+export const BookingDocumentSchema = DocumentSummarySchema.extend({ reference: z.string(), content: z.record(z.string(), z.unknown()) });
+export type BookingDocument = z.infer<typeof BookingDocumentSchema>;
+export const CancellationCalcSchema = z.object({
+  rule: z.string(), daysBefore: z.number(), refundPercent: z.number(), base: z.number(), charge: z.number(), chargeCapped: z.boolean(),
+  paidAvailable: z.number(), refund: z.number(), valueReduction: z.number(),
+});
+export type CancellationCalc = z.infer<typeof CancellationCalcSchema>;
+export const CancellationSchema = z.object({
+  id: z.string(), scope: z.enum(['full', 'travellers']), positions: z.array(z.number()), cause: z.enum(CANCELLATION_CAUSES), reason: z.string(),
+  status: z.enum(['requested', 'approved', 'rejected', 'withdrawn']), requestedVia: z.enum(['customer', 'staff']), requestedBy: z.string().nullable(),
+  calc: CancellationCalcSchema, refundEstimate: z.number(), overrideRefund: z.number().nullable(), overrideReason: z.string().nullable(),
+  decisionNote: z.string().nullable(), createdAt: z.string(), decidedAt: z.string().nullable(),
+});
+export type Cancellation = z.infer<typeof CancellationSchema>;
+export const AmendmentSchema = z.object({ kind: z.string(), details: z.record(z.string(), z.unknown()), priceDelta: z.number(), reason: z.string(), at: z.string() });
+export const BookingSupplierSchema = z.object({ id: z.string(), supplierId: z.string(), supplierName: z.string(), service: z.string(), status: z.enum(['requested', 'confirmed', 'declined', 'cancelled']), confirmationRef: z.string(), note: z.string(), updatedAt: z.string() });
+
+/* Request bodies */
+const reasonText = z.string().trim().min(3).max(500);
+const guestProof = { token: z.string().max(200).optional(), email: z.string().trim().toLowerCase().email().max(254).optional() };
+export const StartPaymentSchema = z.object({ option: z.enum(['deposit', 'full', 'balance']), ...guestProof });
+export const GuestProofSchema = z.object(guestProof);
+export const SandboxPaySchema = z.object({ outcome: z.enum(['success', 'failure', 'abandon']) });
+export const ManualPaymentSchema = z.object({
+  amount: z.number().int().min(100).max(1_000_000_000), method: z.enum(['bank_transfer', 'upi', 'cash', 'cheque']),
+  evidenceRef: z.string().trim().min(3).max(120).regex(/^[^\d]*(\d[^\d]*){0,12}$/, 'Give the transaction reference, not an account or card number.'),
+  note: z.string().trim().max(500).default(''),
+});
+export const VerifyPaymentSchema = z.object({ approve: z.boolean(), note: reasonText });
+export const ReviewPaymentSchema = z.object({ note: reasonText });
+export const CustomerCancelSchema = z.object({
+  scope: z.enum(['full', 'travellers']).default('full'), positions: z.array(z.number().int().min(1).max(200)).max(100).default([]),
+  reason: z.string().trim().min(3).max(500), ...guestProof,
+});
+export const StaffCancelSchema = z.object({
+  scope: z.enum(['full', 'travellers']), positions: z.array(z.number().int().min(1).max(200)).max(100).default([]), roomsReleased: z.number().int().min(0).max(100).default(0),
+  shareValue: z.number().int().min(0).max(1_000_000_000).optional(), cause: z.enum(CANCELLATION_CAUSES), reason: reasonText,
+  overrideRefund: z.number().int().min(0).max(1_000_000_000).optional(), overrideReason: z.string().trim().min(3).max(500).optional(),
+});
+export const CancellationDecisionSchema = z.object({ approve: z.boolean(), note: reasonText });
+export const RefundRequestSchema = z.object({ paymentId: z.string().uuid(), amount: z.number().int().min(100).max(1_000_000_000), kind: z.enum(['goodwill', 'amendment', 'overpayment']), reason: reasonText });
+export const RefundDecisionSchema = z.object({ approve: z.boolean(), note: reasonText });
+export const OfflineRefundSchema = z.object({ reference: z.string().trim().min(3).max(120) });
+export const SubstitutionSchema = z.object({ position: z.number().int().min(1).max(200), traveller: TravellerSchema, reason: reasonText });
+export const AddonChangeSchema = z.object({ code: z.string().trim().min(1).max(40), action: z.enum(['add', 'remove']), reason: reasonText });
+export const ItineraryChangeSchema = z.object({ change: z.string().trim().min(3).max(2000), priceDelta: z.number().int().min(-1_000_000_000).max(1_000_000_000).default(0), reason: reasonText });
+export const FulfillmentSchema = z.object({
+  outcome: z.enum(['completed', 'partially_performed', 'no_show']), evidence: z.string().trim().min(3).max(1000),
+  noShowPositions: z.array(z.number().int().min(1).max(200)).max(100).default([]),
+});
+export const DisputeCloseSchema = z.object({ outcome: z.enum(['won', 'lost']), note: reasonText });
+export const ReconcileSchema = z.object({ from: dateStr, to: dateStr });
+export const SupplierInputSchema = z.object({
+  name: z.string().trim().min(2).max(160), kind: z.enum(SUPPLIER_KINDS), contactName: z.string().trim().max(120).default(''),
+  email: z.string().trim().toLowerCase().max(254).default(''), phone: z.string().trim().max(30).default(''), gstin: z.string().trim().toUpperCase().max(15).default(''),
+  address: z.string().trim().max(500).default(''), notes: z.string().trim().max(2000).default(''), status: z.enum(['active', 'inactive']).default('active'),
+});
+export const BookingSupplierInputSchema = z.object({
+  supplierId: z.string().uuid(), service: z.string().trim().min(2).max(160), status: z.enum(['requested', 'confirmed', 'declined', 'cancelled']).default('requested'),
+  confirmationRef: z.string().trim().max(120).default(''), note: z.string().trim().max(500).default(''),
+});
+export const RecoveryInputSchema = z.object({
+  supplierId: z.string().uuid(), cancellationId: z.string().uuid().optional(), expected: z.number().int().min(0).max(1_000_000_000),
+  recovered: z.number().int().min(0).max(1_000_000_000).default(0), status: z.enum(['open', 'recovered', 'written_off']).default('open'), note: z.string().trim().max(500).default(''),
+});
+export const PhoneBookingSchema = z.object({
+  quote: z.lazy(() => QuoteRequestSchema),
+  checkout: z.lazy(() => CheckoutSchema),
+  note: reasonText,
+});
+
 export const BookingSchema = z.object({
   id: z.string(),
   reference: z.string(),
@@ -784,6 +912,17 @@ export const BookingSchema = z.object({
   events: z.array(z.object({ from: z.string().nullable(), to: z.string(), reason: z.string().nullable(), at: z.string() })),
   /** Messages to the customer about this booking. Filled for staff only (0.9.0); empty on customer views. */
   notices: z.array(NoticeSchema).default([]),
+  /* Phase 3 (0.23.0, DEC-33): money, documents, changes and delivery. Supplier records are filled for staff only. */
+  fulfillment: z.enum(FULFILLMENT_STATES).default('not_started'),
+  channel: z.enum(['online', 'phone']).default('online'),
+  travellerStatus: z.array(z.enum(TRAVELLER_STATES)).default([]),
+  money: BookingMoneySchema.nullable().default(null),
+  payments: z.array(PaymentSchema).default([]),
+  refunds: z.array(RefundSchema).default([]),
+  documents: z.array(DocumentSummarySchema).default([]),
+  cancellation: CancellationSchema.nullable().default(null),
+  amendments: z.array(AmendmentSchema).default([]),
+  suppliers: z.array(BookingSupplierSchema).default([]),
 });
 export type Booking = z.infer<typeof BookingSchema>;
 
@@ -807,19 +946,23 @@ export const BOOKING_SETTING_SCHEMAS = {
   waitlist_enabled: z.boolean(),
   infant_takes_seat: z.boolean(),
   customer_emails: z.boolean(),
+  // Phase 3 (0.23.0, DEC-33)
+  online_payments: z.boolean(),
+  pay_before_confirmation: z.boolean(),
+  deposit_percent: z.number().int().min(0).max(100),
+  balance_due_days: z.number().int().min(0).max(180),
+  payment_minutes: z.number().int().min(5).max(1440),
+  voucher_needs_full_payment: z.boolean(),
+  cancellation_charge_capped: z.boolean(),
+  waitlist_auto_offer: z.boolean(),
+  waitlist_offer_hours: z.number().int().min(1).max(168),
+  customer_sms: z.boolean(),
+  stale_confirmation_hours: z.number().int().min(1).max(720),
+  balance_reminder_days: z.number().int().min(0).max(60),
 } as const;
 export type BookingSettingKey = keyof typeof BOOKING_SETTING_SCHEMAS;
 export const BOOKING_SETTING_KEYS = Object.keys(BOOKING_SETTING_SCHEMAS) as BookingSettingKey[];
-export interface BookingSettings {
-  quote_minutes: number;
-  hold_minutes: number;
-  booking_cutoff_days: number;
-  max_travellers: number;
-  guest_checkout: boolean;
-  waitlist_enabled: boolean;
-  infant_takes_seat: boolean;
-  customer_emails: boolean;
-}
+export type BookingSettings = { [K in BookingSettingKey]: z.infer<(typeof BOOKING_SETTING_SCHEMAS)[K]> };
 export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
   quote_minutes: 'A quote is valid for (minutes)',
   hold_minutes: 'Seats are held for (minutes)',
@@ -829,6 +972,18 @@ export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
   waitlist_enabled: 'Waitlist when sold out',
   infant_takes_seat: 'Infants take a seat',
   customer_emails: 'Email the customer about their booking',
+  online_payments: 'Customers can pay online',
+  pay_before_confirmation: 'Customers can pay before the desk confirms',
+  deposit_percent: 'Deposit to secure a booking (% of the price; 0 = pay in full)',
+  balance_due_days: 'Balance due this many days before departure',
+  payment_minutes: 'An online payment page stays open for (minutes)',
+  voucher_needs_full_payment: 'Vouchers only once fully paid',
+  cancellation_charge_capped: 'Cancellation charge never more than what was paid',
+  waitlist_auto_offer: 'Offer freed seats to the waitlist automatically',
+  waitlist_offer_hours: 'A waitlist offer is kept for (hours)',
+  customer_sms: 'Text the customer about their booking (SMS)',
+  stale_confirmation_hours: 'Flag bookings waiting for confirmation longer than (hours)',
+  balance_reminder_days: 'Remind about the balance this many days before it is due',
 };
 export const UpdateBookingSettingSchema = z.object({ key: z.enum(BOOKING_SETTING_KEYS as [BookingSettingKey, ...BookingSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 /** ₹ text for paise, e.g. 2500000 → "₹25,000". */

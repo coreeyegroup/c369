@@ -25,7 +25,8 @@ export function tempMigrations(files: Record<string, string>): string {
 export function testConfig(overrides: Partial<Config> = {}): Config {
   return { env: 'test', host: '127.0.0.1', port: 0, databaseUrl: TEST_DB, migrationsDir: MIGRATIONS, version: '0.0.0-test', commit: 'test', secureCookies: false, dataKey: Buffer.alloc(32, 7),
     publicUrl: 'http://localhost:3100', mediaDir: mkdtempSync(join(tmpdir(), 'c369-media-')), mediaMaxBytes: 1024 * 1024,
-    email: { provider: 'sandbox', from: 'Connect369 <test@example.com>', replyTo: '', smtpUrl: '', pollSeconds: 3600 }, ...overrides };
+    email: { provider: 'sandbox', from: 'Connect369 <test@example.com>', replyTo: '', smtpUrl: '', pollSeconds: 3600 },
+    payments: { provider: 'sandbox', webhookSecret: 'test-webhook-secret', sweepSeconds: 3600 }, sms: { provider: 'sandbox' }, ...overrides };
 }
 
 /** A tiny cookie-keeping client for one browser. */
