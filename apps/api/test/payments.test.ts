@@ -65,6 +65,9 @@ describe('money rules (pure)', () => {
     const party = { adult: 2, child_bed: 0, child_no_bed: 1, infant: 0 };
     assert.equal(travellerShare(lines, party, ['adult']), 1_350_000);
     assert.equal(travellerShare(lines, party, ['child_no_bed']), 650_000);
+    // A per-person add-on added after booking (₹1,000 each) goes with the traveller; one removed comes off.
+    assert.equal(travellerShare(lines, party, ['adult'], 100_000), 1_450_000);
+    assert.equal(travellerShare(lines, party, ['adult'], -150_000), 1_200_000);
   });
   it('document numbers follow the Indian financial year', () => {
     assert.equal(financialYear(new Date('2026-12-17T00:00:00Z')), '2026-27');
@@ -349,6 +352,16 @@ describe('Phase 3 payments, refunds and aftercare (PostgreSQL)', { skip: skipNoD
     assert.equal((await approver.call('POST', `/api/admin/refunds/${rq.body.id}/decision`, { approve: true, note: 'fair' })).status, 200);
     assert.equal((await finB.call('POST', `/api/admin/refunds/${rq.body.id}/offline-paid`, { reference: 'NEFT OUT 998877' })).status, 200);
     assert.equal((await staffView(b.id)).refunds[0].status, 'succeeded');
+    // Two requests that each fit what is left (₹23,000) but not together: approved at the same moment, only one passes.
+    const r1 = await finA.call('POST', `/api/admin/bookings/${b.id}/refunds`, { paymentId: pid, amount: 1_500_000, kind: 'goodwill', reason: 'Hotel downgrade' });
+    const r2 = await finB.call('POST', `/api/admin/bookings/${b.id}/refunds`, { paymentId: pid, amount: 1_500_000, kind: 'goodwill', reason: 'Hotel downgrade again' });
+    assert.equal(r1.status, 200, JSON.stringify(r1.body));
+    assert.equal(r2.status, 200, JSON.stringify(r2.body));
+    const both = await Promise.all([
+      approver.call('POST', `/api/admin/refunds/${r1.body.id}/decision`, { approve: true, note: 'fair one' }),
+      owner.call('POST', `/api/admin/refunds/${r2.body.id}/decision`, { approve: true, note: 'fair two' }),
+    ]);
+    assert.deepEqual(both.map((x) => x.status).sort(), [200, 409], JSON.stringify(both.map((x) => x.body)));
   });
 
   it('freed seats are offered to the waitlist in order; a phone booking goes through the same rules', async () => {

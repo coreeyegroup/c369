@@ -23,6 +23,9 @@ Rules: `AGENTS.md`.
     delivery outcome, suppliers and their confirmations, departure manifests, supplier recoveries.
   - **Phone bookings** by staff, **automatic waitlist offers** (24 hours), **booking texts** through the outbox
     (sandbox, never sent), stale-confirmation alerts, reconciliation against the settlement report.
+  - **Review fixes** (Codex on PR 24): refund approvals lock the booking first, so two approvals cannot spend the same
+    payment twice; verifying or reviewing a payment, closing a dispute and marking an offline refund paid check the
+    booking is in the person's scope; a partial cancellation counts per-person add-ons changed after booking.
   - **Screens**: Payment and documents on the customer's booking page; test payment page; staff Payments and
     Suppliers desks, "Book for a caller", and "Payments and aftercare" on each booking card. 12 new booking options.
 - **Verified**: `npm run build`, `npm run typecheck`, unit tests (30 pass), API tests against PostgreSQL 16 (129 pass,

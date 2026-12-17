@@ -6,7 +6,7 @@
  * Must never: take an amount from a Customer, or put personal data in a URL.
  * Consumers: the booking page, the sandbox payment page, the booking desk and the Payments page.
  */
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import {
   CancellationDecisionSchema, CustomerCancelSchema, DisputeCloseSchema, GuestProofSchema, ManualPaymentSchema, OfflineRefundSchema, ReconcileSchema, RefundDecisionSchema,
   RefundRequestSchema, ReviewPaymentSchema, SandboxPaySchema, StaffCancelSchema, StartPaymentSchema, VerifyPaymentSchema, type Booking,
@@ -122,6 +122,13 @@ export class PaymentController {
     return this.payments.recent(p);
   }
 
+  /** Every staff action on a payment, dispute or refund first checks the booking is within the person's scope. */
+  private async inScope(p: Principal, table: 'payment' | 'payment_dispute' | 'refund', id: string): Promise<void> {
+    const bookingId = await this.payments.bookingOf(table, id);
+    if (!bookingId) throw new NotFoundException('Not found.');
+    await this.refunds.staffBooking(p, bookingId);
+  }
+
   @Get('admin/payments/exceptions')
   @Can('payments.read', 'bookings.read', 'refunds.approve', 'bookings.cancel.approve')
   exceptions(@CurrentUser() p: Principal) {
@@ -142,6 +149,7 @@ export class PaymentController {
   @HttpCode(200)
   async verifyManual(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest) {
     const input = parseBody(VerifyPaymentSchema, body);
+    await this.inScope(p, 'payment', id);
     await this.payments.verifyManual(p, id, input.approve, input.note, meta(req));
     return { ok: true };
   }
@@ -150,6 +158,7 @@ export class PaymentController {
   @Can('payments.record')
   @HttpCode(200)
   async review(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest) {
+    await this.inScope(p, 'payment', id);
     await this.payments.markReviewed(p, id, parseBody(ReviewPaymentSchema, body).note, meta(req));
     return { ok: true };
   }
@@ -158,6 +167,7 @@ export class PaymentController {
   @Can('payments.record')
   @HttpCode(200)
   async sandboxDispute(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: Principal) {
+    await this.inScope(p, 'payment', id);
     return { outcome: await this.payments.sandboxDispute(p, id) };
   }
 
@@ -166,6 +176,7 @@ export class PaymentController {
   @HttpCode(200)
   async closeDispute(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest) {
     const input = parseBody(DisputeCloseSchema, body);
+    await this.inScope(p, 'payment_dispute', id);
     await this.payments.closeDispute(p, id, input.outcome, input.note, meta(req));
     return { ok: true };
   }
@@ -239,6 +250,7 @@ export class PaymentController {
   @Can('payments.record')
   @HttpCode(200)
   async offlinePaid(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest) {
+    await this.inScope(p, 'refund', id);
     await this.refunds.markOffline(p, id, parseBody(OfflineRefundSchema, body).reference, meta(req));
     return { ok: true };
   }

@@ -314,6 +314,12 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** The booking a payment, dispute or refund belongs to (for scope checks); null when there is none. */
+  async bookingOf(table: 'payment' | 'payment_dispute' | 'refund', id: string): Promise<string | null> {
+    const { rows } = await this.db.pool.query(`SELECT booking_id::text FROM ${table} WHERE id = $1`, [id]);
+    return rows[0]?.booking_id ?? null;
+  }
+
   /** A person has looked at a flagged payment (the note says what was done). */
   async markReviewed(by: Principal, paymentId: string, note: string, meta: RequestMeta): Promise<void> {
     await this.db.tx(async (c) => {

@@ -84,7 +84,11 @@ type Kind = 'adult' | 'child_bed' | 'child_no_bed' | 'infant';
  * equal share of per-person lines (supplements, add-ons) for paying travellers. Per-booking lines stay with the
  * booking. Staff may give another value with a reason.
  */
-export function travellerShare(lines: Line[], party: Record<Kind, number>, cancelled: Kind[]): number {
+/**
+ * One cancelled traveller's share of the price. `perPersonExtra` is the per-person add-on change after booking (add-ons
+ * added minus removed, per paying traveller), so a later add-on is refunded with the traveller and a removed one is not.
+ */
+export function travellerShare(lines: Line[], party: Record<Kind, number>, cancelled: Kind[], perPersonExtra = 0): number {
   const perKind: Record<Kind, number> = { adult: 0, child_bed: 0, child_no_bed: 0, infant: 0 };
   let perPerson = 0;
   for (const l of lines) {
@@ -98,7 +102,7 @@ export function travellerShare(lines: Line[], party: Record<Kind, number>, cance
   let share = 0;
   for (const k of cancelled) {
     if (party[k] > 0) share += Math.floor(perKind[k] / party[k]);
-    if (k !== 'infant' && paying > 0) share += Math.floor(perPerson / paying);
+    if (k !== 'infant' && paying > 0) share += Math.floor(perPerson / paying) + perPersonExtra;
   }
   return share;
 }

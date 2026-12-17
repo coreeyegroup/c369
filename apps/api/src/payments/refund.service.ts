@@ -70,7 +70,7 @@ export class RefundService {
   /** The policy calculation for a cancellation today. */
   async estimate(q: PoolClient | DatabaseService['pool'], bookingId: string, input: Pick<CancelInput, 'scope' | 'positions' | 'shareValue' | 'cause'>, capped?: boolean): Promise<{ calc: CancellationCalc; seats: number; kinds: Kind[] }> {
     const { rows } = await q.query(
-      `SELECT b.status, b.policy, b.lines, b.seats, q.request, to_char(d.start_date, 'YYYY-MM-DD') AS start_date FROM booking b JOIN departure d ON d.id = b.departure_id JOIN quote q ON q.id = b.quote_id WHERE b.id = $1`,
+      `SELECT b.status, b.policy, b.lines, b.seats, b.version_id, q.request, to_char(d.start_date, 'YYYY-MM-DD') AS start_date FROM booking b JOIN departure d ON d.id = b.departure_id JOIN quote q ON q.id = b.quote_id WHERE b.id = $1`,
       [bookingId],
     );
     const b = rows[0];
@@ -87,7 +87,12 @@ export class RefundService {
       if (chosen.length === active.length) throw new BadRequestException('That is every traveller: cancel the whole booking instead.');
       kinds = chosen.map((t) => t.kind);
       const party = { adult: b.request.adults, child_bed: b.request.childrenBed ?? 0, child_no_bed: b.request.childrenNoBed ?? 0, infant: b.request.infants ?? 0 };
-      base = Math.min(totals.value, input.shareValue ?? travellerShare(b.lines, party, kinds));
+      // Per-person add-ons changed after booking (0.23.0 aftercare) belong to each paying traveller too.
+      const addons = (await q.query('SELECT addons FROM tour_version WHERE id = $1', [b.version_id])).rows[0]?.addons as { code: string; per: string }[] | undefined;
+      const perPerson = new Set((addons ?? []).filter((a) => a.per === 'person').map((a) => a.code));
+      const hist = await q.query(`SELECT kind, details FROM booking_amendment WHERE booking_id = $1 AND kind IN ('addon_added', 'addon_removed')`, [bookingId]);
+      const extra = hist.rows.filter((h) => perPerson.has(h.details.code)).reduce((sum, h) => sum + (h.kind === 'addon_added' ? 1 : -1) * Number(h.details.unit), 0);
+      base = Math.min(totals.value, input.shareValue ?? travellerShare(b.lines, party, kinds, extra));
     }
     const calc = cancellationCalc({ tiers: b.policy.cancellation ?? [], startDate: b.start_date, today: todayIst(), base, totals, capped: capped ?? s.cancellation_charge_capped, cause: input.cause, full: input.scope === 'full' });
     const infantsTakeSeat = s.infant_takes_seat;
@@ -224,6 +229,9 @@ export class RefundService {
       if (!ok.allowed) throw new ForbiddenException(ok.reason ?? 'Above your approval limit.');
     }
     await this.db.tx(async (c) => {
+      // Lock the booking first, as every refund request and cancellation decision does, so two approvals against the
+      // same payment cannot both read the same available amount.
+      await c.query('SELECT 1 FROM booking WHERE id = $1 FOR UPDATE', [pre.booking_id]);
       const r = (await c.query('SELECT * FROM refund WHERE id = $1 FOR UPDATE', [id])).rows[0];
       if (r.status !== 'requested') throw new ConflictException(`This refund is already ${r.status}.`);
       if (approve) {
