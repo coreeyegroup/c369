@@ -113,7 +113,7 @@ function toAccount(row: AccountRow): Account {
 }
 
 /** SQL condition (on alias u) and value for one sign-in identifier; null when the text is no identifier at all. */
-function loginWhere(login: string, param = '$1'): { sql: string; value: string } | null {
+export function loginWhere(login: string, param = '$1'): { sql: string; value: string } | null {
   const id = classifyLogin(login);
   if (!id) return null;
   const column = { email: 'email', mobile: 'mobile', memberId: 'member_code', username: 'username' }[id.kind];
@@ -233,14 +233,28 @@ export class IdentityService {
       // The initial roles together must not give one person both sides of a duty (separation of duties).
       await checkNoConflict(c, newId, 'SELECT permission_code FROM permission_set_grant WHERE false', []);
       if (roles.includes('member')) await IdentityService.giveMemberId(c, newId);
+      for (const r of roles) if (r === 'member' || r === 'freelancer') await IdentityService.enrolByRole(c, newId, r, by);
       await audit(c, { actorType: by ? 'user' : 'system', actorId: by ?? newId, action: 'account.created', entityType: 'app_user', entityId: newId, requestId: meta.requestId, reason, details: { roles, temporaryPassword: temporary } });
       return newId;
     });
     return (await this.account(id))!;
   }
 
+  /**
+   * 0.24.0 (DEC-34): giving the Member or Freelancer role directly (accounts desk or server command line) also records
+   * an active enrolment entered by staff, so every role holder has one; the person is asked to accept the agreement.
+   */
+  static async enrolByRole(c: PoolClient, userId: string, programme: 'member' | 'freelancer', by: string | null): Promise<void> {
+    const { rows } = await c.query(
+      `INSERT INTO programme_enrolment (user_id, programme, status, via, decided_by, decided_at, decision_note) VALUES ($1, $2, 'active', 'staff', $3, now(), 'Role given on the accounts desk')
+       ON CONFLICT (user_id, programme) WHERE status IN ('applied', 'active', 'suspended') DO NOTHING RETURNING id`,
+      [userId, programme, by],
+    );
+    if (rows[0]) await c.query(`INSERT INTO enrolment_event (enrolment_id, from_status, to_status, actor_id, reason) VALUES ($1, NULL, 'active', $2, 'Role given on the accounts desk')`, [rows[0].id, by]);
+  }
+
   /** Member IDs (M000001 …) come from a sequence, are given once with the first Member grant and are never reused. */
-  private static async giveMemberId(c: PoolClient, userId: string): Promise<void> {
+  static async giveMemberId(c: PoolClient, userId: string): Promise<void> {
     await c.query(`UPDATE app_user SET member_code = 'M' || lpad(nextval('member_code_seq')::text, 6, '0') WHERE id = $1 AND member_code IS NULL`, [userId]);
   }
 
@@ -434,6 +448,7 @@ export class IdentityService {
                                            JOIN permission_set_grant g ON g.version_id = v.id WHERE s.role_code = $2`, [role]);
       const res = await c.query('INSERT INTO user_role (user_id, role_code, granted_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [userId, role, by?.id ?? null]);
       if (role === 'member') await IdentityService.giveMemberId(c, userId);
+      if (role === 'member' || role === 'freelancer') await IdentityService.enrolByRole(c, userId, role, by?.id ?? null);
       if (res.rowCount) await audit(c, { actorType: by ? 'user' : 'system', actorId: by?.id ?? null, action: 'role.granted', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason, details: { role } });
     });
     return (await this.account(userId))!;

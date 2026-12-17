@@ -54,6 +54,8 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(dev.getByRole('region', { name: 'Every dashboard' })).toContainText('/member/sign-in');
 
   await expect(dev.getByRole('navigation', { name: 'Staff menu' })).toContainText('Tours'); // DEC-18: every control
+  await expect(dev.getByRole('navigation', { name: 'Staff menu' })).toContainText('Members'); // 0.24.0 (DEC-34)
+  await expect(dev.getByRole('navigation', { name: 'Staff menu' })).toContainText('Freelancers');
   await dev.getByRole('navigation', { name: 'Staff menu' }).getByRole('link', { name: 'Accounts' }).click();
   await expect(dev).toHaveURL(/\/admin\/accounts$/);
   const adminLogin = `e2e.admin.${tag}`.toLowerCase();
@@ -72,9 +74,11 @@ test('developer → admin and member accounts → each on their own sign-in page
   await setOwnPassword(member, memberPw, 'mine123');
   await expect(member).toHaveURL(/\/member$/);
   await expect(member.getByRole('heading', { name: 'Member dashboard' })).toBeVisible();
-  await expect(member.getByTestId('member-status')).toContainText('Member role active');
-  for (const panel of ['Enrolment and agreement', 'Your link and code', 'Attributed bookings', 'Earnings', 'Payout statements', 'Disputes']) {
-    await expect(member.getByRole('region', { name: panel })).toBeVisible();
+  await expect(member.getByTestId('member-status')).toContainText('Active');
+  await expect(member.getByTestId('member-status')).toContainText(memberId);
+  // 0.24.0 (DEC-34): the Phase 4 panels are live; amounts and payouts stay planned (Phase 5 and 6).
+  for (const panel of ['Membership and agreement', 'Your link and Member ID', 'Earnings', 'Credited bookings', 'Statements and payouts', 'Questions and disputes', 'Earning amounts', 'Payouts']) {
+    await expect(member.getByRole('region', { name: panel, exact: true })).toBeVisible();
   }
   await expect(member.getByText('Joining, recruiting or placement earns nothing.')).toBeVisible();
   await member.goto('/admin');
