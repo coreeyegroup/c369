@@ -25,7 +25,8 @@ test('the website opens without signing in; sign-in links are optional', async (
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // 0.18.0: on phones the banner search opens from a "Where to?" button.
-  if (info.project.name === 'mobile') await expect(page.locator('details.search-sheet > summary')).toBeVisible();
+  // 0.22.0 (DEC-32): the Quiet Trust layout keeps the search inline on phones too.
+  if (info.project.name === 'mobile' && (await page.locator('details.search-sheet > summary').count())) await expect(page.locator('details.search-sheet > summary')).toBeVisible();
   else await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
   const main = page.getByRole('navigation', { name: 'Main' });
   // 0.16.0: on phones the sign-in link sits in the menu, beside the browse links.

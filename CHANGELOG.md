@@ -4,6 +4,35 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.22.0] · 2026-12-17 · Agent: Claude
+- **Quiet Trust website** (owner, 16 Dec: chose "C: Quiet Trust" after the benchmark of Black Tomato, Aman,
+  Abercrombie & Kent, Oberoi and Coutts; 17 Dec, after the four-page preview: "build this, build - merge - push -
+  commands to update"; DEC-32). No migration: four new Website settings with defaults.
+  - **Home (`home_layout`, default `trust`; `classic` brings back the 0.21.0 page with every section and switch)**:
+    ivory, deep green and gold, Libre Caslon Text and IBM Plex Sans (packaged). Headline "Travel arranged by people you
+    can name. Promised in writing."; a trip finder with Group trip, Custom trip and Privilege tabs (where, India or
+    abroad, month, travellers to `/tours`); promises from `trust_points`; the three ways to travel; group departures
+    as a table (featured tours first, `featured_count`, seats from real counts); custom trips for families, honeymoons
+    and friends with four steps; the privilege band (`private_enabled`); places split India and international; written
+    undertakings (`grievance_ack_hours`, `show_operator`, memberships); "Who runs your trip" (the company sells and
+    answers, licensed partners deliver, five checks); people from `team` and published reviews; share band; contact.
+    The owner's tagline is the line above the headline.
+  - **Top bar** (phone, hours, Find your booking, Member Program, Member area) and a **"Work with us" footer
+    column**. Traveller pages carry no earnings language; the Member Program is reached from the top bar and footer.
+  - **`/member-program`** (`member_program_page`, on): how it works, the three commission kinds by name with no rates,
+    five stages, rules (what earns and what never does), Member tools, link to the direct selling disclosures.
+  - **`/travel-partners`** (`travel_partners_page`, on; `partners_contact`): what partners do, kinds of partner,
+    the five checks, how to apply (contact only, no form yet).
+  - **Member area**: "My trips" (the Member's bookings, status and link) beside "My business" (the existing panels).
+  - Sitemap lists the two new pages while switched on.
+- **Verified**: `npm run build`, `npm run typecheck`, script and web unit tests (30 pass), API tests against
+  PostgreSQL 16 (115 pass), smoke test, Playwright desktop and phone (36 pass, 4 skipped: Wide Open only runs on the
+  classic layout, one trust test runs on desktop only). Screenshots checked at desktop and phone widths.
+- **Not verified**: real phones and Safari, a screen reader pass, the page with the live catalogue and photo library.
+  Local Node is 22 (CI uses 26); unit tests were run with explicit file lists.
+- **Next**: polishing pass with the owner (footer still in the older style, hero copy, photo choices); a partner
+  application form; commission rates on the Member Program page only after counsel approves.
+
 ## [0.21.0] · 2026-12-16 · Agent: Claude
 - **People connecting people** (owner, 16 Dec: "change it rebuild - merge - push - commands, check what is good n
   fits in current c369.coreeye.in", then "Ok proceed"; DEC-31). Migration 0016 (additive: two new append-only tables).

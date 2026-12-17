@@ -8,6 +8,8 @@
  * 0.17.0 (DEC-27): values still marked [Placeholder] stay off the public footer; memberships and approvals as a
  * strip once set; the light, dark and device switch; one quiet "Your account" link instead of a Sign in column (the
  * sign-in page itself offers Member and staff sign-in).
+ * 0.22.0 (DEC-32): a "Work with us" column: Member Program and Member area (while member_program_page is on) and
+ * "Become a travel partner" (while travel_partners_page is on).
  * Must never: link to the Member Program from customer pages beyond the footer (owner, 14 Dec 2026: "Partner with
  * us" in the menu and footer only, once those pages exist), or show staff links beyond "Staff sign-in".
  */
@@ -88,6 +90,28 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
             ))}
           </ul>
         </nav>
+        {(site.member_program_page || site.travel_partners_page) && (
+          <nav aria-label="Work with us">
+            <h2>Work with us</h2>
+            <ul>
+              {site.member_program_page && (
+                <li>
+                  <Link href="/member-program">Member Program</Link>
+                </li>
+              )}
+              {site.member_program_page && (
+                <li>
+                  <Link href="/member/sign-in">Member area</Link>
+                </li>
+              )}
+              {site.travel_partners_page && (
+                <li>
+                  <Link href="/travel-partners">Become a travel partner</Link>
+                </li>
+              )}
+            </ul>
+          </nav>
+        )}
         <nav aria-label="Help">
           <h2>Help</h2>
           <ul>

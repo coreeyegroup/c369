@@ -16,7 +16,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { HOME_SECTIONS, HOME_SECTION_LABELS, type SitePhoto, COLOR_MODES, COLOR_MODE_LABELS, FX_SPEEDS, FX_SPEED_LABELS, HERO_STYLES, HERO_STYLE_LABELS, LINE_ICONS, SITE_THEMES, SITE_THEME_LABELS, SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
+import { HOME_SECTIONS, HOME_SECTION_LABELS, type SitePhoto, COLOR_MODES, COLOR_MODE_LABELS, FX_SPEEDS, FX_SPEED_LABELS, HERO_STYLES, HERO_STYLE_LABELS, HOME_LAYOUTS, HOME_LAYOUT_LABELS, LINE_ICONS, SITE_THEMES, SITE_THEME_LABELS, SELLING_MODEL_LABELS, SITE_SETTING_KEYS, TOUR_SORTS, TOUR_SORT_LABELS, WRITABLE_SELLING_MODELS, SITE_SETTING_LABELS, type SiteSettingKey, type SiteSettings } from '@c369/contracts';
 import { api, message } from './api';
 import { PhotoLibrary } from './PhotoLibrary';
 
@@ -29,7 +29,7 @@ const LISTS: SiteSettingKey[] = ['featured_tours', 'hidden_tours'];
 const TEXT_LISTS: SiteSettingKey[] = ['collections', 'home_order', 'trust_points', 'holiday_styles', 'role_company', 'role_operator', 'next_steps', 'brand_meaning', 'private_overview', 'private_values', 'private_capabilities', 'private_privacy', 'private_engagement', 'memberships', 'team', 'region_photos', 'region_intros', 'style_intros'];
 /** Lists whose lines may start with an icon name ("lock | Discretion"). */
 const ICON_LISTS: SiteSettingKey[] = ['trust_points', 'private_values', 'private_capabilities'];
-const BOOLEANS: SiteSettingKey[] = ['home_wide_open', 'hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_passed', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
+const BOOLEANS: SiteSettingKey[] = ['member_program_page', 'travel_partners_page', 'home_wide_open', 'hero_rotate', 'shared_by_line', 'partner_page', 'show_operator', 'fx_globe', 'fx_field', 'fx_reveal', 'fx_motif', 'fx_arcs', 'private_enabled', 'private_home', 'mode_toggle', 'home_regions', 'home_meaning', 'home_passed', 'home_roles', 'home_how', 'reviews_enabled', 'search_indexing', 'international_details', 'share_tools'];
 const EMAILS: SiteSettingKey[] = ['contact_email', 'grievance_officer_email', 'nodal_officer_email'];
 
 export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: { code: string; title: string }[] }) {
@@ -46,6 +46,7 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
     if (k === 'color_mode') return COLOR_MODE_LABELS[v as keyof typeof COLOR_MODE_LABELS] ?? String(v);
     if (k === 'private_photo' && v === '') return 'None: a drawn backdrop';
     if (k === 'hero_style') return HERO_STYLE_LABELS[v as keyof typeof HERO_STYLE_LABELS] ?? String(v);
+    if (k === 'home_layout') return HOME_LAYOUT_LABELS[v as keyof typeof HOME_LAYOUT_LABELS] ?? String(v);
     if (k === 'fx_speed') return FX_SPEED_LABELS[v as keyof typeof FX_SPEED_LABELS] ?? String(v);
     if (k === 'tour_sort_default') return TOUR_SORT_LABELS[v as keyof typeof TOUR_SORT_LABELS] ?? String(v);
     if (k === 'low_seats_alert' && v === 0) return 'Never shown';
@@ -130,6 +131,14 @@ export function WebsiteSettings({ site, onSale }: { site: SiteSettings; onSale: 
                     {COLOR_MODES.map((m) => (
                       <option key={m} value={m}>
                         {COLOR_MODE_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                ) : k === 'home_layout' ? (
+                  <select name="value" defaultValue={String(site[k])}>
+                    {HOME_LAYOUTS.map((m) => (
+                      <option key={m} value={m}>
+                        {HOME_LAYOUT_LABELS[m]}
                       </option>
                     ))}
                   </select>

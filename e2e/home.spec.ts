@@ -9,13 +9,14 @@ import { expect, test } from '@playwright/test';
 
 test('banner search, holiday styles and the empty search', async ({ page }, info) => {
   await page.goto('/');
-  // 0.18.0: on a phone the search opens from the "Where to?" button as a full-screen sheet.
-  if (info.project.name === 'mobile') await page.locator('details.search-sheet > summary').click();
+  // 0.18.0: on a phone the classic layout opens the search as a full-screen sheet; 0.22.0 (DEC-32): the Quiet Trust
+  // layout keeps the trip finder inline on every screen.
+  if (info.project.name === 'mobile' && (await page.locator('details.search-sheet > summary').count())) await page.locator('details.search-sheet > summary').click();
   const search = page.getByRole('search', { name: 'Search tours' });
   await search.getByLabel('Where to').fill('zzqx-nowhere');
   await search.getByLabel('Travellers').selectOption('3');
   await search.getByRole('button', { name: 'Find journeys' }).click();
-  await expect(page).toHaveURL(/\/tours\?q=zzqx-nowhere&month=&travellers=3$/);
+  await expect(page).toHaveURL(/\/tours\?q=zzqx-nowhere&(category=&)?month=&travellers=3$/);
   await expect(page.getByRole('status')).toContainText('0 tours match your search');
   const active = page.getByRole('list', { name: 'Active filters' });
   await expect(active.getByRole('link', { name: 'Remove filter: “zzqx-nowhere”' })).toBeVisible();
@@ -39,7 +40,9 @@ test('banner search, holiday styles and the empty search', async ({ page }, info
 
   await page.goto('/');
   // 0.17.0 (DEC-27): each holiday style has its own page with an introduction and its journeys.
-  await page.locator('#styles').getByRole('link', { name: /^Honeymoon/ }).click();
+  // 0.22.0 (DEC-32): in the Quiet Trust layout the styles sit under Custom trips.
+  const styles = (await page.locator('#styles').count()) ? page.locator('#styles') : page.locator('#custom');
+  await styles.getByRole('link', { name: /Honeymoon/ }).first().click();
   await expect(page).toHaveURL(/\/travel-styles\/honeymoon$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Honeymoon');
   await expect(page.getByRole('link', { name: 'Plan a custom trip' })).toBeVisible();
@@ -63,7 +66,11 @@ test('the configured homepage and reduced-motion mode keep content readable', as
   const page = await ctx.newPage();
   await page.goto('/');
   // 0.19.0 (DEC-29): the banner is the globe of places by default (Website setting hero_style); photographs otherwise.
-  if (await page.locator('.wide-hero').count()) {
+  if (await page.locator('.th-hero').count()) {
+    // 0.22.0 (DEC-32): the Quiet Trust banner is one still photograph beside the trip finder.
+    await expect(page.locator('.th-hero img').first()).toBeVisible();
+    await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
+  } else if (await page.locator('.wide-hero').count()) {
     await expect(page.locator('.wide-photo img')).toBeVisible();
     await expect(page.locator('.wide-explore')).toHaveAttribute('data-scroll', 'off');
   } else if ((await page.locator('.hero3').count()) > 0) {
@@ -109,6 +116,8 @@ test('0.16.0 browse by region: the region tab filters the journeys and can be re
 test('Wide Open changes destination and hands the selected place to the current search', async ({ page }, info) => {
   if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/');
+  // 0.22.0 (DEC-32): Wide Open is the classic layout's banner; it is tested only when that layout is chosen.
+  test.skip((await page.locator('.wide-hero').count()) === 0, 'Wide Open banner not active (home_layout is not classic)');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/The world,\s*wide open\./);
   const showcase = page.locator('.wide-explore');
   await page.locator('.wide-actions').getByRole('link', { name: 'Explore destinations' }).click();
