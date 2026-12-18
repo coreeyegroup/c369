@@ -19,7 +19,8 @@ import { loadSiteSettings } from '../site/site.service';
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // no 0/o, 1/l/i: easy to read aloud
 const MEMBER_SQL = `SELECT s.user_id, u.display_name FROM share_code s JOIN app_user u ON u.id = s.user_id
-  WHERE s.code = $1 AND u.status = 'active' AND EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.id AND r.role_code = 'member')`;
+  WHERE s.code = $1 AND u.status = 'active' AND EXISTS (SELECT 1 FROM user_role r WHERE r.user_id = u.id AND r.role_code = 'member')
+    AND NOT EXISTS (SELECT 1 FROM programme_enrolment e WHERE e.user_id = u.id AND e.programme = 'member' AND e.status = 'suspended')`; // 0.24.0: suspended Members' links record nothing
 
 /** "abcd2345.1765871234" → the code and when the link was opened; anything else → null. */
 export function parseShareCookie(raw: string | undefined, now = Date.now(), windowDays = 30): { code: string; openedAt: Date } | null {

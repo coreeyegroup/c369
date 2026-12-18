@@ -8,7 +8,7 @@
  */
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { siteSettings } from '../../lib/session';
+import { programmeOptions, siteSettings } from '../../lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +37,7 @@ const RULES: [string, boolean][] = [
 ];
 
 export default async function MemberProgram() {
-  const site = await siteSettings();
+  const [site, options] = await Promise.all([siteSettings(), programmeOptions()]);
   if (!site.member_program_page) notFound();
   return (
     <main className="th">
@@ -52,8 +52,9 @@ export default async function MemberProgram() {
             Joining is free, and nothing has to be bought.
           </p>
           <p className="th-actions" style={{ marginTop: 0 }}>
-            <Link className="btn solid" href="/contact">
-              Ask about joining
+            {/* 0.24.0 (DEC-34): online enrolment while the owner has it switched on; otherwise ask us. */}
+            <Link className="btn solid" href={options.memberEnrolment ? '/member/join' : '/contact'}>
+              {options.memberEnrolment ? 'Join free' : 'Ask about joining'}
             </Link>
             <Link className="btn" href="/member/sign-in">
               Member sign-in

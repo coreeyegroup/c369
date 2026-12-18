@@ -3,6 +3,20 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.24.0 · Phase 4: Member and Freelancer workspaces (DEC-34)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Member and Freelancer enrolment, agreements, resign, suspend (migration 0018) | implemented, verified (sandbox); applications switched off until counsel | `apps/api/test/member-workspaces.test.ts`, `e2e/members.spec.ts` |
+| Sponsor history (append-only, no loops) | implemented, verified | member-workspaces sponsor case |
+| Attribution `priority-v1` (code > link > repeat), conflicts, self-purchase, corrections by another person | implemented, verified | member-workspaces attribution cases |
+| Eligibility `eligibility-v1` (pending/eligible/held/void, never payable) | implemented, verified | pure tests and payment/fulfil/hold case |
+| KYC (PAN sealed, audited reveal) | implemented, switched off; real KYC provider not started | member-workspaces KYC case |
+| Member page (earnings estimate, credited bookings, statements, disputes) | implemented, verified locally | `e2e/dashboards.spec.ts`, screenshot |
+| Freelancer work orders and fee statements | implemented, verified | member-workspaces freelancer case |
+| Staff Members and Freelancers desks | implemented, verified locally | build, `e2e/members.spec.ts` |
+| Counsel review of agreements and switches; commission plans (Phase 5); payouts (Phase 6) | not started | |
+
 ## v0.23.0 · Phase 3: payments, delivery and aftercare in a sandbox (DEC-33)
 
 | Item | Status | Evidence |

@@ -358,6 +358,11 @@ function Checkout({ booking, token, onDone, desk }: { booking: Booking; token?: 
   const [busy, setBusy] = useState(false);
   const [leadIsContact, setLeadIsContact] = useState(true);
   const [problems, setProblems] = useState<FieldError[]>([]);
+  // 0.24.0 (DEC-34): an optional Member ID, shown while the programme option allows it.
+  const [memberBox, setMemberBox] = useState(false);
+  useEffect(() => {
+    void api('GET', '/api/programme/checkout-options').then((r) => setMemberBox(r.ok && r.data?.memberCode === true));
+  }, []);
   const summary = useRef<HTMLDivElement>(null);
   const bad = (id: string) => problems.find((x) => x.id === id);
 
@@ -417,6 +422,7 @@ function Checkout({ booking, token, onDone, desk }: { booking: Booking; token?: 
       travellers,
       passportsValid: abroad ? f.get('passportsValid') === 'yes' : false,
       gstin: String(f.get('gstin') ?? '').trim().toUpperCase(),
+      memberCode: String(f.get('memberCode') ?? '').trim(),
     });
     setBusy(false);
     if (r.ok) {
@@ -528,6 +534,16 @@ function Checkout({ booking, token, onDone, desk }: { booking: Booking; token?: 
           <input {...field('gstin')} maxLength={15} autoCapitalize="characters" placeholder="29ABCDE1234F1Z5" />
         </label>
       </details>
+      {memberBox && (
+        <details className="gst-box">
+          <summary>Did a Connect369 Member recommend this trip?</summary>
+          <label htmlFor="memberCode">
+            Their Member ID (optional)
+            <input id="memberCode" name="memberCode" maxLength={20} autoCapitalize="characters" placeholder="M000123" />
+            <small>It does not change your price or anything about your booking.</small>
+          </label>
+        </details>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}

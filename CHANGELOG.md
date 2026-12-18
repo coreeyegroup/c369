@@ -4,6 +4,43 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.24.0] · 2026-12-17 · Agent: Claude
+- **Phase 4: Member and Freelancer workspaces** (owner, 17 Dec: "now proceed to next build, build everything in
+  detail, build/ test - merge - push - commands to update"; DEC-34). Migration 0018 (additive: new tables, one new
+  permission `freelancers.manage`, grants, programme settings; backfills enrolments for current Member and Freelancer
+  role holders and credits from existing share-link rows on checked-out bookings).
+  - **Enrolment and agreements**: apply as a Member (free, declarations, sponsor by Member ID or invite) or as a
+    Freelancer; staff approve or decline (never their own); versioned agreement acceptance with the text's SHA-256;
+    resign; suspend and reinstate. Joining, sponsoring and enrolment never create money, points or payouts.
+  - **Sponsor relationship**: effective-dated, append-only history; staff change it with a reason; loops refused.
+  - **KYC (switch, off)**: PAN sealed with the data key, last four shown, reveal audited and limited to Compliance
+    and the Owner; staff verify or reject.
+  - **Attribution** `priority-v1` (Member ID at checkout > share link > repeat customer), frozen per booking,
+    append-only versions; conflicts and self-purchases recorded; corrections requested by one person and decided by
+    another who is neither the requester nor a Member involved. Optional "Did a Member recommend this trip?" box at
+    checkout and in phone bookings.
+  - **Eligibility** `eligibility-v1`: credit basis = min(booking value, paid − refunded − disputed); pending until
+    paid, delivered and past the hold days (14); holds, suspension and cancellation stop it. Shown as estimated
+    sales credit only; nothing is payable (commission plans are Phase 5, payouts Phase 6).
+  - **Member page**: membership and agreement, link and Member ID, earnings summary (pending/eligible, never
+    payable), credited bookings with masked customers, monthly statements, questions and disputes.
+  - **Freelancer workspace**: onboarding, assignments (accept, decline, submit), fee review approved by someone
+    other than the creator or the Freelancer, fee statements separate from Member credit.
+  - **Staff**: Members and Freelancers desks (people, enrolments, attribution and corrections, holds, KYC,
+    disputes, work orders, programme settings).
+  - **Counsel switches, off by default**: `member_enrolment`, `freelancer_applications`, `kyc_collection`,
+    `invite_links`, `self_purchase_counts`. Placeholder agreement pages `member-agreement`, `freelancer-agreement`.
+  - **Review fixes** (Codex on PR 25): Member and fee statements group by the Asia/Kolkata month; checked-out
+    bookings without a share link are backfilled as unattributed, so staff can find and correct them.
+- **Verified**: `npm run typecheck`, `npm run build`, unit tests (30 pass), API tests against PostgreSQL 16 (144 pass,
+  15 new in `member-workspaces.test.ts`), migrations 0001–0018 on a fresh database, smoke test, Playwright desktop
+  and phone (dashboards and the new `members.spec.ts` pass; full run 37 pass before the panel-name fix, rerun of the
+  changed specs passes).
+- **Not verified**: counsel review of agreements and switches, a real KYC provider, real phones and Safari, a screen
+  reader pass.
+- **Next**: counsel approves agreements and switches (owner); Phase 5 commission plans (versioned, simulated,
+  approved by two people) read the eligibility rows built here.
+
 ## [0.23.0] · 2026-12-17 · Agent: Claude
 - **Phase 3: payments, delivery and aftercare, in a sandbox** (owner, 17 Dec: "now proceed to next build, build
   everything in detail, build/ test - merge - push - commands to update"; DEC-33). Migration 0017 (additive: new

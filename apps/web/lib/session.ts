@@ -37,6 +37,18 @@ import {
   ShareMineSchema,
   SharedBySchema,
   type ShareMine,
+  ProgrammeMeSchema,
+  MemberSalesSchema,
+  DisputeSchema,
+  type ProgrammeMe,
+  type MemberSales,
+  type Dispute,
+  type WorkAssignment,
+  type FeeStatement,
+  type ProgrammeSettings,
+  type StaffMember,
+  type AttributionRow,
+  type HoldRow,
 } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
@@ -220,3 +232,25 @@ export const recentPayments = () => getJson('/api/admin/payments', (x) => x as P
 export const reconciliationRuns = () => getJson('/api/admin/payments/runs', (x) => x as RunRow[]);
 export const manifestDepartures = () => getJson('/api/admin/manifests', (x) => x as ManifestDeparture[]);
 export const recoveries = () => getJson('/api/admin/recoveries', (x) => x as RecoveryRow[]);
+
+/* ---------- Member and Freelancer workspaces (0.24.0, DEC-34) ---------- */
+
+export type KycRow = { userId: string; displayName: string; memberId: string | null; status: string; panLast4: string; nameOnPan: string; submittedAt: string; note: string | null; submittedById: string | null };
+export type FreelancerPick = { id: string; name: string; skills: unknown };
+export const programmeMe = () => getJson('/api/me/programme', (x) => ProgrammeMeSchema.parse(x) as ProgrammeMe);
+export const memberSales = () => getJson('/api/me/member/sales', (x) => MemberSalesSchema.parse(x) as MemberSales);
+export const myDisputes = () => getJson('/api/me/disputes', (x) => DisputeSchema.array().parse(x) as Dispute[]);
+export const myWork = () => getJson('/api/me/work', (x) => x as { assignments: WorkAssignment[]; statements: FeeStatement });
+export const programmeSettings = () => getJson('/api/admin/programme-settings', (x) => x as ProgrammeSettings);
+export const programmePeople = (programme: 'member' | 'freelancer', status = '', q = '') =>
+  getJson(`/api/admin/programme/${programme}/people?${new URLSearchParams({ status, q })}`, (x) => x as StaffMember[]);
+export const attributions = (filter = '', q = '') => getJson(`/api/admin/attributions?${new URLSearchParams({ filter, q })}`, (x) => x as AttributionRow[]);
+export const programmeHolds = () => getJson('/api/admin/programme-holds', (x) => x as HoldRow[]);
+export const programmeDisputes = () => getJson('/api/admin/programme-disputes', (x) => x as Dispute[]);
+export const kycList = () => getJson('/api/admin/kyc', (x) => x as KycRow[]);
+export const workList = (status = '') => getJson(`/api/admin/work${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => x as WorkAssignment[]);
+export const workFreelancers = () => getJson('/api/admin/work/freelancers', (x) => x as FreelancerPick[]);
+/** Public programme options (whether checkout offers a Member ID box, whether online enrolment is open). */
+export async function programmeOptions(): Promise<{ memberCode: boolean; memberEnrolment: boolean; freelancerApplications: boolean }> {
+  return (await getJson('/api/programme/checkout-options', (x) => x as { memberCode: boolean; memberEnrolment: boolean; freelancerApplications: boolean })) ?? { memberCode: false, memberEnrolment: false, freelancerApplications: false };
+}

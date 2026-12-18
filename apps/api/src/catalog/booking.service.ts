@@ -29,6 +29,8 @@ import { dueOf, netPaid, payOptions, todayIst } from '../payments/money';
 import { RefundService } from '../payments/refund.service';
 import { loadSiteSettings } from '../site/site.service';
 import { ShareService } from './share.service';
+import { AttributionService } from '../programme/attribution.service';
+import { loadProgrammeSettings } from '../programme/programme.common';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
@@ -202,7 +204,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   /* ---------- Checkout and changes ---------- */
 
-  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; travellers: { fullName: string; kind: string; age: number | null; nationality?: string | null; dateOfBirth?: string | null }[]; passportsValid?: boolean; gstin?: string }, opts: { template?: 'received' | 'phone_booking'; staffId?: string; note?: string } = {}): Promise<Booking> {
+  async checkout(ref: string, access: { user?: Principal; token?: string }, input: { contactName: string; contactEmail?: string; contactMobile?: string; memberCode?: string; travellers: { fullName: string; kind: string; age: number | null; nationality?: string | null; dateOfBirth?: string | null }[]; passportsValid?: boolean; gstin?: string }, opts: { template?: 'received' | 'phone_booking'; staffId?: string; note?: string } = {}): Promise<Booking> {
     const b = await this.authorised(ref, access, false);
     await this.releaseExpired(b.departure_id);
     if (!input.contactEmail && !input.contactMobile) throw new BadRequestException('Give an email or a mobile number so we can reach you.');
@@ -234,6 +236,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
     if (count('adult') !== r.adults || count('child_bed') !== (r.childrenBed ?? 0) || count('child_no_bed') !== (r.childrenNoBed ?? 0) || count('infant') !== (r.infants ?? 0)) {
       throw new BadRequestException('The travellers must match the quote (adults, children and infants).');
     }
+    const programmeSettings = await loadProgrammeSettings(this.db.pool);
     await this.db.tx(async (c) => {
       const cur = await c.query('SELECT status, hold_expires_at <= now() AS expired FROM booking WHERE id = $1 FOR UPDATE', [b.id]);
       if (cur.rows[0].status === 'hold_expired' || (cur.rows[0].status === 'held' && cur.rows[0].expired)) throw new GoneException('The hold has ended and the seats were released. Ask for a new quote.');
@@ -244,6 +247,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
                 passports_valid = $6, gstin = $7, updated_at = now() WHERE id = $1`,
         [b.id, input.contactName, input.contactEmail ?? null, mobile, input.contactEmail ? sha(input.contactEmail.toLowerCase()) : null, input.passportsValid ?? false, input.gstin ?? ''],
       );
+      // 0.24.0 (DEC-34): credit the tour line to at most one Member (code > link > repeat), frozen with the booking.
+      await AttributionService.attribute(c, b.id, b.customer_id ?? null, input.memberCode ?? '', programmeSettings);
       let i = 0;
       for (const t of input.travellers)
         await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age, nationality, date_of_birth) VALUES ($1, $2, $3, $4, $5, $6, $7)', [

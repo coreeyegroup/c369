@@ -53,15 +53,13 @@ export const WORKSPACES: Workspace[] = [
     summary: 'Share approved tours and follow earnings from verified retail sales.',
     roles: ['member'],
     note: 'Earnings come only from verified retail sales of real tours, products or services. Joining, recruiting or placement earns nothing.',
+    // 0.24.0 (DEC-34): enrolment, agreement, link and code, credited bookings, eligibility, statements and questions
+    // are live; commission amounts and payouts follow with the approved plans.
     planned: [
-      { title: 'Enrolment and agreement', phase: 4, contents: 'Your agreement version, published earning rules, status and eligibility.' },
-      { title: 'Approved offers', phase: 4, contents: 'Tours you may promote, with their published commission terms.' },
-      { title: 'Your link and code', phase: 4, contents: 'Personal referral link and code; at most one Member is credited per booking line.' },
-      { title: 'Attributed bookings', phase: 4, contents: 'Bookings credited to you, with customer and traveller details masked.' },
-      { title: 'Earnings', phase: '4–6', contents: 'Estimated, eligible and payable amounts, each traced to the order line and the rule applied.' },
+      { title: 'Approved offers and commission terms', phase: 5, contents: 'Tours you may promote, with their approved and published commission terms.' },
+      { title: 'Earning amounts', phase: 5, contents: 'Amounts for eligible sales worked out by the approved plan, each traced to the order line and the rule applied.' },
       { title: 'Adjustments', phase: 5, contents: 'Changes from refunds, cancellations and chargebacks, against the original award.' },
-      { title: 'Payout statements', phase: 6, contents: 'Statements per period and payout status.' },
-      { title: 'Disputes', phase: 4, contents: 'Raise a question about a credit or an earning and follow it.' },
+      { title: 'Payouts', phase: 6, contents: 'Payout statements per period and payment status, after KYC.' },
     ],
   },
   {
@@ -72,14 +70,8 @@ export const WORKSPACES: Workspace[] = [
     summary: 'Take assigned work and follow approved work fees.',
     roles: ['freelancer'],
     note: 'Work fees are approved per assignment and kept separate from Member commissions.',
-    planned: [
-      { title: 'Onboarding', phase: 4, contents: 'Profile, agreement and payment details for fees.' },
-      { title: 'Assignments', phase: 4, contents: 'Work assigned to you, with scope, fee and due date. You see only your assignments.' },
-      { title: 'Submissions', phase: 4, contents: 'Submit work and evidence for each assignment.' },
-      { title: 'Acceptance and approval', phase: 4, contents: 'Review outcome and fee approval by someone other than the requester.' },
-      { title: 'Fee statements', phase: '4–6', contents: 'Approved fees per period and payment status.' },
-      { title: 'Disputes', phase: 4, contents: 'Raise a question about an assignment or a fee.' },
-    ],
+    // 0.24.0 (DEC-34): onboarding, assignments, submissions, review, fee approval, fee statements and questions are live.
+    planned: [{ title: 'Fee payments', phase: 6, contents: 'Approved fees paid in payout batches, with payment status and remittance.' }],
   },
   {
     id: 'admin',
@@ -88,13 +80,13 @@ export const WORKSPACES: Workspace[] = [
     signIn: '/admin/sign-in',
     summary: 'Office staff controls: accounts, roles and the audit trail; later operations, finance and commission controls.',
     roles: ['admin', 'developer', 'owner', 'auditor', 'compliance', 'booking_operator', 'independent_approver', 'support'],
-    permissions: ['access.users.read', 'access.sets.read', 'audit.read', 'catalog.read', 'catalog.tours.update', 'catalog.publish', 'bookings.read', 'cases.read', 'site.pages.edit', 'site.pages.publish'],
+    permissions: ['access.users.read', 'access.sets.read', 'audit.read', 'catalog.read', 'catalog.tours.update', 'catalog.publish', 'bookings.read', 'cases.read', 'site.pages.edit', 'site.pages.publish', 'members.profile.read', 'attribution.read', 'freelancers.read', 'workfees.approve'],
     planned: [
       { title: 'Travel fulfilment', phase: 3, contents: 'Manifests, supplier vouchers, fulfilment evidence and exceptions.' },
       { title: 'Commission Control Center', phase: 5, contents: 'Plan library, depth editor, offer assignments, preview, maker/checker approval.' },
       { title: 'Approval queue', phase: '5–6', contents: 'Plans and payout batches waiting for an independent approver.' },
       { title: 'Finance', phase: 6, contents: 'Payment and refund ledger, run previews, holds, payout approvals, bank reconciliation, period close, exports.' },
-      { title: 'Compliance cases', phase: '4–6', contents: 'Holds, fraud review and evidence downloads (customer complaints are live under Complaints).' },
+      { title: 'Compliance cases', phase: '5–6', contents: 'Fraud review and evidence downloads (programme holds are live under Members; customer complaints under Complaints).' },
     ],
   },
   {

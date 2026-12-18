@@ -33,7 +33,7 @@ export function PhoneBookingForm({ departures }: { departures: Option[] }) {
     const r = await api('POST', '/api/admin/phone-bookings', {
       quote: { departureId: dep, ...party, rooms: { single: Number(f.get('single') || 0), double: Number(f.get('double') || 0), triple: Number(f.get('triple') || 0) }, addons: f.getAll('addon') },
       checkout: {
-        contactName: f.get('contactName'), contactEmail: f.get('contactEmail') || '', contactMobile: f.get('contactMobile') || '', gstin: f.get('gstin') || '',
+        contactName: f.get('contactName'), contactEmail: f.get('contactEmail') || '', contactMobile: f.get('contactMobile') || '', gstin: f.get('gstin') || '', memberCode: f.get('memberCode') || '',
         travellers: kinds.map((k, i) => ({ fullName: f.get(`name${i}`), kind: k, age: f.get(`age${i}`) ? Number(f.get(`age${i}`)) : null })),
       },
       note: f.get('note'),
@@ -118,6 +118,9 @@ export function PhoneBookingForm({ departures }: { departures: Option[] }) {
         </label>
         <label>
           GSTIN (optional) <input name="gstin" />
+        </label>
+        <label>
+          Member ID who recommended the trip (optional) <input name="memberCode" maxLength={20} placeholder="M000123" />
         </label>
       </fieldset>
       <fieldset>

@@ -47,13 +47,17 @@ import { AccessService } from './identity/access.service';
 import { AccountsController } from './identity/accounts.controller';
 import { AuthController } from './identity/auth.controller';
 import { IdentityService } from './identity/identity.service';
+import { AttributionService } from './programme/attribution.service';
+import { ProgrammeController } from './programme/programme.controller';
+import { ProgrammeService } from './programme/programme.service';
+import { WorkService } from './programme/work.service';
 
 @Module({})
 export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController, PaymentController, AftercareController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController, PaymentController, AftercareController, ProgrammeController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
@@ -65,7 +69,7 @@ export class AppModule implements NestModule {
           useFactory: (db: DatabaseService) => (cfg.payments.provider === 'sandbox' ? new SandboxProvider(db.pool, cfg.payments.webhookSecret, cfg.publicUrl) : offProvider),
           inject: [DatabaseService],
         },
-        DocumentService, RefundService, PaymentService, WaitlistOffers, AftercareService,
+        DocumentService, RefundService, PaymentService, WaitlistOffers, AftercareService, AttributionService, ProgrammeService, WorkService,
         DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService, ShareService,
         { provide: APP_GUARD, useClass: AccessGuard },
       ],

@@ -4,12 +4,13 @@
  * 0.15.0: Enquiries (private consultation requests), with the same permission as complaints.
  * 0.17.0: Reviews (traveller reviews to publish), for people who publish tours (catalog.publish).
  * 0.23.0: Payments (payments.read, or the refund and cancellation approvers) and Suppliers (suppliers.read).
+ * 0.24.0: Members (profiles, attribution, KYC, enrolment approval, holds) and Freelancers (work, fees).
  * Must never: decide access. The API and the page guards decide; this only chooses which links to show.
  */
 import Link from 'next/link';
 import type { Account } from '@c369/contracts';
 
-export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'payments' | 'suppliers' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'payments' | 'suppliers' | 'members' | 'freelancers' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
 
 interface Item {
   id: StaffArea;
@@ -27,6 +28,8 @@ export const STAFF_AREAS: Item[] = [
   { id: 'bookings', label: 'Bookings', href: '/admin/bookings', show: (c) => has(c, 'bookings.read') },
   { id: 'payments', label: 'Payments', href: '/admin/payments', show: (c) => has(c, 'payments.read', 'refunds.approve', 'bookings.cancel.approve') },
   { id: 'suppliers', label: 'Suppliers', href: '/admin/suppliers', show: (c) => has(c, 'suppliers.read') },
+  { id: 'members', label: 'Members', href: '/admin/members', show: (c) => has(c, 'members.profile.read', 'attribution.read', 'members.kyc.read', 'members.agreement.approve', 'holds.place') },
+  { id: 'freelancers', label: 'Freelancers', href: '/admin/freelancers', show: (c) => has(c, 'freelancers.read', 'workorders.create', 'workfees.approve') },
   { id: 'accounts', label: 'Accounts', href: '/admin/accounts', show: (c) => has(c, 'access.users.read') },
   { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
   { id: 'grievances', label: 'Complaints', href: '/admin/grievances', show: (c) => has(c, 'cases.read') },

@@ -299,6 +299,7 @@ export const PERMISSION_CATALOGUE = [
   { code: 'ledger.period.close', module: 'Finance and ledger', phase: 6, label: 'Close accounting periods' },
   // Freelancers (phase 6)
   { code: 'freelancers.read', module: 'Freelancers and work fees', phase: 6, label: 'View Freelancers' },
+  { code: 'freelancers.manage', module: 'Freelancers and work fees', phase: 4, label: 'Onboard Freelancers, review submitted work, answer disputes' },
   { code: 'workorders.create', module: 'Freelancers and work fees', phase: 6, label: 'Create work orders' },
   { code: 'workfees.approve', module: 'Freelancers and work fees', phase: 6, label: 'Approve work fees' },
   // Support and grievances (phase 3–6)
@@ -729,6 +730,8 @@ export const CheckoutSchema = z.object({
   passportsValid: z.boolean().default(false),
   /** For a GST invoice in a business name (optional, 0.17.0). */
   gstin: z.string().trim().toUpperCase().regex(/^$|^[0-9]{2}[A-Z0-9]{13}$/, 'A GSTIN has 15 letters and digits.').default(''),
+  /** 0.24.0 (DEC-34): the Member who helped, as a Member ID (M000123) or share code; optional, never changes the price. */
+  memberCode: z.string().trim().max(20).default(''),
 });
 export const HoldSchema = z.object({ quoteId: z.string().uuid() });
 
@@ -1578,6 +1581,9 @@ export const SITE_PAGES = [
   { slug: 'direct-selling', title: 'Direct selling disclosures', legal: true },
   { slug: 'accessibility', title: 'Accessibility', legal: false },
   { slug: 'partner', title: 'Partner with us', legal: true },
+  // 0.24.0 (DEC-34): the agreements a person accepts when enrolling; versioned and published by a second person.
+  { slug: 'member-agreement', title: 'Member agreement', legal: true },
+  { slug: 'freelancer-agreement', title: 'Freelancer agreement', legal: true },
 ] as const;
 export type SitePageSlug = (typeof SITE_PAGES)[number]['slug'];
 export const SITE_PAGE_SLUGS = SITE_PAGES.map((p) => p.slug) as SitePageSlug[];
@@ -1763,3 +1769,198 @@ export const ReviewDecisionSchema = z.object({ status: z.enum(['published', 'hid
 /** Whether this booking can be reviewed now, and the review already given. */
 export const ReviewStateSchema = z.object({ canReview: z.boolean(), review: ReviewPublicSchema.extend({ status: z.enum(REVIEW_STATUSES) }).nullable() });
 export type ReviewState = z.infer<typeof ReviewStateSchema>;
+
+
+/* ---------- Member and Freelancer workspaces (0.24.0, DEC-34, build plan Phase 4) ----------
+ * Enrolment under a versioned agreement, the sponsor (who introduced a Member), attribution of booking lines to at
+ * most one Member, eligibility worked out from payment and delivery evidence, and Freelancer assignments with fees.
+ * Nothing here is payable: commission amounts are Phase 5 and payouts Phase 6. There is deliberately no type for an
+ * enrolment, recruitment or placement reward (AGENTS.md §4.2). */
+
+export const PROGRAMMES = ['member', 'freelancer'] as const;
+export type Programme = (typeof PROGRAMMES)[number];
+export const ENROLMENT_STATUSES = ['applied', 'active', 'rejected', 'suspended', 'resigned'] as const;
+export type EnrolmentStatus = (typeof ENROLMENT_STATUSES)[number];
+export const ENROLMENT_STATUS_WORDS: Record<EnrolmentStatus, string> = {
+  applied: 'Application received, waiting for review', active: 'Active', rejected: 'Not approved', suspended: 'Suspended', resigned: 'Left the programme',
+};
+export const AGREEMENT_SLUG: Record<Programme, 'member-agreement' | 'freelancer-agreement'> = { member: 'member-agreement', freelancer: 'freelancer-agreement' };
+
+/** Programme options (DEC-34), each a setting with a standard default; counsel-dependent ones start off. */
+export const PROGRAMME_SETTING_SCHEMAS = {
+  member_enrolment: z.boolean(),
+  freelancer_applications: z.boolean(),
+  enrolment_approval: z.boolean(),
+  kyc_collection: z.boolean(),
+  sponsor_at_enrolment: z.boolean(),
+  invite_links: z.boolean(),
+  checkout_member_code: z.boolean(),
+  repeat_customer_days: z.number().int().min(0).max(730),
+  self_purchase_counts: z.boolean(),
+  eligibility_hold_days: z.number().int().min(0).max(180),
+} as const;
+export type ProgrammeSettingKey = keyof typeof PROGRAMME_SETTING_SCHEMAS;
+export const PROGRAMME_SETTING_KEYS = Object.keys(PROGRAMME_SETTING_SCHEMAS) as ProgrammeSettingKey[];
+export type ProgrammeSettings = { [K in ProgrammeSettingKey]: z.infer<(typeof PROGRAMME_SETTING_SCHEMAS)[K]> };
+export const DEFAULT_PROGRAMME_SETTINGS: ProgrammeSettings = {
+  member_enrolment: false, freelancer_applications: false, enrolment_approval: true, kyc_collection: false, sponsor_at_enrolment: true,
+  invite_links: false, checkout_member_code: true, repeat_customer_days: 0, self_purchase_counts: false, eligibility_hold_days: 14,
+};
+export const PROGRAMME_SETTING_LABELS: Record<ProgrammeSettingKey, string> = {
+  member_enrolment: 'People can enrol as Members online (counsel approves the agreement first)',
+  freelancer_applications: 'People can apply as Freelancers online',
+  enrolment_approval: 'A second person approves every enrolment',
+  kyc_collection: 'Collect PAN for KYC (privacy notice and counsel first)',
+  sponsor_at_enrolment: 'A new Member may name who introduced them',
+  invite_links: 'Members see a link to pass on to people who want to join (counsel to approve the wording)',
+  checkout_member_code: 'Customers may give a Member ID at checkout',
+  repeat_customer_days: 'Credit a repeat booking to the same Member within (days; 0 = off)',
+  self_purchase_counts: 'A Member’s own purchase can become eligible',
+  eligibility_hold_days: 'Days after the trip ends before a credited sale is eligible',
+};
+export const UpdateProgrammeSettingSchema = z.object({ key: z.enum(PROGRAMME_SETTING_KEYS as [ProgrammeSettingKey, ...ProgrammeSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
+
+export const EnrolmentSchema = z.object({
+  id: z.string(), programme: z.enum(PROGRAMMES), status: z.enum(ENROLMENT_STATUSES), via: z.enum(['online', 'staff', 'existing']),
+  profile: z.record(z.string(), z.unknown()), createdAt: z.string(), decidedAt: z.string().nullable(), decisionNote: z.string().nullable(),
+});
+export type Enrolment = z.infer<typeof EnrolmentSchema>;
+export const AgreementStateSchema = z.object({
+  slug: z.string(), title: z.string(), versionNo: z.number().int(), effectiveDate: z.string().nullable(),
+  acceptedVersionNo: z.number().int().nullable(), acceptedAt: z.string().nullable(), current: z.boolean(),
+});
+export type AgreementState = z.infer<typeof AgreementStateSchema>;
+export const KYC_STATUSES = ['submitted', 'verified', 'rejected'] as const;
+export const KycSchema = z.object({ status: z.enum(KYC_STATUSES), panLast4: z.string(), nameOnPan: z.string(), submittedAt: z.string(), note: z.string().nullable() });
+export type Kyc = z.infer<typeof KycSchema>;
+export const SponsorSchema = z.object({ name: z.string(), memberId: z.string().nullable(), since: z.string() });
+export const ProgrammeMeSchema = z.object({
+  settings: z.object({ memberEnrolment: z.boolean(), freelancerApplications: z.boolean(), kycCollection: z.boolean(), sponsorAtEnrolment: z.boolean(), inviteLinks: z.boolean() }),
+  member: z.object({ enrolment: EnrolmentSchema.nullable(), agreement: AgreementStateSchema, sponsor: SponsorSchema.nullable(), inviteCode: z.string().nullable() }),
+  freelancer: z.object({ enrolment: EnrolmentSchema.nullable(), agreement: AgreementStateSchema }),
+  kyc: KycSchema.nullable(),
+});
+export type ProgrammeMe = z.infer<typeof ProgrammeMeSchema>;
+
+const yes = z.literal(true, { message: 'Please confirm each statement.' });
+export const MemberApplySchema = z.object({
+  agreementVersion: z.number().int().min(0),
+  sponsorCode: z.string().trim().max(20).default(''),
+  inviteCode: z.string().trim().max(20).default(''),
+  city: z.string().trim().max(80).default(''),
+  declarations: z.object({ noFeePaid: yes, noPurchaseRequired: yes, rulesRead: yes }),
+});
+export const FreelancerApplySchema = z.object({
+  agreementVersion: z.number().int().min(0),
+  city: z.string().trim().max(80).default(''),
+  skills: z.array(z.string().trim().min(2).max(60)).max(12).default([]),
+  languages: z.string().trim().max(200).default(''),
+  about: z.string().trim().max(1000).default(''),
+});
+export const FreelancerProfileSchema = FreelancerApplySchema.omit({ agreementVersion: true });
+export const AcceptAgreementSchema = z.object({ versionNo: z.number().int().min(0) });
+export const ResignSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+export const KycSubmitSchema = z.object({
+  pan: z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'A PAN has 5 letters, 4 digits and a letter, like ABCDE1234F.'),
+  nameOnPan: z.string().trim().min(2).max(120),
+});
+
+export const ATTRIBUTION_SOURCES = ['code', 'link', 'repeat', 'none', 'correction'] as const;
+export type AttributionSource = (typeof ATTRIBUTION_SOURCES)[number];
+export const ATTRIBUTION_SOURCE_WORDS: Record<AttributionSource, string> = {
+  code: 'Member ID given at checkout', link: 'Your shared link', repeat: 'Repeat booking by the same customer', none: 'Not credited', correction: 'Corrected by the team',
+};
+export const ELIGIBILITY_STATES = ['estimated', 'eligible', 'held', 'not_eligible'] as const;
+export type EligibilityState = (typeof ELIGIBILITY_STATES)[number];
+export const ELIGIBILITY_WORDS: Record<EligibilityState, string> = { estimated: 'Estimated', eligible: 'Eligible', held: 'On hold', not_eligible: 'Not eligible' };
+export const ATTRIBUTION_RULE = 'priority-v1 (code > link > repeat)';
+export const ELIGIBILITY_RULE = 'eligibility-v1';
+
+/** One credited booking as its Member sees it: customer and traveller details masked. */
+export const MemberSaleSchema = z.object({
+  id: z.string(), tourTitle: z.string(), startDate: z.string(), endDate: z.string(), travellers: z.number().int(), customer: z.string(),
+  bookingStatus: z.string(), source: z.enum(ATTRIBUTION_SOURCES), creditedAt: z.string(), selfPurchase: z.boolean(),
+  state: z.enum(ELIGIBILITY_STATES), reason: z.string(), basis: z.number(), eligibleSince: z.string().nullable(),
+});
+export type MemberSale = z.infer<typeof MemberSaleSchema>;
+const Bucket = z.object({ count: z.number().int(), basis: z.number() });
+export const MemberSalesSchema = z.object({
+  sales: z.array(MemberSaleSchema),
+  summary: z.object({ estimated: Bucket, eligible: Bucket, held: Bucket, not_eligible: Bucket }),
+  statements: z.array(z.object({ month: z.string(), credited: z.number().int(), estimated: Bucket, eligible: Bucket, held: Bucket, notEligible: Bucket })),
+  holdDays: z.number().int(),
+});
+export type MemberSales = z.infer<typeof MemberSalesSchema>;
+
+export const CandidateSchema = z.object({ source: z.string(), memberId: z.string().nullable(), memberCode: z.string().nullable().optional(), valid: z.boolean(), outcome: z.string(), note: z.string().optional() });
+export const AttributionRowSchema = z.object({
+  bookingId: z.string(), reference: z.string(), tourTitle: z.string(), startDate: z.string(), endDate: z.string(), bookingStatus: z.string(), value: z.number(),
+  member: z.object({ id: z.string(), name: z.string(), memberId: z.string().nullable() }).nullable(),
+  source: z.enum(ATTRIBUTION_SOURCES), rule: z.string(), conflict: z.boolean(), selfPurchase: z.boolean(), versionNo: z.number().int(), decidedAt: z.string(),
+  candidates: z.array(CandidateSchema), state: z.enum(ELIGIBILITY_STATES).nullable(), reason: z.string().nullable(), basis: z.number().nullable(),
+  correction: z.object({ id: z.string(), toName: z.string().nullable(), reason: z.string(), requestedBy: z.string(), requestedById: z.string(), requestedAt: z.string() }).nullable(),
+  history: z.array(z.object({ versionNo: z.number().int(), memberName: z.string().nullable(), source: z.string(), decidedAt: z.string() })),
+});
+export type AttributionRow = z.infer<typeof AttributionRowSchema>;
+export const CorrectionCreateSchema = z.object({ toMemberCode: z.string().trim().max(20).default(''), reason: z.string().trim().min(3).max(500), disputeId: z.string().uuid().optional() });
+export const ProgrammeDecisionSchema = z.object({ approve: z.boolean(), note: z.string().trim().min(3).max(500) });
+export const MemberStatusSchema = z.object({ action: z.enum(['suspend', 'reinstate']), reason: z.string().trim().min(3).max(500) });
+export const SponsorChangeSchema = z.object({ sponsorCode: z.string().trim().max(20).default(''), reason: z.string().trim().min(3).max(500) });
+export const StaffEnrolSchema = z.object({ login: z.string().trim().min(3).max(254), programme: z.enum(PROGRAMMES), note: z.string().trim().min(3).max(500) });
+export const HoldCreateSchema = z.object({ memberCode: z.string().trim().max(20).default(''), bookingReference: z.string().trim().max(20).default(''), reason: z.string().trim().min(3).max(500) });
+export const HoldReleaseSchema = z.object({ note: z.string().trim().min(3).max(500) });
+export const HoldSchemaRow = z.object({ id: z.string(), memberName: z.string().nullable(), memberId: z.string().nullable(), bookingReference: z.string().nullable(), reason: z.string(), placedBy: z.string(), placedAt: z.string() });
+export type HoldRow = z.infer<typeof HoldSchemaRow>;
+
+export const STAFF_MEMBER_FIELDS = z.object({
+  userId: z.string(), enrolmentId: z.string(), programme: z.enum(PROGRAMMES), displayName: z.string(), memberId: z.string().nullable(), login: z.string(),
+  status: z.enum(ENROLMENT_STATUSES), via: z.string(), createdAt: z.string(), appliedBy: z.string().nullable(), appliedById: z.string().nullable(),
+  sponsor: SponsorSchema.nullable(), agreementVersion: z.number().int().nullable(), kyc: z.enum(KYC_STATUSES).nullable(), kycLast4: z.string().nullable(),
+  introduced: z.number().int(), credited: z.number().int(), profile: z.record(z.string(), z.unknown()), declarations: z.record(z.string(), z.unknown()),
+  decisionNote: z.string().nullable(),
+});
+export type StaffMember = z.infer<typeof STAFF_MEMBER_FIELDS>;
+
+export const DISPUTE_SUBJECTS = ['credit', 'missing_sale', 'eligibility', 'work', 'fee', 'other'] as const;
+export const DISPUTE_SUBJECT_WORDS: Record<(typeof DISPUTE_SUBJECTS)[number], string> = {
+  credit: 'A credited booking', missing_sale: 'A booking I think is missing', eligibility: 'Why a sale is not eligible', work: 'An assignment', fee: 'A work fee', other: 'Something else',
+};
+export const DisputeCreateSchema = z.object({
+  programme: z.enum(PROGRAMMES), subject: z.enum(DISPUTE_SUBJECTS), saleId: z.string().uuid().optional(), assignmentId: z.string().uuid().optional(),
+  bookingReference: z.string().trim().toUpperCase().max(20).default(''), message: z.string().trim().min(5, 'Please describe the question (5 characters or more).').max(2000),
+});
+export const DisputeAnswerSchema = z.object({ answer: z.string().trim().min(3).max(2000), close: z.boolean().default(true) });
+export const DisputeSchema = z.object({
+  id: z.string(), number: z.string(), programme: z.enum(PROGRAMMES), subject: z.enum(DISPUTE_SUBJECTS), bookingReference: z.string(), assignmentNumber: z.string().nullable(),
+  message: z.string(), status: z.enum(['open', 'answered', 'closed']), answer: z.string().nullable(), answeredAt: z.string().nullable(), createdAt: z.string(),
+  raisedBy: z.string().optional(), raisedById: z.string().optional(), bookingId: z.string().nullable().optional(),
+});
+export type Dispute = z.infer<typeof DisputeSchema>;
+
+export const WORK_STATUSES = ['offered', 'declined', 'in_progress', 'submitted', 'revision', 'completed', 'approved', 'fee_rejected', 'cancelled'] as const;
+export type WorkStatus = (typeof WORK_STATUSES)[number];
+export const WORK_STATUS_WORDS: Record<WorkStatus, string> = {
+  offered: 'Offered, waiting for your answer', declined: 'Declined', in_progress: 'In progress', submitted: 'Submitted for review', revision: 'Changes asked',
+  completed: 'Work accepted, fee waiting for approval', approved: 'Fee approved', fee_rejected: 'Fee not approved', cancelled: 'Cancelled',
+};
+export const WorkEventSchema = z.object({ kind: z.string(), note: z.string(), evidence: z.string(), actor: z.string().nullable(), at: z.string(), details: z.record(z.string(), z.unknown()) });
+export const WorkAssignmentSchema = z.object({
+  id: z.string(), number: z.string(), freelancerId: z.string(), freelancerName: z.string(), title: z.string(), scope: z.string(), fee: z.number(), dueDate: z.string().nullable(),
+  bookingReference: z.string().nullable(), tourTitle: z.string().nullable(), status: z.enum(WORK_STATUSES), createdBy: z.string(), createdById: z.string(),
+  reviewedById: z.string().nullable(), createdAt: z.string(), feeDecidedAt: z.string().nullable(), events: z.array(WorkEventSchema),
+});
+export type WorkAssignment = z.infer<typeof WorkAssignmentSchema>;
+export const WorkCreateSchema = z.object({
+  freelancerId: z.string().uuid(), title: z.string().trim().min(3).max(120), scope: z.string().trim().min(5).max(4000), fee: z.number().int().min(0).max(100_000_000),
+  dueDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).default(''), bookingReference: z.string().trim().toUpperCase().max(20).default(''),
+});
+export const WorkChangeSchema = z.object({
+  title: z.string().trim().min(3).max(120), scope: z.string().trim().min(5).max(4000), fee: z.number().int().min(0).max(100_000_000),
+  dueDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).default(''), reason: z.string().trim().min(3).max(500),
+});
+export const WorkRespondSchema = z.object({ action: z.enum(['accept', 'decline']), note: z.string().trim().max(500).default('') });
+export const WorkSubmitSchema = z.object({ note: z.string().trim().min(3).max(2000), evidence: z.string().trim().max(500).default('') });
+export const WorkReviewSchema = z.object({ action: z.enum(['complete', 'revision']), note: z.string().trim().min(3).max(1000) });
+export const WorkCancelSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+export const FeeStatementSchema = z.array(z.object({ month: z.string(), approved: z.number().int(), total: z.number(), waiting: z.number().int(), waitingTotal: z.number() }));
+export type FeeStatement = z.infer<typeof FeeStatementSchema>;
