@@ -115,7 +115,7 @@ function emailConfig(): Config['email'] {
   const poll = Number(process.env.EMAIL_POLL_SECONDS ?? 15);
   return {
     provider: provider as Config['email']['provider'],
-    from: process.env.EMAIL_FROM || `Connect369 <no-reply@${publicHost()}>`,
+    from: process.env.EMAIL_FROM || `LinkUp369 <no-reply@${publicHost()}>`,
     replyTo: process.env.EMAIL_REPLY_TO ?? '',
     smtpUrl,
     pollSeconds: Number.isFinite(poll) && poll >= 1 ? poll : 15,

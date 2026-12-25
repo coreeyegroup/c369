@@ -93,7 +93,7 @@ describe('0.18.0 site photo library (PostgreSQL)', { skip: skipNoDb }, () => {
     const row = await pool.query('SELECT purpose, package_id FROM media_asset WHERE id = $1', [photo.id]);
     assert.deepEqual(row.rows[0], { purpose: 'site_photo', package_id: null });
 
-    const mine = { slot: 'hero', src: photo.id, alt: 'Dawn over the backwaters', credit: 'Photo: Connect369', licence: 'Owned', focal: '40% 60%' };
+    const mine = { slot: 'hero', src: photo.id, alt: 'Dawn over the backwaters', credit: 'Photo: LinkUp369', licence: 'Owned', focal: '40% 60%' };
     const bad = await dev.call('PUT', '/api/admin/site-settings', { key: 'site_photos', value: [{ ...mine, src: '00000000-0000-4000-8000-000000000000' }], reason: 'test' });
     assert.equal(bad.status, 400);
     const badStock = await dev.call('PUT', '/api/admin/site-settings', { key: 'site_photos', value: [{ ...mine, src: 'stock:nowhere' }], reason: 'test' });

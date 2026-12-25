@@ -5,7 +5,8 @@
  *      between two marker lines; re-running replaces only that part. An older hand-written block for the same domain
  *      is removed (the caller keeps a backup), so Caddy never sees the domain twice.
  * Must never: change another site, or guess when the domain shares a block with other addresses (it refuses instead).
- * Usage: node scripts/lib/caddy-site.mjs <current Caddyfile> <domain> <site block file>  → candidate on stdout.
+ * <domain> may be a comma-separated list (0.25.0): the site's own address first, then addresses that redirect to it.
+ * Usage: node scripts/lib/caddy-site.mjs <current Caddyfile> <domain[,domain…]> <site block file>  → candidate on stdout.
  * Consumers: scripts/server-install.sh (which validates with `caddy validate` before reloading), scripts/tests.
  */
 import { readFileSync } from 'node:fs';
@@ -42,7 +43,7 @@ export function topLevelBlocks(lines) {
 }
 
 export function applySite(original, domain, block) {
-  const want = domain.toLowerCase();
+  const want = new Set(domain.toLowerCase().split(',').filter(Boolean));
   const managed = `${BEGIN}\n${block.trim()}\n${END}\n`;
   let text = original.replace(/\r\n/g, '\n');
   const b = text.indexOf(BEGIN);
@@ -54,9 +55,10 @@ export function applySite(original, domain, block) {
   const remove = [];
   for (const blk of topLevelBlocks(lines)) {
     const addresses = blk.header.split(/[\s,]+/).filter(Boolean);
-    if (!addresses.some((a) => hostOf(a) === want)) continue;
-    if (addresses.length > 1) {
-      throw new Error(`${domain} shares a site block with ${addresses.filter((a) => hostOf(a) !== want).join(', ')}; split it by hand. No change made.`);
+    if (!addresses.some((a) => want.has(hostOf(a)))) continue;
+    const others = addresses.filter((a) => !want.has(hostOf(a)));
+    if (others.length) {
+      throw new Error(`${addresses.find((a) => want.has(hostOf(a)))} shares a site block with ${others.join(', ')}; split it by hand. No change made.`);
     }
     remove.push(blk);
   }

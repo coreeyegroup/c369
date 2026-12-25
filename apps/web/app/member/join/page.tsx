@@ -15,7 +15,7 @@ import { programmeMe, sitePage } from '../../../lib/session';
 import { withoutPlaceholders } from '../../../lib/site';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Join the Member Program · Connect369' };
+export const metadata = { title: 'Join the Member Program · LinkUp369' };
 
 export default async function JoinMembers({ searchParams }: { searchParams: Promise<{ by?: string }> }) {
   const { by } = await searchParams;
@@ -37,7 +37,7 @@ export default async function JoinMembers({ searchParams }: { searchParams: Prom
     <main className="narrow">
       <h1>Join the Member Program</h1>
       <p>
-        Members recommend Connect369 journeys to people they know. Joining is free, there is nothing to buy, and you can leave at any time. Read how it works on the{' '}
+        Members recommend LinkUp369 journeys to people they know. Joining is free, there is nothing to buy, and you can leave at any time. Read how it works on the{' '}
         <Link href="/member-program">Member Program page</Link>.
       </p>
       {e && ['applied', 'active', 'suspended'].includes(e.status) ? (

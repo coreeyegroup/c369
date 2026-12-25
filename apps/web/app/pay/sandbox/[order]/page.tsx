@@ -7,7 +7,7 @@
 import { SandboxPay } from '../../../../components/SandboxPay';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Test payment · Connect369', robots: { index: false, follow: false }, referrer: 'no-referrer' as const };
+export const metadata = { title: 'Test payment · LinkUp369', robots: { index: false, follow: false }, referrer: 'no-referrer' as const };
 
 export default async function SandboxPage({ params }: { params: Promise<{ order: string }> }) {
   const { order } = await params;

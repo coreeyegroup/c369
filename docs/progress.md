@@ -3,6 +3,14 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.25.0 · Renamed to LinkUp369 (DEC-35)
+
+| Item | Status | Evidence |
+|---|---|---|
+| New name on site, emails, agreements, guides; saved settings (migration 0019) | implemented, verified locally | `apps/api/test/migrator.test.ts` (0019), browser tests, screenshots |
+| Move to linkup369.com with redirects (`scripts/server-domain.sh`) | implemented, verified in a simulated server with real Caddy | `scripts/tests/caddy-site.test.mjs`; the real move is pending (owner) |
+| Registered company name, spelling "LinkUp369" | open question for the owner | placeholder kept |
+
 ## v0.24.0 · Phase 4: Member and Freelancer workspaces (DEC-34)
 
 | Item | Status | Evidence |
@@ -238,7 +246,7 @@ test); two concurrent attempts at the last seat give one reservation (API test);
 | Server install / deploy / rollback | implemented, verified in a simulated server | real server run pending (owner) |
 
 Phase 0 (business decisions: sample offers, margin sheets, roles, legal and financial register) is owned by the
-business and is not started in this repository. Open decisions: `docs/specs/Connect369-Working-Instructions.md` §7.
+business and is not started in this repository. Open decisions: `docs/specs/LinkUp369-Working-Instructions.md` §7.
 
 ## Next tasks (one per branch)
 0. Operator records (owner: services are outsourced; DEC-21): operator accounts with legal name, GSTIN, address,

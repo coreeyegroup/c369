@@ -10,7 +10,7 @@ import { adminGrievances } from '../../../lib/session';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Complaints · Connect369' };
+export const metadata = { title: 'Complaints · LinkUp369' };
 
 export default async function GrievancesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const account = await requireStaff('/admin/grievances', ['cases.read']);

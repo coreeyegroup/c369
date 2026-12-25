@@ -49,4 +49,18 @@ describe('applySite', () => {
     assert.equal(removedExisting, 0);
     assert.ok(text.includes('www.c369.coreeye.in'));
   });
+
+  it('takes several addresses: moves the site to a new domain and keeps the old one as a redirect (0.25.0)', () => {
+    const before = applySite(OTHER, 'c369.coreeye.in', SITE).text;
+    const moved = 'linkup369.com {\n\treverse_proxy 127.0.0.1:3100\n}\n\nc369.coreeye.in, www.linkup369.com {\n\tredir https://linkup369.com{uri} 307\n}';
+    const list = 'linkup369.com,c369.coreeye.in,www.linkup369.com';
+    const { text } = applySite(before, list, moved);
+    assert.ok(text.startsWith(OTHER));
+    assert.equal(text.split(BEGIN).length, 2);
+    assert.ok(!text.includes('c369.coreeye.in {\n\treverse_proxy'));
+    assert.equal(applySite(text, list, moved).text, text);
+    // A hand-written block holding only our own addresses is replaced; one shared with another site is refused.
+    assert.equal(applySite('linkup369.com, www.linkup369.com {\n\trespond "x"\n}\n', list, moved).removedExisting, 1);
+    assert.throws(() => applySite('www.linkup369.com, a.com {\n\trespond "x"\n}\n', list, moved), /www\.linkup369\.com shares a site block with a\.com/);
+  });
 });

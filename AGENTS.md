@@ -1,4 +1,4 @@
-# Working on c369 (Connect369): rules for every agent and person
+# Working on c369 (LinkUp369): rules for every agent and person
 
 Several AI agents (Claude Code, Codex and others) and people change this repository, sometimes on the same day.
 These rules keep their work from colliding and keep every release on record. Rules marked **(checked)** are enforced
@@ -6,10 +6,10 @@ by `npm run release:check` in CI; a pull request that breaks them cannot merge.
 
 ## 1. What the project is
 
-Connect369 is an online direct-selling platform that starts with domestic and international **tour packages** and
+LinkUp369 is an online direct-selling platform that starts with domestic and international **tour packages** and
 later adds products and services on the same checkout, order, attribution and ledger. Customers buy without joining
 anything; Members earn published commissions only on attributed, verified retail sales; Freelancers earn separately
-approved work fees. The design and build order are in `docs/specs/` (start with `docs/specs/Connect369-Phased-Build-Plan.md`);
+approved work fees. The design and build order are in `docs/specs/` (start with `docs/specs/LinkUp369-Phased-Build-Plan.md`);
 current state and next steps are in `docs/progress.md`; settled choices are in `docs/DECISIONS.md`.
 
 Stack (DEC-1): **Next.js** web (`apps/web`) · **NestJS** API (`apps/api`) · **PostgreSQL** with plain SQL migrations
@@ -49,7 +49,7 @@ everywhere, npm workspaces, Node.js version pinned in `.node-version`.
 
 ## 4. Non-negotiable product rules
 
-Legal and financial safety rules, not preferences (full text: `docs/specs/Connect369-Working-Instructions.md` §2).
+Legal and financial safety rules, not preferences (full text: `docs/specs/LinkUp369-Working-Instructions.md` §2).
 Break one only with the owner's written approval and a recorded counsel sign-off.
 
 1. Every earning traces to a verified retail sale (order line, payment evidence, fulfillment evidence, frozen attribution).

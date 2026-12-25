@@ -23,7 +23,7 @@ async function main(): Promise<void> {
     return;
   }
   const text = `This is a test from ${cfg.publicUrl}.\n\nIf you can read this, booking emails will reach customers.`;
-  const id = await emailSender(cfg).send({ to, from: cfg.email.from, replyTo: cfg.email.replyTo || undefined, subject: 'Connect369 test email', text, html: toHtml(text) });
+  const id = await emailSender(cfg).send({ to, from: cfg.email.from, replyTo: cfg.email.replyTo || undefined, subject: 'LinkUp369 test email', text, html: toHtml(text) });
   console.log(`Sent. Provider message id: ${id || '(none given)'}. Check the inbox (and the spam folder) of ${to}.`);
 }
 

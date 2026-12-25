@@ -9,7 +9,7 @@ import { requireStaff } from '../../../lib/staff';
 import { paymentExceptions, recentPayments, reconciliationRuns } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Payments · Connect369' };
+export const metadata = { title: 'Payments · LinkUp369' };
 
 export default async function PaymentsAdmin() {
   const account = await requireStaff('/admin/payments', ['payments.read', 'refunds.approve', 'bookings.cancel.approve']);

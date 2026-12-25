@@ -9,7 +9,7 @@ import { requireStaff } from '../../../lib/staff';
 import { attributions, kycList, programmeDisputes, programmeHolds, programmePeople, programmeSettings } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Members · Connect369' };
+export const metadata = { title: 'Members · LinkUp369' };
 
 const FILTERS = ['conflict', 'unattributed', 'corrections', 'estimated', 'eligible', 'held', 'not_eligible'];
 

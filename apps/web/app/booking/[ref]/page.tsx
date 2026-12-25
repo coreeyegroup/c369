@@ -8,7 +8,7 @@ import { BookingView } from '../../../components/BookingView';
 import { deskOf, siteSettings } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Your booking · Connect369', referrer: 'no-referrer' as const };
+export const metadata = { title: 'Your booking · LinkUp369', referrer: 'no-referrer' as const };
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ t?: string | string[] }> }) {
   const [{ ref }, { t }, site] = await Promise.all([params, searchParams, siteSettings()]);

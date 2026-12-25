@@ -4,6 +4,26 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.25.0] · 2026-12-25 · Agent: Claude
+- **The business is now LinkUp369, at linkup369.com** (owner, 25 Dec: "we finalised the company name and domain,
+  linkup369.com, we need to modify the names according to this"; DEC-35).
+  - New name on every page title, the site, emails, the two-step sign-in label, the Member and Freelancer agreement
+    texts, guides and specs (`docs/specs/Connect369-*.md` are now `LinkUp369-*.md`).
+  - Migration 0019 changes the old name inside saved Website settings. It leaves the registered company name, legal
+    pages people approved, accepted agreements, issued documents and sent emails alone. No table changes.
+  - New `scripts/server-domain.sh <domain>`: checks DNS, changes the address settings, redeploys, and keeps earlier
+    addresses (and www) as redirects with the same path. Puts the old address back if the deploy fails.
+  - The deploy health check recognises the home page by its word mark, not the business name, so changing the name in
+    Website settings can no longer fail a deploy.
+- Unchanged on purpose: repository, folders, services, database, cookies and `C369-` booking references.
+- Verified: typecheck, build, script, web and API tests (migration 0019 has its own case), browser tests on desktop and phone;
+  14 public pages at both sizes show no old name; the address move, a failed move and moving back in a simulated server
+  with real Caddy (old link answered 307 to the same path on linkup369.com).
+- Not verified: the move on the real server, linkup369.com's DNS and certificate. Any website page the owner publishes with
+  the old name in it must be edited under Website pages (none of the live public pages looked at on 25 Dec needed it).
+- Next: owner confirms the spelling and gives the registered company name; owner deploys, creates the DNS records and
+  runs `bash scripts/server-domain.sh linkup369.com`; email sending for the new domain.
+
 ## [0.24.0] · 2026-12-17 · Agent: Claude
 - **Phase 4: Member and Freelancer workspaces** (owner, 17 Dec: "now proceed to next build, build everything in
   detail, build/ test - merge - push - commands to update"; DEC-34). Migration 0018 (additive: new tables, one new

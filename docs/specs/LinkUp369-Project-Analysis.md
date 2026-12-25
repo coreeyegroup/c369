@@ -1,6 +1,6 @@
-# Connect369 — project analysis (short)
+# LinkUp369 — project analysis (short)
 
-Reviewed: `MLM-Software-Master-Prompt.md`, `Member-Program-Tour-Blueprint-Updated.md`, `Connect369-Phased-Build-Plan.md`. The `uploads/` folder was empty. Status: design only. There is no repository, code, integration or deployment yet.
+Reviewed: `MLM-Software-Master-Prompt.md`, `Member-Program-Tour-Blueprint-Updated.md`, `LinkUp369-Phased-Build-Plan.md`. The `uploads/` folder was empty. Status: design only. There is no repository, code, integration or deployment yet.
 
 ## What the project is
 A tour-first direct-selling platform. It has a public storefront, a shared order and ledger model, Member commissions on verified retail sales only, separate Freelancer work fees, and a configurable Commission Control Center covering every common plan family. It expands later to products and services. The planned stack is Next.js + NestJS (TypeScript), PostgreSQL, an outbox with workers, and hosted payments (Razorpay among the candidates). Delivery runs in 11 gated phases (0–10). The first build slice is one synthetic departure with publish → quote → hold → last-seat contention.

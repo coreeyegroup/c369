@@ -17,7 +17,7 @@ import { memberSales, myBookings, myDisputes, myShare, programmeMe } from '../..
 import { day, ist } from '../../lib/format';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Member dashboard · Connect369' };
+export const metadata = { title: 'Member dashboard · LinkUp369' };
 
 const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -91,7 +91,7 @@ export default async function MemberDashboard() {
         {share && (
           <LivePanel title="Your link and Member ID" wide>
             <p className="welcome">
-              Welcome, {account.displayName.split(' ')[0]}. Connect369 grows the way good journeys always have: one person tells another. Send your link to people
+              Welcome, {account.displayName.split(' ')[0]}. LinkUp369 grows the way good journeys always have: one person tells another. Send your link to people
               you would travel with, or use the share buttons on any journey while you are signed in.
             </p>
             <ShareLink path={share.path} />

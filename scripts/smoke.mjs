@@ -2,10 +2,12 @@
 /**
  * Smoke test of a running system: web up, home page renders, API alive, API ready (database + migrations).
  * Usage:
- *   node scripts/smoke.mjs https://c369.coreeye.in            # through Caddy (one address)
+ *   node scripts/smoke.mjs https://linkup369.com            # through Caddy (one address)
  *   node scripts/smoke.mjs --web http://127.0.0.1:3100 --api http://127.0.0.1:4100 [--commit <sha>] [--wait 60]
  * --commit: also require both web and API to report this commit (proves the new release is the one answering).
  * --wait:   keep retrying for this many seconds before failing (services starting up).
+ * The home page is recognised by its word mark, not by the business name: the Owner can change that name in Website
+ * settings, and a rename must never make a healthy release look broken (0.25.0).
  * Must never: change anything; it only sends GET requests.
  */
 const args = process.argv.slice(2);
@@ -38,7 +40,7 @@ async function checks() {
   }
   try {
     const r = await get(`${web}/`);
-    add(r.status === 200 && r.text.includes('Connect369'), 'web home page', `${r.status}`);
+    add(r.status === 200 && r.text.includes('wordmark'), 'web home page', `${r.status}`);
   } catch (e) {
     add(false, 'web home page', e.message);
   }

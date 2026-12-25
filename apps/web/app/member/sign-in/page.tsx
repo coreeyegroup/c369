@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { AuthForm } from '../../../components/AuthForm';
 
-export const metadata = { title: 'Member sign-in · Connect369' };
+export const metadata = { title: 'Member sign-in · LinkUp369' };
 
 export default function MemberSignIn() {
   return (

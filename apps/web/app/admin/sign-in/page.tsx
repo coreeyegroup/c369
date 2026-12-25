@@ -4,7 +4,7 @@ import { workspace } from '../../../lib/workspaces';
 
 const admin = workspace('admin');
 
-export const metadata = { title: 'Staff sign-in · Connect369' };
+export const metadata = { title: 'Staff sign-in · LinkUp369' };
 
 export default function AdminSignIn() {
   return (

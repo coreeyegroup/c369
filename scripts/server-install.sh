@@ -10,7 +10,7 @@
 # another app's database, or turn the firewall on unless you ask (C369_ENABLE_FIREWALL=1).
 #
 # Optional settings (first run only; later they are read from /etc/c369/c369.env):
-#   C369_DOMAIN=c369.coreeye.in  C369_API_PORT=4100  C369_WEB_PORT=3100  C369_DB_NAME=c369  C369_ENABLE_FIREWALL=0
+#   C369_DOMAIN=linkup369.com  C369_API_PORT=4100  C369_WEB_PORT=3100  C369_DB_NAME=c369  C369_ENABLE_FIREWALL=0
 set -euo pipefail
 # shellcheck source=scripts/lib/server.sh
 . "$(dirname "$0")/lib/server.sh"
@@ -67,8 +67,8 @@ add_setting() { # <key> <value>: only when the key is missing
 }
 sudo touch "$C369_ETC/c369.env"
 add_setting APP_ENV production
-add_setting C369_DOMAIN "${C369_DOMAIN:-c369.coreeye.in}"
-add_setting PUBLIC_URL "https://${C369_DOMAIN:-c369.coreeye.in}"
+add_setting C369_DOMAIN "${C369_DOMAIN:-linkup369.com}"
+add_setting PUBLIC_URL "https://${C369_DOMAIN:-linkup369.com}"
 add_setting API_HOST 127.0.0.1
 add_setting API_PORT "${C369_API_PORT:-4100}"
 add_setting WEB_HOST 127.0.0.1

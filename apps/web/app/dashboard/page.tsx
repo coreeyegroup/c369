@@ -7,7 +7,7 @@ import { requireAccount } from '../../lib/guard';
 import { WORKSPACES, canOpen, canPreview } from '../../lib/workspaces';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Dashboards · Connect369' };
+export const metadata = { title: 'Dashboards · LinkUp369' };
 
 const STAFF_LATER: Record<string, string> = {
   supplier_operator: 'Supplier desk (Phase 3)',

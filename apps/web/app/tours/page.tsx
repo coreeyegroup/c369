@@ -18,7 +18,7 @@ import { AutoSubmitSelect } from '../../components/AutoSubmit';
 import { LENGTHS, isFiltered, matches, monthName, monthsOnSale, readFilter, sortTours, type LengthKey } from '../../lib/tour-filter';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Journeys · Connect369' };
+export const metadata = { title: 'Journeys · LinkUp369' };
 
 const LABEL = { '': 'All tours', domestic: 'India', international: 'International' } as const;
 type Params = { category?: string; q?: string; month?: string; travellers?: string; style?: string; budget?: string; length?: string; sort?: string; region?: string };

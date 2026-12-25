@@ -9,7 +9,7 @@ import { requireStaff } from '../../../lib/staff';
 import { programmeDisputes, programmePeople, programmeSettings, workFreelancers, workList } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Freelancers · Connect369' };
+export const metadata = { title: 'Freelancers · LinkUp369' };
 
 export default async function FreelancersAdmin() {
   const account = await requireStaff('/admin/freelancers', ['freelancers.read', 'workorders.create', 'workfees.approve']);

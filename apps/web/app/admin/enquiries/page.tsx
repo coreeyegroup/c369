@@ -11,7 +11,7 @@ import { adminEnquiries } from '../../../lib/session';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Enquiries · Connect369' };
+export const metadata = { title: 'Enquiries · LinkUp369' };
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const account = await requireStaff('/admin/enquiries', ['cases.read']);

@@ -9,7 +9,7 @@ import { requireStaff } from '../../../lib/staff';
 import { searchQuery } from '../../../lib/search';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Accounts · Connect369' };
+export const metadata = { title: 'Accounts · LinkUp369' };
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const q = searchQuery((await searchParams).q);

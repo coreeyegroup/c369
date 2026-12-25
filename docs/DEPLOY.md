@@ -2,7 +2,7 @@
 
 Step-by-step guide with expected output and the staff and tour workflows: `docs/OPERATOR-GUIDE.md`.
 
-Server: `coreeye@core-node`, checkout `~/c369`, site `https://c369.coreeye.in`. Run every command as `coreeye`
+Server: `coreeye@core-node`, checkout `~/c369`, site `https://linkup369.com`. Run every command as `coreeye`
 (not root); the scripts ask for sudo when they need it. Every script is safe to run again.
 
 ## What is where
@@ -21,7 +21,7 @@ Server: `coreeye@core-node`, checkout `~/c369`, site `https://c369.coreeye.in`. 
 
 ## First time (once)
 
-DNS: `c369.coreeye.in` must point to this server (an A record; if it goes through Cloudflare, SSL mode "Full (strict)").
+DNS: `linkup369.com` must point to this server (an A record; if it goes through Cloudflare, SSL mode "Full (strict)").
 
 ```
 cd ~/c369 && git fetch origin && git switch main && git pull --ff-only origin main
@@ -42,6 +42,25 @@ The deploy builds a new release folder while the site keeps running, backs up th
 switches, restarts and checks health. If the check fails it switches back by itself and says so. When `.node-version`,
 `deploy/systemd/*` or `deploy/Caddyfile` change in the repository, the deploy applies them too. When the release
 notes say a new install step was added, run `bash scripts/server-install.sh` before the deploy.
+
+## Move to another web address
+
+The site started on `c369.coreeye.in` and moves to `linkup369.com` (DEC-35) when the owner runs this once. Until then
+the live address stays `c369.coreeye.in`, whatever this page shows.
+
+1. At the company where the domain is registered, create an A record for `linkup369.com` with this server's IP address
+   (the one `c369.coreeye.in` has), and one for `www.linkup369.com`. Remove any "parking" record.
+2. Deploy 0.25.0 or later, then:
+   ```
+   cd ~/c369 && bash scripts/server-domain.sh linkup369.com
+   ```
+
+It checks DNS first and changes nothing if the domain does not point here. Then it changes `C369_DOMAIN`, `PUBLIC_URL`
+and `C369_REDIRECT_DOMAINS` in `/etc/c369/c369.env` (previous file kept), redeploys, and gets the HTTPS certificate.
+The old address and `www` send visitors to the same page on the new one, so keep the `c369.coreeye.in` DNS record.
+If the deploy fails, the old address is put back. People sign in again once. To move back, run it with the old address.
+Through Cloudflare, add `--skip-dns-check`. The sending email address does not change; see the operator guide 8.9.
+A code rollback below 0.25.0 does not know the redirects: its next deploy would drop them, so roll forward again.
 
 ## Accounts
 

@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { bookingCounts, bookingQueue, bookingSettings, suppliersList, waitlist } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Booking desk · Connect369' };
+export const metadata = { title: 'Booking desk · LinkUp369' };
 
 export default async function BookingsAdmin({ searchParams }: { searchParams: Promise<{ status?: string; ref?: string }> }) {
   const account = await requireAccount('/admin/bookings', '/admin/sign-in');
