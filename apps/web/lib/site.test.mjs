@@ -6,7 +6,7 @@ import { fromSlug, isPlaceholder, pairs, real, slugOf, teamOf, withoutPlaceholde
 test('placeholders and example addresses never reach the public', () => {
   assert.equal(isPlaceholder('[Placeholder] Registered company name'), true);
   assert.equal(isPlaceholder('grievance.placeholder@example.com'), true);
-  assert.equal(isPlaceholder('help@connect369.in'), false);
+  assert.equal(isPlaceholder('help@linkup369.com'), false);
   assert.equal(real('[Placeholder] phone'), '');
   assert.equal(real('+91 80 1234 5678'), '+91 80 1234 5678');
 });

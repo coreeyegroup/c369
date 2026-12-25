@@ -101,13 +101,18 @@ apply_units() {
 
 # The c369 site block inside the shared Caddyfile; validated before reload, restored if anything fails.
 apply_caddy() {
-  local site candidate backup
+  local site candidate backup others=${C369_REDIRECT_DOMAINS:-}
   command -v caddy >/dev/null || die "Caddy is not installed. Run: bash scripts/server-install.sh"
   site=$(mktemp) && candidate=$(mktemp)
   sed -e "s#__DOMAIN__#$C369_DOMAIN#g" -e "s#__API_PORT__#$API_PORT#g" -e "s#__WEB_PORT__#$WEB_PORT#g" \
     "$REPO_DIR/deploy/Caddyfile" | grep -v '^#' > "$site"
+  # Earlier or extra addresses (comma-separated, set by scripts/server-domain.sh) send visitors to the main address,
+  # keeping the path, so old booking and Member links keep working. 307: not cached, so a move can be undone.
+  if [[ -n $others ]]; then
+    printf '\n%s {\n\tredir https://%s{uri} 307\n}\n' "${others//,/, }" "$C369_DOMAIN" >> "$site"
+  fi
   sudo test -f "$CADDYFILE" || { sudo mkdir -p "$(dirname "$CADDYFILE")"; echo | sudo tee "$CADDYFILE" >/dev/null; }
-  sudo cat "$CADDYFILE" | "$NODE_BIN/node" "$REPO_DIR/scripts/lib/caddy-site.mjs" /dev/stdin "$C369_DOMAIN" "$site" > "$candidate" \
+  sudo cat "$CADDYFILE" | "$NODE_BIN/node" "$REPO_DIR/scripts/lib/caddy-site.mjs" /dev/stdin "$C369_DOMAIN${others:+,$others}" "$site" > "$candidate" \
     || { rm -f "$site" "$candidate"; die "Caddyfile not changed (see the message above)."; }
   if sudo cmp -s "$candidate" "$CADDYFILE"; then
     rm -f "$site" "$candidate"

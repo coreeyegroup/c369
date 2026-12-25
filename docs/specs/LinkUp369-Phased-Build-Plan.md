@@ -1,12 +1,12 @@
-# Connect369 Implementation Plan
+# LinkUp369 Implementation Plan
 
-**Goal.** Build Connect369 as an online business for domestic and international tour packages, with configurable Member commissions, separately accounted Freelancer work, and a shared platform for future products and services.
+**Goal.** Build LinkUp369 as an online business for domestic and international tour packages, with configurable Member commissions, separately accounted Freelancer work, and a shared platform for future products and services.
 
 **Architecture.** Use a modular application with a web storefront and role-based workspaces, one business API, and durable background jobs. Offer, booking, payment, fulfillment, attribution and ledger records are linked by stable IDs. Different offer types have their own fulfillment rules and share checkout and financial controls.
 
 **Proposed stack.** Next.js, React and TypeScript for the web, NestJS and TypeScript on a supported Node.js LTS for the API and worker, PostgreSQL, private S3-compatible document storage, hosted payment collection, Docker, CI and operational monitoring. Use PostgreSQL for durable events initially. Choose supported runtime versions and provider integrations against official documentation during Phase 1. Hosting, providers and deployment accounts remain open decisions.
 
-**Source design.** [Member-Program-Tour-Blueprint-Updated.md](https://chatgpt.com/library?file_id=libfile_35746cc3e32c8191bbab0ec15a43b842&account_id=personal). This plan puts that design in build order. Connect369 is the project name. Verify the registered entity name and status before using a legal suffix in production.
+**Source design.** [Member-Program-Tour-Blueprint-Updated.md](https://chatgpt.com/library?file_id=libfile_35746cc3e32c8191bbab0ec15a43b842&account_id=personal). This plan puts that design in build order. LinkUp369 is the project name. Verify the registered entity name and status before using a legal suffix in production.
 
 **Working assumptions.** India, INR and a responsive web launch. Start engineering with synthetic fixtures and provider sandbox accounts. Start live commerce with a controlled set of tours, then expand. Confirm the date and time zone of each departure and store event timestamps in UTC. Keep Customer purchases independent of Member enrollment. Operate the Member and Freelancer program online. No public program gatherings are part of this scope.
 
@@ -157,7 +157,7 @@ The pilot can use whichever verified configuration the business approves. Direct
 
 ## How to start and track completion
 
-**First build slice.** In the designated Connect369 repository, create a single testable path around one synthetic departure. An operator publishes it, a Customer sees the package details, receives a quote, reserves a seat, and sees the reservation status. The test proves a second Customer cannot acquire the same last seat and an expired hold can be reused. This combines the minimum engineering foundation and booking path needed to prove the architecture before integrating payments.
+**First build slice.** In the designated LinkUp369 repository, create a single testable path around one synthetic departure. An operator publishes it, a Customer sees the package details, receives a quote, reserves a seat, and sees the reservation status. The test proves a second Customer cannot acquire the same last seat and an expired hold can be reused. This combines the minimum engineering foundation and booking path needed to prove the architecture before integrating payments.
 
 | Requirement | Where it is delivered | Evidence expected |
 |---|---|---|
@@ -170,4 +170,4 @@ The pilot can use whichever verified configuration the business approves. Direct
 
 For each delivery, reconcile the scope against the work actually completed. Record requirement, delivered behavior, files or pull request, test commands and outcomes, pending work and blocker. Distinguish design, implementation, sandbox verification and production verification. A working screen is complete only when its business operation and failure path have been verified. Keep timelines provisional until the team, suppliers, repository, integrations and release gates are known.
 
-**Current status.** This is the implementation plan. The updated blueprint was checked as the source. No Connect369 Git checkout was present in the selected workspace, and no source changes, integrations, deployments, live payments or payouts were performed.
+**Current status.** This is the implementation plan. The updated blueprint was checked as the source. No LinkUp369 Git checkout was present in the selected workspace, and no source changes, integrations, deployments, live payments or payouts were performed.

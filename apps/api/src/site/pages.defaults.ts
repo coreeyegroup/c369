@@ -12,7 +12,7 @@ const LEGAL_NOTE = '[Placeholder] This text is a draft for the business and its 
 
 export const DEFAULT_PAGE_BODIES: Record<SitePageSlug, string> = {
   about: [
-    'Connect369 brings you journeys across India and the world, chosen for the places they open up and the people who host them.',
+    'LinkUp369 brings you journeys across India and the world, chosen for the places they open up and the people who host them.',
     '## What we do',
     'Small-group departures, private journeys and holidays made to order. We look after every booking ourselves, from your first question to the journey home, and one team stays with you before, during and after your trip.',
     '## The people on the ground',
@@ -140,7 +140,7 @@ export const DEFAULT_PAGE_BODIES: Record<SitePageSlug, string> = {
   'member-agreement': [
     LEGAL_NOTE,
     '## What a Member does',
-    'A Member recommends Connect369 journeys to people they know, using their own link or Member ID. Travellers book and pay Connect369 directly and never need to join anything.',
+    'A Member recommends LinkUp369 journeys to people they know, using their own link or Member ID. Travellers book and pay LinkUp369 directly and never need to join anything.',
     '## What a Member never pays',
     '- No entry fee, subscription, starter kit, training fee or required purchase, now or later.',
     '- You may leave at any time from your Member area, and nothing is owed.',
@@ -160,9 +160,9 @@ export const DEFAULT_PAGE_BODIES: Record<SitePageSlug, string> = {
   'freelancer-agreement': [
     LEGAL_NOTE,
     '## What a Freelancer does',
-    'A Freelancer takes on specific pieces of work offered by Connect369, such as itinerary preparation, booking coordination or supplier follow-up. Each assignment states its scope, fee and due date before you accept it.',
+    'A Freelancer takes on specific pieces of work offered by LinkUp369, such as itinerary preparation, booking coordination or supplier follow-up. Each assignment states its scope, fee and due date before you accept it.',
     '## Fees',
-    '- A fee is earned only for an assignment you accepted, delivered and that Connect369 accepted. A person who did not create the assignment approves the fee.',
+    '- A fee is earned only for an assignment you accepted, delivered and that LinkUp369 accepted. A person who did not create the assignment approves the fee.',
     '- Work fees are separate from Member commissions. A work fee is never paid for enrolling or introducing anyone.',
     '- No fee, deposit or purchase is ever required to be a Freelancer.',
     '## Your access',

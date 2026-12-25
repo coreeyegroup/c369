@@ -12,7 +12,7 @@ import { StaffNav, staffAreas, type StaffArea } from '../../components/StaffNav'
 import { openWorkspace } from '../../lib/guard';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Admin dashboard · Connect369' };
+export const metadata = { title: 'Admin dashboard · LinkUp369' };
 
 const ABOUT: Partial<Record<StaffArea, string>> = {
   tours: 'Draft tours with photos and departures, submit them, and publish what someone else submitted.',

@@ -4,7 +4,7 @@
  */
 import { GrievanceTrack } from '../../../components/Grievance';
 
-export const metadata = { title: 'Track a complaint · Connect369' };
+export const metadata = { title: 'Track a complaint · LinkUp369' };
 
 export default async function Track({ searchParams }: { searchParams: Promise<{ ticket?: string }> }) {
   const t = (await searchParams).ticket;

@@ -1,6 +1,6 @@
-# Connect369 operator guide (v0.15.x)
+# LinkUp369 operator guide (v0.15.x)
 
-This guide is for the people who run Connect369: the owner, office staff and whoever looks after the server. It
+This guide is for the people who run LinkUp369: the owner, office staff and whoever looks after the server. It
 explains every step in order, what each command or button does, what you should see, how to check it worked, and
 what to do when it does not.
 
@@ -11,7 +11,7 @@ and against a real mail server. Where something is not built yet, the guide says
 
 Contents
 
-1. How Connect369 is put together (read once)
+1. How LinkUp369 is put together (read once)
 2. Server: first-time setup
 3. Server: every update (deploy), checking, rolling back
 4. Your first sign-in and the Developer account
@@ -26,14 +26,14 @@ Contents
 
 ---
 
-## 1. How Connect369 is put together
+## 1. How LinkUp369 is put together
 
 | Part | What it is | Where it lives on the server |
 |---|---|---|
 | Website | The pages people see (Next.js) | service `c369-web`, port 3100 on the server only |
 | API | The business rules and the database access (NestJS) | service `c369-api`, port 4100 on the server only |
 | Database | PostgreSQL database `c369` | service `postgresql` |
-| Caddy | Puts the site on `https://c369.coreeye.in` with a free certificate | service `caddy`, `/etc/caddy/Caddyfile` |
+| Caddy | Puts the site on `https://linkup369.com` with a free certificate | service `caddy`, `/etc/caddy/Caddyfile` |
 | Code | A copy of the GitHub repository | `~/c369` (user `coreeye`) |
 | Releases | One folder per deployed version; `current` points to the live one | `/opt/c369/releases/`, `/opt/c369/current` |
 | Settings | Domain, ports, environment | `/etc/c369/c369.env` |
@@ -61,10 +61,10 @@ sudo password when they need it. Every script is safe to run again: if a step is
 
 ### Step 2.1 Point the domain at the server
 
-In your DNS provider, create an **A record** for `c369.coreeye.in` pointing to the server's public IP address. If the
+In your DNS provider, create an **A record** for `linkup369.com` pointing to the server's public IP address. If the
 domain goes through Cloudflare, set SSL mode to **Full (strict)**.
 
-Check: on your own computer run `ping c369.coreeye.in`; it should show the server's IP. DNS can take a few minutes.
+Check: on your own computer run `ping linkup369.com`; it should show the server's IP. DNS can take a few minutes.
 
 ### Step 2.2 Get the code
 
@@ -101,7 +101,7 @@ Options (first run only; type them before `bash`):
 
 | Option | Default | Use it when |
 |---|---|---|
-| `C369_DOMAIN=…` | `c369.coreeye.in` | You use another domain |
+| `C369_DOMAIN=…` | `linkup369.com` | You use another domain |
 | `C369_API_PORT=…` / `C369_WEB_PORT=…` | 4100 / 3100 | Another program already uses those ports |
 | `C369_DB_NAME=…` | `c369` | You want another database name |
 | `C369_ENABLE_FIREWALL=1` | off | You want ufw switched on with SSH, 80 and 443 open (leave off if other services need other ports) |
@@ -120,7 +120,7 @@ This is the same command as every update; section 3 explains each step. Expected
 
 ```
  OK v0.7.0 (abc1234) is live
- OK https://c369.coreeye.in serves v0.7.0
+ OK https://linkup369.com serves v0.7.0
 ==> Done. Rollback if needed: bash scripts/server-rollback.sh
 ```
 
@@ -171,7 +171,7 @@ What the deploy does, in order. The live site keeps running until step 5.
 5. Switches `/opt/c369/current` to the new release and restarts the two services.
 6. Health check on the server. If it fails, it **switches back to the previous release by itself** and prints the
    last log lines: `ERROR Deploy of v… failed and was rolled back.`
-7. Checks the public address `https://c369.coreeye.in`.
+7. Checks the public address `https://linkup369.com`.
 8. Keeps the newest 3 releases and 14 backups, deletes older ones.
 
 Expected end: the three lines shown in step 2.4.
@@ -200,7 +200,7 @@ It only reads; it changes nothing. What a healthy result looks like:
     PASS  web home page    200
     PASS  api /api/health  200 v0.9.0 production
     PASS  api /api/ready   200 db=true schema=0009_storefront
-==> Health through https://c369.coreeye.in
+==> Health through https://linkup369.com
     PASS  … (the same four lines)
 ==> Latest backups
 ==> Recent errors since this release went live (2026-12-14T…Z)
@@ -210,7 +210,7 @@ It only reads; it changes nothing. What a healthy result looks like:
 Any `FAIL`, or a service that is not `active`, is a problem: see section 11. "Recent errors" lists warnings only
 from the moment the live release passed its deploy check; lines from earlier releases are left out. To see the whole
 history: `sudo journalctl -u c369-api -u c369-web -p warning -n 50`. In the browser, the home page
-`https://c369.coreeye.in` also shows a "System status" table with green dots for Web, API, Database and Schema.
+`https://linkup369.com` also shows a "System status" table with green dots for Web, API, Database and Schema.
 
 Live logs (press Ctrl+C to stop watching): `sudo journalctl -u c369-api -u c369-web -f`
 
@@ -254,6 +254,19 @@ sudo systemctl start c369-api
 Restore the database and the photos from the same backup time, so every photo the database names exists. Backups are
 on the same server. Copying them to another place is planned (section 10).
 
+### 3.5 Move to another web address
+
+Use this once to move the live site from `c369.coreeye.in` to `linkup369.com`. Until you do, the site stays on
+`c369.coreeye.in`, so read that address wherever this guide says `https://linkup369.com`.
+
+1. Where the domain is registered, create an **A record** for `linkup369.com` with the server's IP address, and one for
+   `www.linkup369.com`. Check: `ping linkup369.com` shows the same IP as `ping c369.coreeye.in`.
+2. On the server: `cd ~/c369 && bash scripts/server-domain.sh linkup369.com`
+
+If the domain does not point at the server yet, it says so and changes nothing. Expected end:
+`==> The site now uses https://linkup369.com`. The old address keeps sending visitors to the same page on the new one,
+so links in old emails and Member share links still work; keep its DNS record. Everyone signs in again once.
+
 ---
 
 ## 4. Your first sign-in and the Developer account
@@ -288,7 +301,7 @@ Note the temporary password it prints. The Owner role can only be given from thi
 
 ### Step 4.3 Sign in
 
-1. Open `https://c369.coreeye.in/developer/sign-in`.
+1. Open `https://linkup369.com/developer/sign-in`.
 2. In **Member ID, mobile, email or user ID** type `admin.c369`. Type the password. Press **Sign in**.
 3. You land on **Set your own password**. Type the temporary password, your new password twice, press the button.
 4. You arrive at the **Developer dashboard**.
@@ -593,7 +606,7 @@ then submit again; the second person publishes v2. Bookings already made keep th
 
 ### 8.6 What the customer does
 
-1. Opens `https://c369.coreeye.in` (the home page shows the business introduction, tours on sale with photos, how
+1. Opens `https://linkup369.com` (the home page shows the business introduction, tours on sale with photos, how
    booking works and how to reach the tour desk) or `/tours` (filter: All, Domestic, International), and clicks a tour.
 2. In **Book this tour**: chooses a departure (seats left are shown; dates inside the booking cut-off show "Closed for
    booking"), the number of adults, children and infants, the rooms, and any extras.
@@ -686,7 +699,7 @@ the wording before turning sending on.
 
 **Turn on real sending** (any SMTP email service: Amazon SES, Brevo, Zoho Mail, Google Workspace, SendGrid,
 Postmark, Mailgun or your own mail server; choose one and create SMTP credentials there first, and set up the
-SPF/DKIM records it asks for on `coreeye.in` so emails do not land in spam):
+SPF/DKIM records it asks for on `linkup369.com` so emails do not land in spam):
 
 1. Settings (no password in this file):
    ```
@@ -695,7 +708,7 @@ SPF/DKIM records it asks for on `coreeye.in` so emails do not land in spam):
    add these lines (with your own sending address):
    ```
    EMAIL_PROVIDER=smtp
-   EMAIL_FROM=Connect369 <bookings@c369.coreeye.in>
+   EMAIL_FROM=LinkUp369 <bookings@linkup369.com>
    ```
 2. The SMTP password goes in the secrets file:
    ```
@@ -711,7 +724,7 @@ SPF/DKIM records it asks for on `coreeye.in` so emails do not land in spam):
    sudo systemctl restart c369-api
    bash scripts/server-email-test.sh you@example.com
    ```
-   What you should see: `Provider: smtp · From: Connect369 <bookings@c369.coreeye.in>` and `Sent. Provider message id:
+   What you should see: `Provider: smtp · From: LinkUp369 <bookings@linkup369.com>` and `Sent. Provider message id:
    …`, then the test email in that inbox. `Not sent: …` gives the provider's reason (wrong password, blocked port).
 4. Emails written while in sandbox stay "Not sent". To send one now, press **Send again** next to it on the booking
    desk.
@@ -729,7 +742,7 @@ it, a **Reason** and **Save**. Changes show on the site at once and are kept in 
 
 | Setting | Standard value | Where it shows |
 |---|---|---|
-| Business name | Connect369 | Top and foot of every page (digits at the end show in orange), end of emails |
+| Business name | LinkUp369 | Top and foot of every page (digits at the end show in orange), end of emails |
 | Tagline | Journeys across India and the world | Small line above the home page headline; footer |
 | Introduction | Handpicked journeys to the places you have always meant to see… | Under the home page headline |
 | Contact email | empty (not shown) | Home page, footer, emails; replies to booking emails go here |
@@ -1012,6 +1025,7 @@ Server commands (run in `~/c369` as `coreeye`):
 | `bash scripts/server-deploy.sh --force` | Redeploy the same version (after a settings change) |
 | `bash scripts/server-status.sh` | Health check, read-only |
 | `bash scripts/server-rollback.sh [--list | <id>]` | Go back to an earlier release |
+| `bash scripts/server-domain.sh <domain>` | Move the site to another web address (3.5) |
 | `bash scripts/server-admin.sh list` | All accounts |
 | `bash scripts/server-admin.sh create <login> "<name>" <role…> [--set-password [--no-forced-change]]` | New account |
 | `bash scripts/server-admin.sh grant|revoke <login> <role>` | Give or remove a role |

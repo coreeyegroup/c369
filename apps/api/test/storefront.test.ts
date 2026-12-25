@@ -124,7 +124,7 @@ describe('0.9.0 storefront (PostgreSQL)', { skip: skipNoDb }, () => {
   it('website texts: public to read, changed only with the settings permission and a reason, audited', async () => {
     const anon = client(base);
     const s = (await anon.call('GET', '/api/site')).body;
-    assert.equal(s.brand_name, 'Connect369');
+    assert.equal(s.brand_name, 'LinkUp369');
     assert.equal(s.featured_count, 6);
     const desk = await person('desk.site', ['booking_operator']);
     const dev = await person('dev.site', ['developer']);
@@ -218,7 +218,7 @@ describe('0.9.0 storefront (PostgreSQL)', { skip: skipNoDb }, () => {
         throw new Error(`550 mailbox ${m.to} unavailable`);
       },
     };
-    const cfg = testConfig({ email: { provider: 'smtp', from: 'Connect369 <bookings@example.com>', replyTo: '', smtpUrl: 'smtp://x', pollSeconds: 3600 } });
+    const cfg = testConfig({ email: { provider: 'smtp', from: 'LinkUp369 <bookings@example.com>', replyTo: '', smtpUrl: 'smtp://x', pollSeconds: 3600 } });
     const svc = new NotifyService(app.get(DatabaseService), cfg, failing, new SandboxSms());
     await pool.query(`UPDATE notification SET status = 'sent' WHERE status = 'pending'`);
     const { rows } = await pool.query(

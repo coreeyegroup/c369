@@ -69,8 +69,8 @@ export function matchTotp(secret: string, code: string, now = Date.now()): numbe
 }
 
 export function otpauthUrl(secret: string, account: string): string {
-  const label = encodeURIComponent(`Connect369:${account}`);
-  return `otpauth://totp/${label}?secret=${secret}&issuer=Connect369&algorithm=SHA1&digits=6&period=${STEP_SECONDS}`;
+  const label = encodeURIComponent(`LinkUp369:${account}`);
+  return `otpauth://totp/${label}?secret=${secret}&issuer=LinkUp369&algorithm=SHA1&digits=6&period=${STEP_SECONDS}`;
 }
 
 /** "v1:<iv>:<tag>:<ciphertext>" (base64url). */

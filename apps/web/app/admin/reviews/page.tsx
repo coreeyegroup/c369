@@ -12,7 +12,7 @@ import { adminReviews, siteSettings } from '../../../lib/session';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Reviews · Connect369' };
+export const metadata = { title: 'Reviews · LinkUp369' };
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const account = await requireStaff('/admin/reviews', ['catalog.publish']);

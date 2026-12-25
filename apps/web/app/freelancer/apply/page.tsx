@@ -13,7 +13,7 @@ import { programmeMe, sitePage } from '../../../lib/session';
 import { withoutPlaceholders } from '../../../lib/site';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Work with us as a Freelancer · Connect369' };
+export const metadata = { title: 'Work with us as a Freelancer · LinkUp369' };
 
 export default async function ApplyFreelancer() {
   await requireAccount('/freelancer/apply', '/sign-in');

@@ -9,7 +9,7 @@ import { StaffNav } from '../../../components/StaffNav';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Access and approvals · Connect369' };
+export const metadata = { title: 'Access and approvals · LinkUp369' };
 
 export default async function AccessPage() {
   const account = await requireStaff('/admin/access', ['access.sets.read']);

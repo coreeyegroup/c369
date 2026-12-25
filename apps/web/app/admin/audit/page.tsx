@@ -7,7 +7,7 @@ import { StaffNav } from '../../../components/StaffNav';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Audit log · Connect369' };
+export const metadata = { title: 'Audit log · LinkUp369' };
 
 export default async function AuditPage() {
   const account = await requireStaff('/admin/audit', ['audit.read']);

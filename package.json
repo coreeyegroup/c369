@@ -1,8 +1,8 @@
 {
   "name": "c369",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "private": true,
-  "description": "Connect369 platform: web storefront and workspaces, business API, PostgreSQL.",
+  "description": "LinkUp369 platform: web storefront and workspaces, business API, PostgreSQL.",
   "license": "UNLICENSED",
   "engines": {
     "node": ">=26"

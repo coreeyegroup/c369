@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { migrate, readMigrations, status } from '../src/db/migrator';
@@ -26,6 +26,33 @@ describe('migrate (PostgreSQL)', { skip: skipNoDb }, () => {
       assert.deepEqual(await migrate(pool, MIGRATIONS), []);
       const st = await status(pool, MIGRATIONS);
       assert.deepEqual(st.pending, []);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('0019 renames the business in saved website settings and nothing else (0.25.0)', async () => {
+    const pool = await resetDb();
+    try {
+      const sql = (id: string) => readFileSync(join(MIGRATIONS, `${id}.sql`), 'utf8');
+      const before = readMigrations(MIGRATIONS).filter((f) => f.id < '0019');
+      await migrate(pool, tempMigrations(Object.fromEntries(before.map((f) => [`${f.id}.sql`, sql(f.id)]))));
+      const put = (k: string, v: unknown) =>
+        pool.query('INSERT INTO site_setting (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [k, JSON.stringify(v)]);
+      await put('intro', 'Connect369 plans it. "Quoted", with Connect369 twice.');
+      await put('contact_email', 'help@connect369.in');
+      await put('legal_name', 'Connect369 Private Limited');
+      await put('next_steps', ['Connect369 calls you', 'You travel']);
+      await pool.query(sql('0019_brand_linkup369'));
+      const now = Object.fromEntries((await pool.query('SELECT key, value FROM site_setting')).rows.map((r) => [r.key, r.value]));
+      assert.equal(now.brand_name, 'LinkUp369');
+      assert.equal(now.intro, 'LinkUp369 plans it. "Quoted", with LinkUp369 twice.');
+      assert.deepEqual(now.next_steps, ['LinkUp369 calls you', 'You travel']);
+      assert.equal(now.contact_email, 'help@connect369.in');
+      assert.equal(now.legal_name, 'Connect369 Private Limited');
+      await put('brand_name', 'Another Name');
+      await pool.query(sql('0019_brand_linkup369'));
+      assert.equal((await pool.query(`SELECT value FROM site_setting WHERE key = 'brand_name'`)).rows[0].value, 'Another Name', 'a name the owner chose stays');
     } finally {
       await pool.end();
     }

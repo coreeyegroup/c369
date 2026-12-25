@@ -1,6 +1,6 @@
 # Rendered by scripts/lib/server.sh into /etc/systemd/system/. Edit this file in the repository, not on the server.
 [Unit]
-Description=Connect369 web (Next.js)
+Description=LinkUp369 web (Next.js)
 After=network-online.target c369-api.service
 Wants=network-online.target
 

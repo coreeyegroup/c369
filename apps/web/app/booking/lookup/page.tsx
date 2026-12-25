@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { BookingLookup } from '../../../components/BookingView';
 import { deskOf, siteSettings } from '../../../lib/session';
 
-export const metadata = { title: 'Find your booking · Connect369' };
+export const metadata = { title: 'Find your booking · LinkUp369' };
 
 export default async function Lookup() {
   const site = await siteSettings();

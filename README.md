@@ -1,4 +1,4 @@
-# c369 · Connect369
+# c369 · LinkUp369
 
 Online platform for domestic and international tour packages (later products and services), with Customer checkout,
 Member retail-sale commissions and Freelancer work fees on one auditable ledger. Design: `docs/specs/`. Status:

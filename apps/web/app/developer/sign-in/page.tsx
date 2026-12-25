@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { AuthForm } from '../../../components/AuthForm';
 
-export const metadata = { title: 'Developer sign-in · Connect369' };
+export const metadata = { title: 'Developer sign-in · LinkUp369' };
 
 export default function DeveloperSignIn() {
   return (

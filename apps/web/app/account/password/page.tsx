@@ -8,7 +8,7 @@ import { safeNext } from '../../../lib/safe-next';
 import { currentAccount } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Change password · Connect369' };
+export const metadata = { title: 'Change password · LinkUp369' };
 
 export default async function ChangePassword({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const raw = (await searchParams).next;

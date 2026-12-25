@@ -1,5 +1,5 @@
 /**
- * Shared boundary contracts for Connect369.
+ * Shared boundary contracts for LinkUp369.
  * Why: the API and the web app must agree on every payload; one schema here is the single definition.
  * Must never: hold business logic, secrets or provider-specific types.
  * Consumers: apps/api (responses), apps/web (parsing API answers).
@@ -1292,7 +1292,7 @@ export type SiteSettingKey = keyof typeof SITE_SETTING_SCHEMAS;
 export const SITE_SETTING_KEYS = Object.keys(SITE_SETTING_SCHEMAS) as SiteSettingKey[];
 export type SiteSettings = { [K in SiteSettingKey]: z.infer<(typeof SITE_SETTING_SCHEMAS)[K]> };
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  brand_name: 'Connect369',
+  brand_name: 'LinkUp369',
   tagline: 'Journeys across India and the world',
   intro: 'Handpicked journeys to the places you have always meant to see, priced in full and looked after from the first idea to the flight home.',
   contact_email: '',

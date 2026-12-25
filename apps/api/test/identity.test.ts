@@ -366,7 +366,7 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     await c.call('POST', '/api/auth/login', { login: 'twostep@example.com', password: PW });
     const setup = await c.call('POST', '/api/auth/mfa/setup');
     assert.equal(setup.status, 200);
-    assert.match(setup.body.otpauthUrl, /^otpauth:\/\/totp\/Connect369%3Atwostep%40example\.com\?secret=[A-Z2-7]{32}&issuer=Connect369/);
+    assert.match(setup.body.otpauthUrl, /^otpauth:\/\/totp\/LinkUp369%3Atwostep%40example\.com\?secret=[A-Z2-7]{32}&issuer=LinkUp369/);
     assert.match(setup.body.qrDataUrl, /^data:image\/png;base64,/);
     const { rows } = await pool.query('SELECT totp_secret FROM app_user WHERE id = $1', [acc.id]);
     assert.ok(!rows[0].totp_secret.includes(setup.body.secret), 'stored encrypted');

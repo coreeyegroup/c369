@@ -12,7 +12,7 @@ import { myBookings } from '../../lib/session';
 import { BOOKING_STATUS_WORDS } from '@c369/contracts';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Customer dashboard · Connect369' };
+export const metadata = { title: 'Customer dashboard · LinkUp369' };
 
 export default async function CustomerDashboard() {
   const { account, ws, preview } = await openWorkspace('customer');

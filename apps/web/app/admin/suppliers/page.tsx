@@ -9,7 +9,7 @@ import { requireStaff } from '../../../lib/staff';
 import { manifestDepartures, recoveries, suppliersList } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Suppliers · Connect369' };
+export const metadata = { title: 'Suppliers · LinkUp369' };
 
 export default async function SuppliersAdmin() {
   const account = await requireStaff('/admin/suppliers', ['suppliers.read']);

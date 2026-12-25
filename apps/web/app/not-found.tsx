@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 
-export const metadata = { title: 'Page not found · Connect369' };
+export const metadata = { title: 'Page not found · LinkUp369' };
 
 export default function NotFound() {
   return (

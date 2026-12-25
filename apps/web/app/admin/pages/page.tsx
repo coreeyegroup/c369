@@ -8,7 +8,7 @@ import { adminPages } from '../../../lib/session';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Website pages · Connect369' };
+export const metadata = { title: 'Website pages · LinkUp369' };
 
 export default async function PagesPage() {
   const account = await requireStaff('/admin/pages', ['site.pages.edit', 'site.pages.publish']);

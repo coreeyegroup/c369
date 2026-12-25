@@ -13,7 +13,7 @@ import { publicTours, siteSettings } from '../../../lib/session';
 import { requireStaff } from '../../../lib/staff';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Website · Connect369' };
+export const metadata = { title: 'Website · LinkUp369' };
 
 export default async function WebsitePage() {
   const account = await requireStaff('/admin/website', ['system.settings.configure']);

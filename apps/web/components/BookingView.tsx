@@ -536,7 +536,7 @@ function Checkout({ booking, token, onDone, desk }: { booking: Booking; token?: 
       </details>
       {memberBox && (
         <details className="gst-box">
-          <summary>Did a Connect369 Member recommend this trip?</summary>
+          <summary>Did a LinkUp369 Member recommend this trip?</summary>
           <label htmlFor="memberCode">
             Their Member ID (optional)
             <input id="memberCode" name="memberCode" maxLength={20} autoCapitalize="characters" placeholder="M000123" />

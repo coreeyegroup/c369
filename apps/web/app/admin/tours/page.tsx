@@ -9,7 +9,7 @@ import { requireAccount } from '../../../lib/guard';
 import { adminTours, siteSettings } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Tour catalogue · Connect369' };
+export const metadata = { title: 'Tour catalogue · LinkUp369' };
 
 export default async function ToursAdmin() {
   const account = await requireAccount('/admin/tours', '/admin/sign-in');

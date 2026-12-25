@@ -11,7 +11,7 @@ import { siteSettings } from '../../lib/session';
 import { real } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Complaints · Connect369' };
+export const metadata = { title: 'Complaints · LinkUp369' };
 
 function Officer(props: { title: string; name: string; designation: string; email: string; phone: string }) {
   const { title } = props;

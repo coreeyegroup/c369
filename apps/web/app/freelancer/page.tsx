@@ -15,7 +15,7 @@ import { myDisputes, myWork, programmeMe } from '../../lib/session';
 import { day, ist } from '../../lib/format';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Freelancer dashboard · Connect369' };
+export const metadata = { title: 'Freelancer dashboard · LinkUp369' };
 
 const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 

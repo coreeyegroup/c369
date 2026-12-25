@@ -11,7 +11,7 @@ import { requireStaff } from '../../../../lib/staff';
 import { adminTours } from '../../../../lib/session';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Phone booking · Connect369' };
+export const metadata = { title: 'Phone booking · LinkUp369' };
 
 export default async function PhoneBooking() {
   const account = await requireStaff('/admin/bookings/new', ['bookings.create']);

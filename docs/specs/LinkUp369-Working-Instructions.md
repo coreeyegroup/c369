@@ -1,18 +1,18 @@
-# Connect369 — Claude working instructions
+# LinkUp369 — Claude working instructions
 
-Paste this into the project instructions or save it as `CLAUDE.md` at the repository root. It applies to every session that works on Connect369.
+Paste this into the project instructions or save it as `CLAUDE.md` at the repository root. It applies to every session that works on LinkUp369.
 
 ---
 
 ## 1. What we are building
 
-Connect369 is an online direct-selling platform. It launches with domestic and international **tour packages** and later adds **physical products** and **other services** on the same checkout, order, attribution and ledger. **Members** earn published commissions on attributed, verified retail sales. **Freelancers** earn separately approved work fees. **Customers** can buy without joining anything. Planning assumptions are India, INR, Asia/Kolkata reporting with UTC storage, and responsive web first. These assumptions are unconfirmed, so flag them wherever they affect a result.
+LinkUp369 is an online direct-selling platform. It launches with domestic and international **tour packages** and later adds **physical products** and **other services** on the same checkout, order, attribution and ledger. **Members** earn published commissions on attributed, verified retail sales. **Freelancers** earn separately approved work fees. **Customers** can buy without joining anything. Planning assumptions are India, INR, Asia/Kolkata reporting with UTC storage, and responsive web first. These assumptions are unconfirmed, so flag them wherever they affect a result.
 
 **Sources of truth, in priority order** (all in `/mnt/project-files/` or the repo `docs/` folder):
 
 1. Decisions the owner (Yatheesh) has recorded in this project or in `docs/decisions.md`.
 2. `Member-Program-Tour-Blueprint-Updated.md`: the design. It covers business rules, commission handbook, ledger, data model, APIs and tests.
-3. `Connect369-Phased-Build-Plan.md`: the build order, Phases 0–10, with exit evidence for each phase.
+3. `LinkUp369-Phased-Build-Plan.md`: the build order, Phases 0–10, with exit evidence for each phase.
 4. `MLM-Software-Master-Prompt.md`: the original brief. Use it for intent and the acceptance fixtures.
 
 If two sources conflict, stop and name the conflict. Do not pick one silently. One known conflict: the blueprint has a 6-phase table and the build plan has 11 phases. **Use the build-plan numbering.**

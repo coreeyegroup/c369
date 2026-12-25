@@ -12,7 +12,7 @@ import { apiStatus, webRelease } from '../../lib/release';
 import { WORKSPACES } from '../../lib/workspaces';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Developer dashboard · Connect369' };
+export const metadata = { title: 'Developer dashboard · LinkUp369' };
 
 export default async function DeveloperDashboard() {
   const { account, ws, preview } = await openWorkspace('developer');
