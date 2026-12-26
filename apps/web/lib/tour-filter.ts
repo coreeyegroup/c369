@@ -5,9 +5,11 @@
  * Must never: trust the address (every value is checked and bounded), treat a sold-out or closed departure as a match,
  * or do price arithmetic beyond comparing the API's own "from" price with the budget asked.
  * 0.16.0 (DEC-26): world region (India, Asia, Europe…) read from the destination's country.
+ * 0.26.0: accents and punctuation do not matter (lib/search-text).
  * Consumers: app/tours/page.tsx; tested by tour-filter.test.mjs.
  */
 import { regionOf, WORLD_REGIONS, type TourPublic, type TourSort, type WorldRegion } from '@c369/contracts';
+import { fold } from './search-text.ts';
 
 /** Trip lengths offered as a filter, by nights. */
 export const LENGTHS = {
@@ -49,8 +51,10 @@ export const isFiltered = (f: TourFilter) => !!(f.q || f.month || f.travellers >
 /** Every word of q in the title, destination or summary; the style ticked; budget and length; an open departure that month with the seats. */
 export function matches(t: TourPublic, f: TourFilter): boolean {
   if (f.q) {
-    const hay = `${t.version.title} ${t.version.destination} ${t.version.summary}`.toLowerCase();
-    if (!f.q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w))) return false;
+    const hay = fold(`${t.version.title} ${t.version.destination} ${t.version.summary}`);
+    const asked = fold(f.q);
+    // Only signs and no word: nothing can match.
+    if (!asked || !asked.split(' ').every((w) => hay.includes(w))) return false;
   }
   if (f.style && !t.version.styles.includes(f.style)) return false;
   if (f.region && regionOf(t.version.destination, t.version.category) !== f.region) return false;

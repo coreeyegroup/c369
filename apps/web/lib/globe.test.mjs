@@ -10,6 +10,7 @@ import { stockPhoto } from '@c369/contracts';
 import { FAMOUS_PLACES, KINDS } from './famous-places.ts';
 import { degrees, globePlaces, pathThrough, wrapLon } from './globe.ts';
 import { mapPins } from './place-map.ts';
+import { matches, readFilter } from './tour-filter.ts';
 
 const file = (p) => new URL(`../public/${p}`, import.meta.url);
 const photo = () => '/photos/stock/x-1024.webp';
@@ -65,4 +66,14 @@ test('map pins: right spot, crowded ones small, places beyond the map left to th
   const a = pins.find((p) => p.place.n === 'a');
   assert.equal(a.left, 50);
   assert.equal(a.top, 50);
+});
+
+test('the words behind "See trips" find that trip in the tour search, whatever accents or hyphens the names carry', () => {
+  for (const [destination, name] of [['Chichen Itza, Mexico', 'Chichén Itzá'], ['Mont Saint Michel, Normandy', 'Mont-Saint-Michel']]) {
+    const version = { title: 'A week away', destination, summary: '', styles: [] };
+    const famous = [{ ...FAMOUS_PLACES[0], key: 'x', name, area: '' }];
+    const [place] = globePlaces(famous, [], [version], photo);
+    assert.equal(place.find, name);
+    assert.ok(matches({ version, departures: [] }, readFilter({ q: place.find })), name);
+  }
 });

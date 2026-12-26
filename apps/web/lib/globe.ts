@@ -8,6 +8,7 @@
  */
 import type { Place } from './places';
 import type { FamousPlace, Kind } from './famous-places';
+import { fold } from './search-text.ts';
 
 export type GlobePlace = {
   key: string;
@@ -26,8 +27,7 @@ export type GlobePlace = {
   turn: number;
 };
 
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const words = (s: string) => ` ${norm(s).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const words = (s: string) => ` ${fold(s)} `;
 /** True when the whole phrase stands in the text ("Goa" is not in "Goal"). */
 const has = (text: string, phrase: string) => words(phrase).trim() !== '' && words(text).includes(words(phrase));
 
@@ -40,7 +40,7 @@ export function globePlaces(famous: FamousPlace[], places: Pick<Place, 'name' | 
   const covered = new Set<string>();
   const list: GlobePlace[] = famous.map((f, i) => {
     // The place's own name first, then the region it lies in ("Alleppey, Kerala, India"); a whole country is too loose.
-    const tries = [f.name, ...f.area.split(',').map((x) => x.trim())].filter((w) => w && !COUNTRY_ONLY.has(norm(w)));
+    const tries = [f.name, ...f.area.split(',').map((x) => x.trim())].filter((w) => w && !COUNTRY_ONLY.has(fold(w)));
     let find = '';
     for (const w of tries) {
       // Every sale must answer the search on the tours page, which looks in the title and the destination.
@@ -58,7 +58,7 @@ export function globePlaces(famous: FamousPlace[], places: Pick<Place, 'name' | 
     const photo = photoOf(p.name);
     if (!photo) continue;
     const [name, ...rest] = p.name.split(',').map((x) => x.trim());
-    list.push({ key: `sale:${norm(name).replace(/[^a-z0-9]+/g, '-')}`, name, area: rest.join(', '), lat: p.point[0], lon: p.point[1], kinds: [], photo, thumb: -1, find: name, turn: 0 });
+    list.push({ key: `sale:${fold(name).replace(/ /g, '-')}`, name, area: rest.join(', '), lat: p.point[0], lon: p.point[1], kinds: [], photo, thumb: -1, find: name, turn: 0 });
   }
   const order = [...list].filter((p) => p.find || p.turn).sort((a, b) => Number(!!b.find) - Number(!!a.find) || (a.turn || 999) - (b.turn || 999));
   order.forEach((p, i) => {

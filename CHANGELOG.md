@@ -18,11 +18,13 @@ Rules: `AGENTS.md`.
   - The logo is in the header, footer, browser tab, phone home-screen icon and shared-link picture. A site renamed in the
     settings gets its word mark in the header and footer instead.
   - `lib/home.ts` prepares the facts once for both the Earth and quiet-trust pages. Photo credits list the globe's photographs.
+  - The tour search ignores accents and punctuation (`lib/search-text.ts`, shared with the globe), so "See trips" at
+    Chichén Itzá finds a tour written "Chichen Itza".
   - Fixes on the way: misplaced text on the photo credits page; the staff Website page wider than a phone.
 - New dependency: `three` (MIT), loaded in the browser only on the Earth home page. New pictures: about 21 MB in the
   repository; a visitor downloads only what the screen needs (sharp maps wait for the region, and are skipped with data saver).
 - No migration, no change to money, bookings or permissions.
-- Verified: typecheck and build; 21 script, 16 web and 145 API tests; browser tests on desktop and phone sizes, with new ones in
+- Verified: typecheck and build; 21 script, 17 web and 145 API tests; browser tests on desktop and phone sizes, with new ones in
   `e2e/earth.spec.ts` and `apps/web/lib/globe.test.mjs`; the moving globe on computer and phone sizes (a tour never opens
   two places at once, every pressed pin opened its own place, a pushed globe settles exactly on a place); no sideways
   scrolling at 390, 834, 1440 and 1920 wide; the `trust` and `classic` layouts still show as before, with the new logo.
