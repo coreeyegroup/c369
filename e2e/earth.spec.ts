@@ -2,7 +2,8 @@
  * 0.26.0 the Earth home page in a real browser (DEC-36): the globe opens places inside the logo pin, answers to its
  * buttons, the keyboard and a press on a pin, and hands a place on sale to the search; without WebGL a still picture stands
  * in and the search still works; the page says nothing of the Member Program outside the header, menu and footer.
- * The visitor here asks for less motion, so the globe stands still between steps and each step is exact.
+ * The visitor here asks for less motion, so the globe stands still between steps and each step is exact; one test (0.26.1)
+ * watches the moving tour, because it once stopped for good on a slow computer.
  * Must never: depend on which tours other specs created.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -75,6 +76,22 @@ test('a place with a trip on sale fills the search; any other leads to planning 
   } else {
     await expect(card.getByRole('link', { name: 'Plan a trip here' })).toHaveAttribute('href', '/contact#plan');
   }
+});
+
+test.describe('for a visitor who has not asked for less motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+  test('the tour goes on from place to place, also where the Earth is drawn slowly', async ({ page }) => {
+    await openGlobe(page);
+    const seen = new Set<string>();
+    await expect
+      .poll(async () => {
+        const now = await place(page);
+        if (now) seen.add(now);
+        return seen.size;
+      }, { timeout: 60_000, intervals: [400] })
+      .toBeGreaterThan(3);
+    await expect(page.getByRole('button', { name: 'Pause the tour' })).toBeVisible();
+  });
 });
 
 test('without WebGL a still picture stands in and the search works', async ({ page }) => {

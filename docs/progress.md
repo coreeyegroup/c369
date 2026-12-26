@@ -3,6 +3,13 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.26.1 · The globe moves like the approved preview (DEC-37)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Tour keeps going on slow devices; sharp at rest; approved journey round the world; photographs slide in | implemented, verified locally (software rendering) | `e2e/earth.spec.ts` (moving tour), `apps/web/lib/globe.test.mjs` |
+| The owner's own computer and phone | open (owner) | |
+
 ## v0.26.0 · Earth home page and the logo (DEC-36)
 
 | Item | Status | Evidence |

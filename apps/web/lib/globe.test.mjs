@@ -28,7 +28,7 @@ test('every famous place has its photograph, a credit, a valid position and know
   for (const k of KINDS) assert.ok(FAMOUS_PLACES.some((p) => p.kinds?.includes(k)), k);
 });
 
-test('only a place with a trip on sale gets search words, and those places come first in the tour', () => {
+test('only a place with a trip on sale gets search words, and the tour begins at one of them', () => {
   const sales = [{ title: 'Kyoto in the quiet months', destination: 'Kyoto, Japan' }];
   const list = globePlaces(FAMOUS_PLACES, [{ name: 'Kyoto, Japan', point: [35, 135.8] }], sales, photo);
   assert.equal(list.length, FAMOUS_PLACES.length); // Kyoto is not added a second time
@@ -76,4 +76,16 @@ test('the words behind "See trips" find that trip in the tour search, whatever a
     assert.equal(place.find, name);
     assert.ok(matches({ version, departures: [] }, readFilter({ q: place.find })), name);
   }
+});
+
+test('the tour is the approved journey round the world; a sold place outside it joins after its nearest stop', () => {
+  const approved = FAMOUS_PLACES.filter((p) => p.tour).sort((a, b) => a.tour - b.tour).map((p) => p.key);
+  const tourOf = (list) => list.filter((p) => p.turn).sort((a, b) => a.turn - b.turn).map((p) => p.key);
+  assert.deepEqual(tourOf(globePlaces(FAMOUS_PLACES, [], [], photo)), approved);
+  const places = [{ name: 'Coorg', point: [12.4, 75.7] }];
+  const got = tourOf(globePlaces(FAMOUS_PLACES, places, [{ title: 'Trip', destination: 'Coorg' }], photo));
+  assert.equal(got[0], 'sale:coorg');
+  assert.equal(got.at(-1), 'kerala-palms');
+  const k = approved.indexOf('kerala-palms') + 1;
+  assert.deepEqual(got.slice(1), [...approved.slice(k), ...approved.slice(0, k)]);
 });

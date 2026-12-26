@@ -4,6 +4,25 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.26.1] · 2026-12-26 · Agent: Claude
+- **The home page globe moves like the approved preview** (owner, 26 Dec: "we need glob movement as attached"; DEC-37).
+  - Cause found by running both pages on the same slow (software-rendered) computer: 0.26.0 lowered the Earth's sharpness
+    after about 8 seconds and then stopped the movement for good after 12, while the preview kept moving.
+  - The globe no longer stops. On a slow device the Earth is drawn plainer only while it turns, and sharp again when it
+    arrives; at rest it is drawn once. It stands still only where even the plainest picture takes half a second.
+  - The tour is again the approved journey round the world. It begins at a place on sale; a place on sale by its own name joins
+    after its nearest stop. In 0.26.0 all places on sale came first, so the globe made only short hops.
+  - Photographs slide in from the side where the next place lies. The next region's sharp map loads before the globe
+    arrives. The sharpest map of Asia is used on computers with 4 GB of memory too (before: 8 GB).
+  - Kerala Backwaters now offers "See trips" when a Kerala tour is on sale.
+- No migration, no change to money, bookings or permissions.
+- Verified: typecheck, build and web tests; browser tests on desktop and phone sizes, with a new one that watches the tour go on;
+  the same slow computer went from a stopped globe to a moving one (about 20 to 60 frames a second, preview 3); pin
+  size and tip position equal to the preview's at 1440, 1920 and 390 wide.
+- Not verified: the owner's own computer and phone, Safari, a real graphics card. The live site could not be opened from here.
+  "Effects: how they move" set to "still" in the Website settings, or "reduce motion" on the device, still stops the globe on purpose.
+- Next: the owner checks the movement on their own devices; spelling of the name; full-size photographs.
+
 ## [0.26.0] · 2026-12-26 · Agent: Claude
 - **New home page design "Earth" with the LinkUp369 logo** (owner, 25 Dec: "add this logo"; approved the globe and the
   whole page on 26 Dec: "Yes, build it"; DEC-36). The content and page order stay those of the quiet-trust page.

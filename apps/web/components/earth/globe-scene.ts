@@ -30,7 +30,7 @@ import { PIN, PLANE_CENTRE, TIP } from '../../lib/logo-pin';
 type Vec = [number, number, number];
 type Rect = [left: number, top: number, right: number, bottom: number];
 /** A place with its state on screen: `open` 0 = tiny pin, 1 = big pin; `show` fades crowded or hidden pins. */
-type Spot = GlobePlace & { i: number; v: Vec; open: number; openSpeed: number; show: number; grow: number; x: number; y: number; z: number };
+type Spot = GlobePlace & { i: number; v: Vec; open: number; openSpeed: number; show: number; grow: number; side: number; x: number; y: number; z: number };
 type Flight = { from: Vec; to: Vec; degrees: number; t: number; seconds: number };
 type Trail = { from: Vec; to: Vec; degrees: number; drawn: number; alpha: number };
 
@@ -60,6 +60,7 @@ export type GlobeHandle = {
 };
 
 const RAD = Math.PI / 180;
+const SOFT = [1, 0.66, 0.45, 0.3]; // sharpness of the Earth while it moves, on ever slower devices
 const HOLD = 3.6; // seconds a place stays open during the tour
 const RESUME = 12; // seconds after the last touch before the tour goes on
 const SOUTH = -56;
@@ -113,15 +114,15 @@ const FACE = '"Inter Variable", system-ui, sans-serif';
 
 /** Starts the globe. Throws when the browser cannot draw it; the caller then shows the still picture. */
 export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolean, events: GlobeEvents): GlobeHandle {
-  let still = calm; // may also be set later, on a device too slow to move the globe smoothly
+  let still = calm; // also set later where even the plainest moving picture takes half a second
   const { stage, earth, overlay, card, ring, finder } = parts;
   const context = overlay.getContext('2d');
   if (!context || !places.length) throw new Error('The globe cannot be drawn here.');
   const c2 = context;
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-  const roomy = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 8;
+  const roomy = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 4;
 
-  const spots: Spot[] = places.map((p, i) => ({ ...p, i, v: toVec(p.lon, p.lat), open: 0, openSpeed: 0, show: 0, grow: 0, x: 0, y: 0, z: 0 }));
+  const spots: Spot[] = places.map((p, i) => ({ ...p, i, v: toVec(p.lon, p.lat), open: 0, openSpeed: 0, show: 0, grow: 0, side: 1, x: 0, y: 0, z: 0 }));
   const known = [...spots].sort((a, b) => (a.turn || 9999) - (b.turn || 9999)); // better known first, where places crowd
   const tour = known.filter((p) => p.turn);
   const ground = GROUND_NAMES.map(([k, text, lon, lat]) => ({ k, text, v: toVec(lon, lat) }));
@@ -185,7 +186,9 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
   let H = 1;
   let phone = false;
   let ratio = 1;
-  let slow = 0; // 0 = full sharpness, 1 = drawn at plain sharpness because frames came late
+  let level = 0; // how far the moving Earth is simplified on a slow device (see SOFT); at rest it is always sharp
+  let soft = 1; // share of full sharpness the Earth is drawn at now
+  let resting = ''; // the resting picture already drawn, so a slow device draws it once
   let baseRadius = 1;
   let radius = 1;
   let cx = 0; // centre of the globe
@@ -198,7 +201,8 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
     phone = window.innerWidth < 820;
     W = Math.max(1, stage.clientWidth);
     H = Math.max(1, stage.clientHeight);
-    ratio = Math.min(window.devicePixelRatio || 1, slow ? 1 : 2);
+    ratio = Math.min(window.devicePixelRatio || 1, 2);
+    resting = '';
     const box = stage.getBoundingClientRect();
     if (phone) {
       baseRadius = Math.min(W * 0.8, 350);
@@ -211,7 +215,7 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
       pinSize = Math.max(200, Math.min((tipY - 88) * 1.004, W * 0.42));
       baseRadius = Math.max(150, Math.min(W * 0.44, (tipY - 92) / 0.9));
     }
-    renderer.setPixelRatio(ratio);
+    renderer.setPixelRatio(ratio * soft);
     renderer.setSize(W, H, false);
     camera.right = W;
     camera.bottom = -H;
@@ -324,11 +328,15 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
     c.clip(shape.shape);
     c.fillStyle = '#16325c';
     c.fillRect(0, 0, 1050, 1050);
-    const zoom = 1.04 + 0.1 * (1 - clamp(size / pinSize, 0, 1));
+    // While the pin grows, the photograph slides in from the side where the place lies.
+    const closed = 1 - clamp(size / pinSize, 0, 1);
+    const slide = big * closed;
+    const zoom = 1.04 + 0.1 * closed + 0.7 * slide;
+    const middle = 485 + p.side * slide * 0.35 * 890;
     if (sheetReady && p.thumb >= 0) {
       const w = 890 * zoom;
       const h = 1050 * zoom;
-      c.drawImage(sheet, (p.thumb % SHEET_COLUMNS) * 96, Math.floor(p.thumb / SHEET_COLUMNS) * 112, 96, 112, 485 - w / 2, 525 - h / 2, w, h);
+      c.drawImage(sheet, (p.thumb % SHEET_COLUMNS) * 96, Math.floor(p.thumb / SHEET_COLUMNS) * 112, 96, 112, middle - w / 2, 525 - h / 2, w, h);
     }
     const pic = size > 46 || p.thumb < 0 ? picture(p) : null;
     if (pic?.ready) {
@@ -337,7 +345,7 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
       const h = pic.image.height * f;
       pic.alpha = Math.min(1, pic.alpha + 0.09);
       c.globalAlpha = size > 46 && p.thumb >= 0 ? pic.alpha : 1;
-      c.drawImage(pic.image, 485 - w / 2, 525 - h / 2, w, h);
+      c.drawImage(pic.image, middle - w / 2, 525 - h / 2, w, h);
       c.globalAlpha = 1;
     }
     if (big > 0)
@@ -547,6 +555,8 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
   function go(to: Spot, asTour: boolean) {
     const from = toVec(lon, lat);
     const d = angle(from, to.v);
+    const east = wrapLon(to.lon - lon) >= 0 ? 1 : -1;
+    for (const p of spots) p.side = p === to ? east : -east;
     goal = to;
     setPlaying(asTour);
     idle = 0;
@@ -563,7 +573,9 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
     flight = { from, to: to.v, degrees: d, t: 0, seconds: d < 0.05 ? 0.05 : clamp(1.25 + d / 34, 1.4, asTour ? 4.6 : 3.4) };
     trail = d > 1.5 ? { from, to: to.v, degrees: d, drawn: 0, alpha: 1 } : null;
     hold = HOLD;
-    picture(neighbour(1));
+    const next = neighbour(1);
+    picture(next);
+    wantMaps(next.lon, next.lat); // its sharp map is there before the globe arrives
     wake();
   }
 
@@ -579,6 +591,7 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
       const share = second ? first[1] / (first[1] + second[1] + 1e-6) : 0;
       const wish = (1 - smooth(0.2, 0.47, share)) * (1 - smooth(9, 16, first[1])) * (1 - smooth(14, 40, speed));
       want.set(first[0], wish);
+      if (first[0].open < 0.02 && spinX) first[0].side = Math.sign(spinX);
       zoom = 1 - smooth(8, 45, speed);
       if (wish > 0.1) {
         goal = first[0];
@@ -650,6 +663,8 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
         }
       }
     near = still ? 1 : near + (zoom - near) * (1 - Math.exp(-dt * (zoom > near ? 2.1 : 3)));
+    const moving = dragging || !!flight || !!spinX || !!spinY || Math.abs(zoom - near) > 0.012;
+    if (level && !moving) near = zoom;
     lon = wrapLon(lon);
     lat = clamp(lat, SOUTH, NORTH);
     lean += (clamp((flight && !dragging ? 0 : spinX) / 60, -1, 1) * (still ? 0 : 5) - lean) * Math.min(1, dt * 7);
@@ -660,6 +675,20 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
       events.onOpen(now ? places[now.i] : null);
     }
     drawOverlay(dt);
+    drawEarth(moving);
+  }
+
+  /** On a slow device the Earth is drawn plainer while it moves and sharp when it arrives, then left as it is. */
+  function drawEarth(moving: boolean) {
+    const on = uniforms.on.value;
+    const view = moving || !level ? '' : [lon, lat, near, on.x, on.y, on.z].join();
+    if (view && view === resting) return;
+    resting = view;
+    const share = moving ? SOFT[level] : 1;
+    if (share !== soft) {
+      soft = share;
+      renderer.setPixelRatio(ratio * soft);
+    }
     renderer.render(scene, camera);
   }
 
@@ -811,28 +840,23 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
   let onScreen = true;
   let running = false;
   let before = 0;
-  let frames = 0;
-  let late = 0;
-  /** A device that cannot keep up first gets a plainer picture, then a globe that stands still between places. */
+  const lately: number[] = [];
+  /** The globe always keeps moving, as approved; a device that cannot keep up gets a plainer Earth while it turns. */
   function keepUp(ms: number) {
-    if (still || ms > 1000) return; // a pause, not a slow frame
-    frames++;
-    late += ms;
-    if (frames < 24) return;
-    const average = late / frames;
-    frames = late = 0;
-    if (average < 85) return;
-    if (!slow && ratio > 1) {
-      slow = 1;
-      layout();
-      return;
+    if (still || ms > 2000 || resting) return; // a pause, or a frame that drew no Earth
+    lately.push(ms);
+    if (lately.length < 9) return;
+    const usual = lately.sort((a, b) => a - b)[4]; // the middle one, so loading a map does not count as slow
+    lately.length = 0;
+    if (usual > 45 && level < SOFT.length - 1) level++;
+    else if (usual > 500) {
+      still = true;
+      flight = trail = null;
+      spinX = spinY = 0;
+      setPlaying(false);
+      events.onStill();
+      go(goal, false);
     }
-    still = true;
-    flight = trail = null;
-    spinX = spinY = 0;
-    setPlaying(false);
-    events.onStill();
-    go(goal, false);
   }
   function frame(now: number) {
     if (gone || !onScreen || document.hidden) {
@@ -841,7 +865,7 @@ export function startGlobe(parts: GlobeParts, places: GlobePlace[], calm: boolea
     }
     const ms = now - before;
     before = now;
-    step(Math.min(0.05, ms / 1000));
+    step(Math.min(0.12, ms / 1000));
     keepUp(ms);
     // Standing still needs no further frames once the photograph has faded in.
     if (still && !dragging && !hover && (pictures[goal.i]?.alpha ?? 0) >= 1) {

@@ -1,8 +1,8 @@
 /**
  * Which places stand on the home page globe (0.26.0, DEC-36): the famous places, joined with the tours on sale. A famous
  * place with a tour nearby or of its name gets the words that find that tour; a destination on sale that is not in the
- * famous list is added with its own photograph, so every place we sell with a known position is on the globe. Places with
- * tours on sale come first in the automatic tour.
+ * famous list is added with its own photograph, so every place we sell with a known position is on the globe. The
+ * automatic tour is the approved journey round the world, beginning at a place on sale.
  * Must never: say a trip is on sale where there is none, or place a destination without a known position or photograph.
  * Consumers: components/earth/EarthHome (server), components/earth/globe-scene (browser, types and movement helpers).
  */
@@ -60,8 +60,19 @@ export function globePlaces(famous: FamousPlace[], places: Pick<Place, 'name' | 
     const [name, ...rest] = p.name.split(',').map((x) => x.trim());
     list.push({ key: `sale:${fold(name).replace(/ /g, '-')}`, name, area: rest.join(', '), lat: p.point[0], lon: p.point[1], kinds: [], photo, thumb: -1, find: name, turn: 0 });
   }
-  const order = [...list].filter((p) => p.find || p.turn).sort((a, b) => Number(!!b.find) - Number(!!a.find) || (a.turn || 999) - (b.turn || 999));
-  order.forEach((p, i) => {
+  // The approved journey round the world stays as it is. It begins at a place with a trip on sale, and a place
+  // on sale by its own name, with no such stop beside it, adds one right after the nearest.
+  const order = list.filter((p) => p.turn).sort((a, b) => a.turn - b.turn);
+  for (const p of list) {
+    if (p.turn || p.find !== p.name || order.some((q) => q.find && degrees(q, p) < 1.4)) continue;
+    let near = 0;
+    order.forEach((q, i) => {
+      if (degrees(q, p) < degrees(order[near], p)) near = i;
+    });
+    order.splice(near + 1, 0, p);
+  }
+  const start = Math.max(0, order.findIndex((p) => p.find));
+  [...order.slice(start), ...order.slice(0, start)].forEach((p, i) => {
     p.turn = i + 1;
   });
   return list;
