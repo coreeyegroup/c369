@@ -24,7 +24,7 @@ export const FAMOUS_PLACES: FamousPlace[] = [
   { key: "nepal-pokhara", name: "Pokhara", area: "Nepal", lon: 83.945, lat: 28.21, kinds: ["mountains"], tour: 26 },
   { key: "darjeeling-hills", name: "Darjeeling", area: "West Bengal, India", lon: 88.263, lat: 27.036, kinds: ["mountains"] },
   { key: "goa-beach", name: "Goa", area: "Anjuna, India", lon: 73.74, lat: 15.573, kinds: ["beach"], tour: 33 },
-  { key: "kerala-palms", name: "Kerala Backwaters", area: "India", lon: 76.338, lat: 9.498, kinds: ["beach"], tour: 5 },
+  { key: "kerala-palms", name: "Kerala Backwaters", area: "Kerala, India", lon: 76.338, lat: 9.498, kinds: ["beach"], tour: 5 },
   { key: "maldives-atoll", name: "Maldives", area: "Indian Ocean", lon: 73.5, lat: 4.2, kinds: ["beach"], tour: 6 },
   { key: "srilanka-galle", name: "Galle", area: "Sri Lanka", lon: 80.219, lat: 6.025, kinds: ["beach", "heritage"], tour: 32 },
   { key: "andaman-coast", name: "Andaman Islands", area: "India", lon: 92.75, lat: 11.7, kinds: ["beach"], tour: 31 },
