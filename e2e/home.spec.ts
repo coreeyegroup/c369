@@ -66,7 +66,11 @@ test('the configured homepage and reduced-motion mode keep content readable', as
   const page = await ctx.newPage();
   await page.goto('/');
   // 0.19.0 (DEC-29): the banner is the globe of places by default (Website setting hero_style); photographs otherwise.
-  if (await page.locator('.th-hero').count()) {
+  if (await page.locator('.e-hero').count()) {
+    // 0.26.0 (DEC-36): the Earth banner (its own tests: earth.spec.ts) keeps its words and search readable.
+    await expect(page.locator('.e-hero').getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();
+  } else if (await page.locator('.th-hero').count()) {
     // 0.22.0 (DEC-32): the Quiet Trust banner is one still photograph beside the trip finder.
     await expect(page.locator('.th-hero img').first()).toBeVisible();
     await expect(page.getByRole('search', { name: 'Search tours' })).toBeVisible();

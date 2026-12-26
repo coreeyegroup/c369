@@ -10,12 +10,14 @@
  * sign-in page itself offers Member and staff sign-in).
  * 0.22.0 (DEC-32): a "Work with us" column: Member Program and Member area (while member_program_page is on) and
  * "Become a travel partner" (while travel_partners_page is on).
+ * 0.26.0 (DEC-36): the LinkUp369 logo stands in the footer; a renamed site keeps the emblem and word mark.
  * Must never: link to the Member Program from customer pages beyond the footer (owner, 14 Dec 2026: "Partner with
  * us" in the menu and footer only, once those pages exist), or show staff links beyond "Staff sign-in".
  */
 import Link from 'next/link';
 import type { SiteSettings } from '@c369/contracts';
 import { BrandName } from './BrandName';
+import { hasLogo } from './Logo';
 import { Emblem } from './Emblem';
 import { ModeToggle } from './ModeToggle';
 import { real } from '../lib/site';
@@ -58,8 +60,15 @@ export function SiteFooter({ site, signedIn }: { site: SiteSettings; signedIn: b
     <footer className="site">
       <div className="footer-cols">
         <div className="footer-brand">
-          {site.fx_motif && <Emblem size={64} className="footer-emblem" turning />}
-          <BrandName name={site.brand_name} />
+          {hasLogo(site.brand_name) ? (
+            // eslint-disable-next-line @next/next/no-img-element -- small packaged vector file
+            <img src="/brand/logo-stacked-dark.svg" alt={site.brand_name} className="footer-logo" width={176} height={170} loading="lazy" />
+          ) : (
+            <>
+              {site.fx_motif && <Emblem size={64} className="footer-emblem" turning />}
+              <BrandName name={site.brand_name} />
+            </>
+          )}
           {site.tagline && <p>{site.tagline}</p>}
           <ul className="reach">
             {site.contact_phone && (

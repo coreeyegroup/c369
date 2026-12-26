@@ -4,6 +4,33 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.26.0] · 2026-12-26 · Agent: Claude
+- **New home page design "Earth" with the LinkUp369 logo** (owner, 25 Dec: "add this logo"; approved the globe and the
+  whole page on 26 Dec: "Yes, build it"; DEC-36). The content and page order stay those of the quiet-trust page.
+  - First screen: a realistic Earth that can be turned by hand, with 96 famous places as small logo pins. One opens into
+    the large logo pin with its photograph, closes, and the logo's plane flies to the next. Buttons show only Beach,
+    Mountains, Heritage or Wildlife places. "See trips" fills the search where a tour is on sale; elsewhere the button
+    leads to planning a trip. Destinations on sale that are not famous join the globe with their library photograph.
+  - Below: the logo pin as photo frame, a departures board, the plane along the four steps of a custom trip, a map with the
+    places on sale and their prices. Light and dark. Navy, ivory and gold on every page through tokens (`app/earth.css`).
+  - `home_layout` gains `earth`, the new default. `trust` and `classic` are unchanged and one setting away. A site whose
+    owner saved a layout keeps it until it is changed under Website.
+  - The logo is in the header, footer, browser tab, phone home-screen icon and shared-link picture. A site renamed in the
+    settings gets its word mark in the header and footer instead.
+  - `lib/home.ts` prepares the facts once for both the Earth and quiet-trust pages. Photo credits list the globe's photographs.
+  - Fixes on the way: misplaced text on the photo credits page; the staff Website page wider than a phone.
+- New dependency: `three` (MIT), loaded in the browser only on the Earth home page. New pictures: about 21 MB in the
+  repository; a visitor downloads only what the screen needs (sharp maps wait for the region, and are skipped with data saver).
+- No migration, no change to money, bookings or permissions.
+- Verified: typecheck and build; 21 script, 16 web and 145 API tests; browser tests on desktop and phone sizes, with new ones in
+  `e2e/earth.spec.ts` and `apps/web/lib/globe.test.mjs`; the moving globe on computer and phone sizes (a tour never opens
+  two places at once, every pressed pin opened its own place, a pushed globe settles exactly on a place); no sideways
+  scrolling at 390, 834, 1440 and 1920 wide; the `trust` and `classic` layouts still show as before, with the new logo.
+- Not verified: a real phone or graphics card, Safari, a screen reader; the look with the owner's real tours and photographs.
+  The globe's drawing was checked with software rendering. A device too slow for it gets a plainer, then a still globe.
+- Next: owner looks at it, merges and deploys; confirms the spelling (the artwork reads "Linkup369", the site "LinkUp369");
+  full-size originals of the photographs before launch.
+
 ## [0.25.0] · 2026-12-25 · Agent: Claude
 - **The business is now LinkUp369, at linkup369.com** (owner, 25 Dec: "we finalised the company name and domain,
   linkup369.com, we need to modify the names according to this"; DEC-35).

@@ -1,5 +1,5 @@
 /**
- * Quiet-trust home page (0.22.0, DEC-32), shown while the Website setting home_layout is "trust" (the default). The
+ * Quiet-trust home page (0.22.0, DEC-32), shown while the Website setting home_layout is "trust" (the default until 0.26.0). The
  * owner chose this direction on 16 Dec 2026 and approved the reworked preview on 17 Dec 2026. It is built around the
  * three ways to travel (group trips on fixed dates, custom trips for families, couples and friends, and privilege
  * journeys), in India and abroad, with the travel partners who run each trip named, and written undertakings.
@@ -10,74 +10,22 @@
  * Consumers: app/page.tsx.
  */
 import Link from 'next/link';
-import { photoForPlace, photoForStyle, photosFor, isStandIn, type SitePhoto, type SiteSettings, type TourPublic, type ReviewSummary } from '@c369/contracts';
+import { photoForPlace, photoForStyle, photosFor, isStandIn, type SitePhoto } from '@c369/contracts';
 import { Photo, TypeTile } from './Photo';
 import { TripFinder } from './TripFinder';
-import type { Place } from '../lib/places';
+import { homeContent, stock, type HomeProps } from '../lib/home';
 import { day, rupees } from '../lib/format';
 import { mediaUrl } from '@c369/contracts';
-import { real, slugOf, teamOf, tel, whatsapp } from '../lib/site';
-
-type Props = {
-  site: SiteSettings;
-  tours: TourPublic[];
-  places: Place[];
-  reviews: ReviewSummary | null;
-  months: { value: string; label: string }[];
-};
-
-const stock = (slug: string, alt: string): Pick<SitePhoto, 'src' | 'alt' | 'focal'> => ({ src: `stock:${slug}`, alt, focal: '50% 50%' });
+import { tel, whatsapp } from '../lib/site';
 
 function Pic({ photo, alt, name, sizes = '50vw' }: { photo: Pick<SitePhoto, 'src' | 'alt' | 'focal'> | null; alt?: string; name: string; sizes?: string }) {
   return <div className="pic">{photo ? <Photo photo={alt === undefined ? photo : { ...photo, alt }} sizes={sizes} /> : <TypeTile name={name} />}</div>;
 }
 
-/** The next open departure of a tour, or null. */
-function nextOpen(t: TourPublic) {
-  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-  return t.departures.filter((d) => d.availability === 'available' && d.startDate >= today && d.seatsLeft > 0).sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
-}
-
-export function TrustHome({ site, tours, places, reviews, months }: Props) {
-  const lib = site.site_photos;
+export function TrustHome({ site, tours, places, reviews, months }: HomeProps) {
+  const { lib, phone, wa, email, hours, team, host, privateHref, occasions, departing, groupFrom, india, abroad, trust, privPhoto, quotes } = homeContent({ site, tours, places, reviews });
   const heroPhoto = photosFor(lib, 'hero').find((h) => !isStandIn(h)) ?? stock('group-himalaya', 'A small group resting on a Himalayan ridge at sunrise');
   const heroCaption = 'caption' in heroPhoto && typeof heroPhoto.caption === 'string' ? heroPhoto.caption : '';
-  const phone = real(site.contact_phone);
-  const wa = real(site.contact_whatsapp);
-  const email = real(site.contact_email);
-  const hours = real(site.office_hours);
-  const team = teamOf(site.team);
-  const host = team[0];
-  const privateHref = site.private_enabled ? '/private' : null;
-  const styleHref = (name: string) => (site.holiday_styles.some((s) => s.toLowerCase() === name.toLowerCase()) ? `/travel-styles/${slugOf(name)}` : '/contact#plan');
-  const occasions = [
-    { name: 'Family holidays', text: 'Connecting rooms, short drives and an easy pace.', slug: 'bali-family', alt: 'A family walking on a beach at sunset' },
-    { name: 'Honeymoon', text: 'Quiet hotels, a few special evenings, nothing rushed.', slug: 'greece-oia', alt: 'Whitewashed houses above the sea in Oia' },
-    { name: 'Trips with friends', text: 'Beaches, treks and cities, planned so sharing the cost is easy.', slug: 'thailand-krabi', alt: 'Clear water below limestone cliffs in Krabi' },
-  ].map((o) => ({ ...o, href: styleHref(o.name), photo: photoForStyle(lib, o.name) ?? stock(o.slug, o.alt) }));
-
-  // Group departures: the tours with an open departure, soonest first.
-  // The Owner's featured tours (Website setting featured_tours) come first, in their order; featured_count 0 hides it.
-  const featuredRank = (code: string) => {
-    const i = site.featured_tours.indexOf(code);
-    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
-  };
-  const departing = tours
-    .map((t) => ({ t, d: nextOpen(t) }))
-    .filter((x): x is { t: TourPublic; d: NonNullable<ReturnType<typeof nextOpen>> } => !!x.d)
-    .sort((a, b) => featuredRank(a.t.code) - featuredRank(b.t.code) || a.d.startDate.localeCompare(b.d.startDate))
-    .slice(0, site.featured_count);
-  const groupFrom = tours.length ? Math.min(...tours.map((t) => t.fromPrice)) : 0;
-  const india = places.filter((p) => p.country === 'india').slice(0, 6);
-  const abroad = places.filter((p) => p.country !== 'india').slice(0, 6);
-  const trust = site.trust_points.slice(0, 4).map((l) => {
-    const [title, ...rest] = l.replace(/^[a-z-]+\s*\|\s*(?=.*\|)/i, '').split('|');
-    return { title: title.trim(), text: rest.join('|').trim() };
-  });
-  const privPhoto: Pick<SitePhoto, 'src' | 'alt' | 'focal'> = site.private_photo
-    ? { src: site.private_photo, alt: 'A private journey', focal: '50% 50%' }
-    : (photosFor(lib, 'private')[0] ?? stock('greece-caldera', 'A private terrace above the Santorini caldera'));
-  const quotes = site.reviews_enabled ? (reviews?.items ?? []).slice(0, 3) : [];
 
   return (
     <main className="th home-trust">
