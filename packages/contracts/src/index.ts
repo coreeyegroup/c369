@@ -1003,9 +1003,9 @@ export const BookingLookupSchema = z.object({ reference: z.string().trim().min(5
 export const FX_SPEEDS = ['still', 'calm', 'lively'] as const;
 /** The home banner (0.19.0, DEC-29): a living globe of your places' photographs, or full photographs that turn. */
 export const HERO_STYLES = ['globe', 'photo'] as const;
-/** Home page layout (0.22.0, DEC-32): "trust" is the quiet-trust page built around the three ways to travel; "classic" keeps the 0.18 to 0.21 photo, globe and Wide Open page. */
-export const HOME_LAYOUTS = ['trust', 'classic'] as const;
-export const HOME_LAYOUT_LABELS: Record<(typeof HOME_LAYOUTS)[number], string> = { trust: 'Quiet trust: group, custom and privilege trips', classic: 'Classic: photo, globe or Wide Open banner' };
+/** Home page layout. "earth" (0.26.0, DEC-36, the default) opens on a globe of famous places inside the logo pin, with the trust page's content; "trust" (0.22.0, DEC-32) is the quiet-trust page built around the three ways to travel; "classic" keeps the 0.18 to 0.21 photo, globe and Wide Open page. */
+export const HOME_LAYOUTS = ['earth', 'trust', 'classic'] as const;
+export const HOME_LAYOUT_LABELS: Record<(typeof HOME_LAYOUTS)[number], string> = { earth: 'Earth: a globe of famous places inside the logo, navy and gold', trust: 'Quiet trust: group, custom and privilege trips', classic: 'Classic: photo, globe or Wide Open banner' };
 export const HERO_STYLE_LABELS: Record<(typeof HERO_STYLES)[number], string> = { globe: 'The world, connected: a globe of your places, each in its photograph', photo: 'Full photographs that turn (the Photo library banner photos)' };
 export const FX_SPEED_LABELS: Record<(typeof FX_SPEEDS)[number], string> = { still: 'Still (drawn, not moving)', calm: 'Calm', lively: 'Lively' };
 
@@ -1448,7 +1448,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   shared_by_line: false,
   share_window_days: 30,
   partner_page: false,
-  home_layout: 'trust',
+  home_layout: 'earth',
   member_program_page: true,
   travel_partners_page: true,
   partners_contact: '',
@@ -1560,7 +1560,7 @@ export const SITE_SETTING_LABELS: Record<SiteSettingKey, string> = {
   shared_by_line: 'Shared links: show "Shared with you by <first name>" under the header after someone opens a Member\'s link (owner and counsel to approve)',
   share_window_days: 'Shared links: days a Member\'s link is remembered in the visitor\'s browser (the latest link opened counts)',
   partner_page: 'Show the "Partner with us" page and its menu and footer links (counsel to approve its words first)',
-  home_layout: 'Home page layout: quiet trust (group, custom and privilege trips) or the classic banner page',
+  home_layout: 'Home page layout: Earth (globe of famous places), quiet trust, or the classic banner page',
   member_program_page: 'Show the Member Program information page and its links in the top bar and footer',
   travel_partners_page: 'Show the travel partners page for travel companies and its footer link',
   partners_contact: 'Travel partners page: email or phone for travel companies (empty = the main contact)',

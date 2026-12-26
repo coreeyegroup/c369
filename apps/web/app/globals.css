@@ -1752,6 +1752,7 @@ dialog.viewer figcaption { padding: 12px 24px; color: rgba(255, 255, 255, 0.85);
 /* Photo credits page and the staff photo library. */
 .credit-list { list-style: none; padding: 0; display: grid; gap: 16px; }
 .credit-list li { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
+.credit-list .photo-pic { display: block; } /* its <source> took the first column and pushed the credit out of place */
 .credit-list img.photo { width: 120px; height: 80px; border-radius: 10px; }
 .credit-list p { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
 .pl-rows { list-style: none; padding: 0; display: grid; gap: 14px; }
@@ -1914,3 +1915,17 @@ html[data-theme='dark'] .pp-person.on .pp-head, html[data-theme='dark'] .pp-pers
   body.doc-open .doc-sheet { box-shadow: none; padding: 0; }
   body.doc-open .doc-tools { display: none; }
 }
+
+/* 0.26.0 (DEC-36): the LinkUp369 logo (components/Logo). Both inks are in the page; the one that reads on the current
+   background shows: ivory in dark mode and over a photograph, navy otherwise. */
+.brand-logo { display: block; line-height: 0; }
+.brand-logo .art { height: 44px; width: auto; max-width: none; }
+.art.on-dark, html[data-theme='dark'] .art.on-light, .site-header[data-over] .art.on-light { display: none; }
+.art.on-light, html[data-theme='dark'] .art.on-dark, .site-header[data-over] .art.on-dark { display: block; }
+html[data-theme='light'] .site-header[data-over]:has(details.menu[open]) .art.on-dark { display: none; }
+html[data-theme='light'] .site-header[data-over]:has(details.menu[open]) .art.on-light { display: block; }
+.footer-logo { width: 150px; height: auto; margin-bottom: 14px; }
+@media (max-width: 520px) { .brand-logo .art { height: 36px; } }
+/* A setting with long choices must not push the staff page wider than a phone. */
+.manager { min-width: 0; }
+.manager select { max-width: 100%; }

@@ -1,6 +1,6 @@
 /**
- * Home page. 0.22.0 (DEC-32): while the Website setting home_layout is "trust" (the default) the quiet-trust page
- * (components/TrustHome) shows instead; everything below is the classic layout, kept behind that setting.
+ * Home page. 0.26.0 (DEC-36): while the Website setting home_layout is "earth" (the default) the globe page
+ * (components/earth/EarthHome) shows; 0.22.0 (DEC-32): while it is "trust" the quiet-trust page (components/TrustHome) shows; everything below is the classic layout, kept behind that setting.
  * 0.18.0 (DEC-28) photographic redesign, phone first. The owner's verdict on 0.17.0 was "very very poor
  * visually"; the cause was drawn scenes where photographs belong and one repeated rhythm. Now, in the order of the
  * Website setting home_order (a section left out is hidden): a full-bleed banner of rotating photographs with one
@@ -34,6 +34,7 @@ import { PassedOn } from '../components/PassedOn';
 import './wide-open.css';
 import { Universe } from '../components/Universe';
 import { TrustHome } from '../components/TrustHome';
+import { EarthHome } from '../components/earth/EarthHome';
 import { publicTours, publishedReviews, siteSettings } from '../lib/session';
 import { coordsOf, fill, placesOf } from '../lib/places';
 import { nightsText, rupees } from '../lib/format';
@@ -93,6 +94,8 @@ function SearchFields({ places, idp }: { places: string[]; idp: string }) {
 export default async function Home() {
   const [site, tours, reviews] = await Promise.all([siteSettings(), publicTours(), publishedReviews(undefined, 3)]);
   const list = tours ?? [];
+  // 0.26.0 (DEC-36): the globe of famous places, then the quiet-trust content in navy, ivory and gold (the default).
+  if (site.home_layout === 'earth') return <EarthHome site={site} tours={list} places={placesOf(list, site)} reviews={reviews} months={months()} />;
   // 0.22.0 (DEC-32): the quiet-trust page, built around group, custom and privilege trips (Website setting home_layout).
   if (site.home_layout === 'trust') return <TrustHome site={site} tours={list} places={placesOf(list, site)} reviews={reviews} months={months()} />;
   const lib = site.site_photos;

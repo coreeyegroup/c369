@@ -18,6 +18,9 @@
  * 0.22.0 (DEC-32): while home_layout is "trust", data-look="trust" restyles the site (trust.css), the header names
  * group and custom trips, and a slim top bar holds the phone and hours, "Find your booking", "Member Program" (while
  * member_program_page is on) and "Member area" (owner approved the preview with this bar on 17 Dec 2026).
+ * 0.26.0 (DEC-36): while home_layout is "earth" the site keeps the quiet-trust structure (data-look="trust") and wears
+ * navy, ivory and gold (data-skin="earth", earth.css); the top bar's links stand in the header itself on wide screens and in
+ * the menu on small ones. The header shows the LinkUp369 logo (components/Logo).
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the page body;
  * outside the top bar they stay in the menu and footer. Earlier rule kept for the classic layout: no Member Program
  * links in the header beyond
@@ -25,15 +28,14 @@
  */
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import '@fontsource-variable/inter';
+import '@fontsource-variable/inter/opsz.css';
 import '@fontsource-variable/cormorant-garamond';
 import '@fontsource/libre-caslon-text/400.css';
 import '@fontsource/libre-caslon-text/400-italic.css';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import { Reveal } from '../components/Reveal';
-import { BrandName } from '../components/BrandName';
-import { Emblem } from '../components/Emblem';
+import { HeaderBrand } from '../components/Logo';
 import { ModeToggle } from '../components/ModeToggle';
 import { modeScript } from '../lib/mode';
 import { SiteFooter } from '../components/SiteFooter';
@@ -45,6 +47,7 @@ import { placesOf } from '../lib/places';
 import { publicUrl, real, slugOf, tel, whatsapp } from '../lib/site';
 import './globals.css';
 import './trust.css';
+import './earth.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await siteSettings();
@@ -55,19 +58,20 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     applicationName: site.brand_name,
     openGraph: { type: 'website', siteName: site.brand_name, title: site.brand_name, description, locale: 'en_IN' },
-    twitter: { card: 'summary', title: site.brand_name, description },
+    twitter: { card: 'summary_large_image', title: site.brand_name, description },
     // Not public until the owner switches search_indexing on at the launch (Website settings).
     robots: site.search_indexing ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
 
 export async function generateViewport(): Promise<Viewport> {
+  const [light, dark] = (await siteSettings()).home_layout === 'earth' ? ['#fdfaf3', '#0a162c'] : ['#fbfaf7', '#0b0e14'];
   return {
     width: 'device-width',
     initialScale: 1,
     themeColor: [
-      { media: '(prefers-color-scheme: light)', color: '#fbfaf7' },
-      { media: '(prefers-color-scheme: dark)', color: '#0b0e14' },
+      { media: '(prefers-color-scheme: light)', color: light },
+      { media: '(prefers-color-scheme: dark)', color: dark },
     ],
     colorScheme: 'light dark',
   };
@@ -92,7 +96,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [account, site, tours] = await Promise.all([currentAccount(), siteSettings(), publicTours()]);
   // 0.21.0 (DEC-31): who shared this visit, only while the switch is on (counsel to approve the line first).
   const sharedBy = site.shared_by_line ? await sharedByName() : '';
-  const trust = site.home_layout === 'trust';
+  const earth = site.home_layout === 'earth';
+  const trust = earth || site.home_layout === 'trust';
   // 0.22.0 (DEC-32): the quiet-trust site names the three ways to travel in the header.
   const base = trust ? TRUST_BROWSE : BROWSE;
   const browse = site.private_enabled ? [...base.slice(0, base.length - 1), { href: '/private', label: site.private_menu_label }, ...base.slice(base.length - 1)] : base;
@@ -113,8 +118,25 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     email: site.contact_email || undefined,
     openingHours: undefined,
   };
+  const memberLinks = (
+    <ul aria-label="Bookings and Members">
+      <li>
+        <Link href="/booking/lookup">Find your booking</Link>
+      </li>
+      {site.member_program_page && (
+        <li>
+          <Link href="/member-program">Member Program</Link>
+        </li>
+      )}
+      <li>
+        <Link href={account?.roles.includes('member') ? '/member' : '/member/sign-in'} className="strong">
+          Member area
+        </Link>
+      </li>
+    </ul>
+  );
   return (
-    <html lang="en-IN" data-theme={first} data-mode={site.color_mode} data-look={trust ? 'trust' : undefined} suppressHydrationWarning>
+    <html lang="en-IN" data-theme={first} data-mode={site.color_mode} data-look={trust ? 'trust' : undefined} data-skin={earth ? 'earth' : undefined} suppressHydrationWarning>
       <head>
         {/* Before paint: the visitor's saved mode, or the site's; "system" follows the device. */}
         <script dangerouslySetInnerHTML={{ __html: modeScript(site.color_mode) }} />
@@ -124,7 +146,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a className="skip" href="#content">
           Skip to content
         </a>
-        {trust && (
+        {trust && !earth && (
           <div className="topbar">
             <div className="wrap">
               {(phone || real(site.office_hours)) && (
@@ -137,29 +159,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {real(site.office_hours) && <span>{phone ? ' · ' : ''}{site.office_hours}</span>}
                 </p>
               )}
-              <ul aria-label="Bookings and Members">
-                <li>
-                  <Link href="/booking/lookup">Find your booking</Link>
-                </li>
-                {site.member_program_page && (
-                  <li>
-                    <Link href="/member-program">Member Program</Link>
-                  </li>
-                )}
-                <li>
-                  <Link href={account?.roles.includes('member') ? '/member' : '/member/sign-in'} className="strong">
-                    Member area
-                  </Link>
-                </li>
-              </ul>
+              {memberLinks}
             </div>
           </div>
         )}
         <header className="site-header">
           <nav aria-label="Main" className="mainbar wrap">
             <Link href="/" className="brand" aria-label={`${site.brand_name} home`}>
-              {site.fx_motif && <Emblem size={30} className="brand-emblem" />}
-              <BrandName name={site.brand_name} />
+              <HeaderBrand name={site.brand_name} motif={site.fx_motif} />
             </Link>
             <ul className="browse">
               {browse.map((l) =>
@@ -199,6 +206,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
             </ul>
             <span className="spacer" />
+            {earth && memberLinks}
             <Link href="/tours#finder" className="icon-link search-link" aria-label="Search journeys">
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <circle cx="11" cy="11" r="7" />
@@ -251,6 +259,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <li>
                     <Link href="/booking/lookup">Find your booking</Link>
                   </li>
+                  {earth && site.member_program_page && (
+                    <li>
+                      <Link href="/member-program">Member Program</Link>
+                    </li>
+                  )}
+                  {earth && (
+                    <li>
+                      <Link href={account?.roles.includes('member') ? '/member' : '/member/sign-in'}>Member area</Link>
+                    </li>
+                  )}
                   <li>
                     <Link href="/shortlist">Your shortlist</Link>
                   </li>

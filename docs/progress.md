@@ -3,6 +3,16 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.26.0 · Earth home page and the logo (DEC-36)
+
+| Item | Status | Evidence |
+|---|---|---|
+| `home_layout` `earth` (default): globe of 96 famous places in the logo pin, kinds of places, search hand-over, still fallback | implemented, verified locally (desktop and phone sizes, software rendering) | `e2e/earth.spec.ts`, `apps/web/lib/globe.test.mjs`, screenshots |
+| The quiet-trust content in the new design, light and dark; map of places on sale | implemented, verified locally | `e2e/home.spec.ts`, `e2e/private.spec.ts`, screenshots at 390, 834, 1440 and 1920 wide |
+| Logo in header, footer, icons and shared-link picture | implemented, verified locally | screenshots |
+| Real phones, Safari, screen reader; spelling Linkup369 or LinkUp369 | open (owner) | |
+| Full-size original photographs | not started (before launch) | |
+
 ## v0.25.0 · Renamed to LinkUp369 (DEC-35)
 
 | Item | Status | Evidence |
