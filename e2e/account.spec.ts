@@ -50,13 +50,13 @@ test('register, see account, sign out, sign in again', async ({ page }, info) =>
   await page.locator('input[name="password"]').fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole('link', { name: /^Customer/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/customer$/);
+  await expect(page.getByRole('heading', { name: 'Hello, E2E' })).toBeVisible();
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
   await expect(page.getByTestId('roles')).toHaveText('Customer');
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/account');
   await expect(page).toHaveURL(/\/sign-in\?next=(%2F|\/)account$/);
@@ -73,6 +73,30 @@ test('register, see account, sign out, sign in again', async ({ page }, info) =>
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('E2E Visitor');
 });
 
+test('change your own name, mobile and email, confirmed with the password', async ({ page }, info) => {
+  const stamp = Date.now();
+  const email = `e2e.details.${info.project.name}.${stamp}@example.test`;
+  const mobile = `9${info.project.name === 'mobile' ? 1 : 2}${String(stamp).slice(-8)}`;
+  await page.request.post('/api/auth/register', { data: { email, displayName: 'Old Name', password } });
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Change my details' }).click();
+  const form = page.getByRole('form', { name: 'Change my details' });
+  await form.getByLabel('Name').fill('New Name');
+  await form.getByLabel('Mobile number').fill(mobile);
+  await form.getByLabel('Your password').fill('not my password');
+  await form.getByRole('button', { name: 'Save my details' }).click();
+  await expect(form.getByRole('alert')).toContainText('Your password is not right');
+  await expect(form.getByLabel('Name')).toHaveValue('New Name'); // what was typed stays, except the password
+  await expect(form.getByLabel('Your password')).toHaveValue('');
+  await form.getByLabel('Your password').fill(password);
+  await form.getByRole('button', { name: 'Save my details' }).click();
+  await expect(page.getByText('Your details are saved.')).toBeVisible();
+  await expect(page.locator('.my-details')).toContainText(`+91${mobile}`);
+  await expect(page.locator('.my-details')).toContainText('New Name');
+  await page.request.post('/api/auth/logout');
+  expect((await page.request.post('/api/auth/login', { data: { login: mobile, password } })).status()).toBe(200);
+});
+
 test('a sign-in link cannot send you to another site afterwards', async ({ page }, info) => {
   const email = `e2e.redirect.${info.project.name}.${Date.now()}@example.test`;
   await page.request.post('/api/auth/register', { data: { email, displayName: 'Redirect Check', password } });
@@ -81,7 +105,7 @@ test('a sign-in link cannot send you to another site afterwards', async ({ page 
   await page.getByLabel(LOGIN).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/customer$/);
 });
 
 test('optional two-step sign-in: turn on with an authenticator app, then sign-in asks for the code', async ({ page }, info) => {
@@ -97,7 +121,7 @@ test('optional two-step sign-in: turn on with an authenticator app, then sign-in
   await page.getByRole('button', { name: 'I have saved them' }).click();
   await expect(page.getByText('On. Sign-in asks for a code')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await page.goto('/sign-in');
   await page.getByLabel(LOGIN).fill(email);
   await page.getByLabel('Password', { exact: true }).fill('123456');
@@ -107,5 +131,5 @@ test('optional two-step sign-in: turn on with an authenticator app, then sign-in
   await expect(page.getByRole('alert').filter({ hasText: /./ })).toContainText('The code is wrong');
   await page.getByLabel('Code from your authenticator app').fill(totp(secret, 1)); // next step: not used yet, within the window
   await page.getByRole('button', { name: 'Confirm code' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/customer$/);
 });

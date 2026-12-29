@@ -56,6 +56,33 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.ok(!c.cookie.includes(rows[0].token_hash.toString('base64url')));
   });
 
+  it('people change their own name, mobile and email with their password; the audit log masks them', async () => {
+    const c = client(base);
+    const reg = (await c.call('POST', '/api/auth/register', { email: 'details@example.com', displayName: 'Detials', password: PW })).body;
+    const other = client(base);
+    await other.call('POST', '/api/auth/register', { mobile: '98111 22334', displayName: 'Other', password: PW });
+    const put = (body: object) => c.call('POST', '/api/auth/details', { currentPassword: PW, ...body });
+    assert.equal((await client(base).call('POST', '/api/auth/details', { currentPassword: PW, displayName: 'X' })).status, 401);
+    assert.equal((await put({ currentPassword: 'wrong', displayName: 'X' })).status, 403);
+    assert.equal((await pool.query('SELECT failed_logins FROM app_user WHERE id = $1', [reg.id])).rows[0].failed_logins, 1);
+    const taken = await put({ mobile: '+91 98111 22334' });
+    assert.equal(taken.status, 409);
+    assert.match(taken.body.message, /mobile number/);
+    assert.equal((await put({ email: '' })).status, 400, 'one way to sign in must stay');
+    assert.equal((await put({ mobile: 'abc' })).status, 400);
+    assert.equal((await put({ displayName: '  ' })).status, 400);
+    const ok = await put({ displayName: 'Details', email: 'New.Details@Example.com', mobile: '98111 22335', username: 'sneaky', roles: ['admin'] });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.deepEqual([ok.body.displayName, ok.body.email, ok.body.mobile, ok.body.username, ok.body.roles], ['Details', 'new.details@example.com', '+919811122335', null, ['customer']]);
+    assert.equal((await put({ email: '' })).body.email, null);
+    assert.equal((await client(base).call('POST', '/api/auth/login', { login: '9811122335', password: PW })).status, 200);
+    assert.equal((await client(base).call('POST', '/api/auth/login', { login: 'details@example.com', password: PW })).status, 401);
+    const { rows } = await pool.query("SELECT details FROM audit_event WHERE entity_id = $1 AND action = 'account.details_changed' ORDER BY id", [reg.id]);
+    assert.equal(rows.length, 2);
+    assert.deepEqual(rows[0].details.changed.map((x: { field: string }) => x.field), ['display_name', 'email', 'mobile']);
+    assert.ok(!JSON.stringify(rows).includes('details@') && !JSON.stringify(rows).includes('98111'));
+  });
+
   it('rejects short passwords, bad emails and a duplicate email', async () => {
     const c = client(base);
     assert.equal((await c.call('POST', '/api/auth/register', { email: 'b@example.com', displayName: 'B', password: 'short' })).status, 400);
@@ -138,6 +165,22 @@ describe('identity and access (PostgreSQL)', { skip: skipNoDb }, () => {
     const roots = await db.pool.query(`SELECT user_id FROM user_role WHERE role_code = 'admin'`);
     assert.equal(roots.rowCount, 1);
     await assert.rejects(ids.revokeRole(null, roots.rows[0].user_id, 'admin', 'test', {}), /last active administrator/);
+  });
+
+  it('an administrator corrects details with a reason, but not their own or a Developer\'s', async () => {
+    const { account: self, c } = await admin('details-admin@example.com');
+    const target = await ids.createAccount({ email: 'fixme@example.com', displayName: 'Fix', password: PW }, ['customer'], null, {}, 'test');
+    const dev = await ids.createAccount({ email: 'details-dev@example.com', displayName: 'Dev', password: PW }, ['developer'], null, {}, 'test');
+    const url = (id: string) => `/api/admin/accounts/${id}/details`;
+    assert.equal((await c.call('POST', url(target.id), { displayName: 'No reason' })).status, 400);
+    const ok = await c.call('POST', url(target.id), { email: 'fixed@example.com', username: 'Fixed.One', reason: 'typed wrongly at the counter' });
+    assert.ok(ok.status < 300, JSON.stringify(ok.body));
+    assert.deepEqual([ok.body.displayName, ok.body.email, ok.body.username], ['Fix', 'fixed@example.com', 'fixed.one']);
+    assert.equal((await c.call('POST', url(self.id), { displayName: 'Me', reason: 'testing' })).status, 403);
+    assert.equal((await c.call('POST', url(dev.id), { displayName: 'Dev 2', reason: 'testing' })).status, 403);
+    const cust = client(base);
+    await cust.call('POST', '/api/auth/login', { login: 'fixed.one', password: PW });
+    assert.equal((await cust.call('POST', url(self.id), { displayName: 'Hack', reason: 'testing' })).status, 403);
   });
 
   it('disabling an account ends its sessions at once', async () => {

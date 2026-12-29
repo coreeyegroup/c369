@@ -1,6 +1,6 @@
 'use client';
 /**
- * Administration: create accounts, grant and revoke roles, disable and enable accounts.
+ * Administration: create accounts, grant and revoke roles, disable and enable accounts, correct someone's details.
  * Every change needs a reason (it goes into the audit log). The API refuses changes to your own account; the screen
  * hides those controls too, and hides Admin/Developer controls from office admins (only Developers may use them). A new account's one-time password is shown once, to hand over.
  * Must never: keep the one-time password after it is dismissed, or allow a change without a reason.
@@ -47,13 +47,14 @@ export function AccountsManager({
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [created, setCreated] = useState<{ login: string; password: string; what: string } | null>(null);
   const name = (code: string) => roles.find((r) => r.code === code)?.name ?? code;
 
-  async function act(method: string, url: string, body: Record<string, unknown> = {}) {
+  async function act(method: string, url: string, body: Record<string, unknown> = {}): Promise<boolean> {
     if (reason.trim().length < 3) {
       setError('Write a reason first (at least 3 characters). It is saved in the audit log.');
-      return;
+      return false;
     }
     setBusy(true);
     setError('');
@@ -64,6 +65,13 @@ export function AccountsManager({
       if (r.data?.oneTimePassword) setCreated({ login: loginLabel(r.data.account), password: r.data.oneTimePassword, what: 'Password reset for' });
       router.refresh();
     }
+    return r.ok;
+  }
+
+  async function saveDetails(e: FormEvent<HTMLFormElement>, id: string) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (await act('POST', `/api/admin/accounts/${id}/details`, Object.fromEntries(f))) setEditing(null);
   }
 
   async function create(e: FormEvent<HTMLFormElement>) {
@@ -219,6 +227,9 @@ export function AccountsManager({
                             >
                               {a.status === 'active' ? 'Disable' : 'Enable'}
                             </button>
+                            <button type="button" className="secondary small" disabled={busy} aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)}>
+                              Change details
+                            </button>
                             <button type="button" className="secondary small" disabled={busy} onClick={() => act('POST', `/api/admin/accounts/${a.id}/password-reset`)}>
                               Reset password
                             </button>
@@ -230,6 +241,30 @@ export function AccountsManager({
                           </>
                         )}
                       </div>
+                    )}
+                    {editing === a.id && !locked && canUpdate && (
+                      <form className="form" aria-label={`Details of ${loginLabel(a)}`} onSubmit={(e) => saveDetails(e, a.id)}>
+                        <label>
+                          Name
+                          <input name="displayName" required maxLength={120} defaultValue={a.displayName} />
+                        </label>
+                        <label>
+                          Email
+                          <input name="email" type="email" maxLength={254} defaultValue={a.email ?? ''} />
+                        </label>
+                        <label>
+                          Mobile number
+                          <input name="mobile" type="tel" maxLength={22} defaultValue={a.mobile ?? ''} />
+                        </label>
+                        <label>
+                          User ID
+                          <input name="username" maxLength={40} autoCapitalize="none" spellCheck={false} defaultValue={a.username ?? ''} />
+                          <small>Check who is asking first: these are what they sign in with. An empty box removes it; one must stay.</small>
+                        </label>
+                        <button type="submit" className="small" disabled={busy}>
+                          Save details
+                        </button>
+                      </form>
                     )}
                   </td>
                 )}

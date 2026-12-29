@@ -21,6 +21,7 @@
  * 0.26.0 (DEC-36): while home_layout is "earth" the site keeps the quiet-trust structure (data-look="trust") and wears
  * navy, ivory and gold (data-skin="earth", earth.css); the top bar's links stand in the header itself on wide screens and in
  * the menu on small ones. The header shows the LinkUp369 logo (components/Logo).
+ * 0.27.0 (DEC-38): signed in, one button with the person's first name opens their area, on phones from the menu too.
  * Must never: show staff links to customers beyond "Staff sign-in", or put Member Program links in the page body;
  * outside the top bar they stay in the menu and footer. Earlier rule kept for the classic layout: no Member Program
  * links in the header beyond
@@ -224,14 +225,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </span>
             )}
             {account ? (
-              <>
-                <Link href="/dashboard" className="quiet wide-only">
-                  Dashboards
-                </Link>
-                <Link href="/account" className="quiet wide-only">
-                  {account.displayName}
-                </Link>
-              </>
+              // 0.27.0 (DEC-38): one button with the first name; two did not fit and were cut off.
+              <Link href="/dashboard" className="quiet wide-only" aria-label={`${account.displayName}: your area`}>
+                {account.displayName.split(' ')[0].slice(0, 14)}
+              </Link>
             ) : (
               <Link href="/sign-in" className="quiet wide-only">
                 Sign in
@@ -281,7 +278,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     </li>
                   )}
                   <li className="menu-account">
-                    <Link href={account ? '/account' : '/sign-in'}>{account ? account.displayName : 'Sign in'}</Link>
+                    <Link href={account ? '/dashboard' : '/sign-in'}>{account ? `${account.displayName}: your area` : 'Sign in'}</Link>
                   </li>
                   {site.mode_toggle && (
                     <li className="menu-mode">

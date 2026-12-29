@@ -6,7 +6,7 @@
  * or do price arithmetic beyond comparing the API's own "from" price with the budget asked.
  * 0.16.0 (DEC-26): world region (India, Asia, Europe…) read from the destination's country.
  * 0.26.0: accents and punctuation do not matter (lib/search-text).
- * Consumers: app/tours/page.tsx; tested by tour-filter.test.mjs.
+ * Consumers: app/tours/page.tsx, components/earth/EarthHome; tested by tour-filter.test.mjs.
  */
 import { regionOf, WORLD_REGIONS, type TourPublic, type TourSort, type WorldRegion } from '@c369/contracts';
 import { fold } from './search-text.ts';
@@ -68,6 +68,9 @@ export function matches(t: TourPublic, f: TourFilter): boolean {
   }
   return true;
 }
+
+/** Tours the home page search finds as it opens (two travellers): "See trips" must never lead to an empty list. */
+export const bookable = (tours: TourPublic[]) => tours.filter((t) => matches(t, readFilter({ travellers: '2' })));
 
 const soonest = (t: TourPublic) => t.departures.find((d) => d.availability === 'available')?.startDate ?? '9999-12-31';
 

@@ -371,12 +371,14 @@ On each account row you can:
 | **Give role…** + **Give** | Adds a role |
 | **×** on a role chip | Removes that role |
 | **Disable** / **Enable** | Blocks or restores sign-in |
+| **Change details** | Corrects the name, email, mobile or user ID. Check who is asking first: these are what they sign in with |
 | **Reset password** | Makes a new temporary password (shown once) and ends their sessions |
 | **Turn off two-step** | For a lost phone (shown only when two-step is on) |
 
 Use **Find** to search all accounts by part of an email, name or a role (for example `member`).
 
-Limits that are on purpose: nobody can change their own account; only a Developer can give or remove Admin,
+Limits that are on purpose: nobody can change their own account here (your own name, mobile
+and email are on your account page, with your password); only a Developer can give or remove Admin,
 Developer or Owner, or change those accounts; the last active Admin or Developer cannot be removed or disabled.
 
 ### 5.2 On the server (same results, useful when locked out)
@@ -618,7 +620,7 @@ then submit again; the second person publishes v2. Bookings already made keep th
 6. The status becomes **Waiting for confirmation from our tour desk**. The page address contains a private link
    (`?t=…`): keeping it lets a guest come back without an account. Guests can also use **Find your booking**
    (`/booking/lookup`) with the reference (for example `C369-100001`) and the checkout email. Signed-in customers see
-   it under **My bookings** on `/customer`.
+   it in their own area: **Home** while something is left to do, and **Trips** (`/customer/trips`).
 
 The customer can cancel while seats are held or waiting for confirmation. If the hold runs out, the seats are
 released automatically within a minute. If a departure is sold out, the form offers **Join the waitlist**.
@@ -932,11 +934,12 @@ same emails and booking link as if they had booked online.
 **Members.** Create them on **Accounts** in the staff menu (tick **Member**) or with
 `bash scripts/server-admin.sh create 9876543210 "Member Name" member`. Each Member gets a Member ID (M000001, M000002, …) shown in
 the account list and on their account page. They sign in at `/member/sign-in` with the Member ID, mobile or email.
-Today the Member dashboard shows "Member role active" and lists the panels that arrive in Phase 4 (agreement, approved
-offers, referral link, attributed bookings, earnings). No earnings or commissions are calculated yet.
+They land on **Home** (`/member`): what needs their attention, their next trip and their credited sales. The menu has **Trips**,
+**Payments** (with receipts, invoices and vouchers) and **Business**: Sales, Share (link and Member ID), Statements,
+Membership (agreement, leaving) and Questions. Sale values are not earnings: no commission is calculated or payable yet.
 
 **Customers.** Nobody needs an account to book. A customer may create one at `/register` (name, mobile and/or email,
-password). Their dashboard `/customer` shows their profile and **My bookings**. Self-registration always creates a
+password). Their area `/customer` has **Home**, **Trips**, **Payments** and **Profile**, and nothing about the Member Program. Self-registration always creates a
 Customer only; it never makes anyone a Member.
 
 ---
@@ -1039,8 +1042,8 @@ Pages:
 | Page | Who |
 |---|---|
 | `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>`, `/contact`, `/grievance`, `/grievance/track`, `/about`, `/how-it-works`, `/help`, `/terms`, `/booking-conditions`, `/cancellation-refund`, `/privacy`, `/direct-selling`, `/accessibility` | Everyone |
-| `/sign-in`, `/register`, `/customer` | Customers |
-| `/member/sign-in`, `/member` | Members |
+| `/sign-in`, `/register`, `/customer`, `/customer/trips`, `/customer/payments` | Customers and Members |
+| `/member/sign-in`, `/member`, `/member/sales`, `/member/share`, `/member/statements`, `/member/membership`, `/member/questions` | Members |
 | `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/pages`, `/admin/grievances`, `/admin/audit` | Owner, Developer and office staff |
 | `/developer/sign-in`, `/developer` | Developer |
 | `/dashboard`, `/account`, `/account/password` | Anyone signed in |

@@ -1,7 +1,7 @@
 // Run by `npm test` (node --test). Imports the TypeScript source through Node's type stripping.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isFiltered, matches, readFilter } from './tour-filter.ts';
+import { bookable, isFiltered, matches, readFilter } from './tour-filter.ts';
 
 const dep = (startDate, seatsLeft, availability = 'available') => ({ startDate, seatsLeft, availability });
 const tour = (over = {}) => ({
@@ -67,4 +67,9 @@ test('0.16.0 region: read from the address, matched from the destination country
   assert.equal(matches(bali, readFilter({ region: 'Europe' })), false);
   assert.equal(matches(kerala, readFilter({ region: 'India' })), true);
   assert.equal(isFiltered(readFilter({ region: 'India' })), true);
+});
+
+test('a tour with no open departure for two is not offered by "See trips"', () => {
+  const full = tour({ code: 'full', departures: [dep('2027-01-03', 0, 'sold_out'), dep('2027-02-03', 1), dep('2027-03-03', 9, 'closed')] });
+  assert.deepEqual(bookable([full, tour()]).map((t) => t.code), ['kerala-backwaters']);
 });

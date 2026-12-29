@@ -13,6 +13,7 @@ import { isStandIn, mediaUrl, photoForPlace, photoForStyle, photoSource } from '
 import { FAMOUS_PLACES } from '../../lib/famous-places';
 import { day, rupees } from '../../lib/format';
 import { globePlaces } from '../../lib/globe';
+import { bookable } from '../../lib/tour-filter';
 import { homeContent, stock, type HomeProps } from '../../lib/home';
 import { mapPins } from '../../lib/place-map';
 import { tel, whatsapp } from '../../lib/site';
@@ -53,10 +54,12 @@ const initials = (name: string) => name.split(' ').map((w) => w[0]).join('').sli
 
 export function EarthHome({ site, tours, places, reviews, months }: HomeProps) {
   const { lib, phone, wa, email, hours, team, privateHref, occasions, departing, groupFrom, india, abroad, trust, privPhoto, quotes } = homeContent({ site, tours, places, reviews });
+  // A sold-out trip stays in the lists below; the globe offers "See trips" only where the search finds a free place.
+  const open = bookable(tours);
   const onGlobe = globePlaces(
     FAMOUS_PLACES,
-    places,
-    tours.map((t) => ({ title: t.version.title, destination: t.version.destination })),
+    places.filter((p) => open.some((t) => t.version.destination.trim() === p.name)),
+    open.map((t) => ({ title: t.version.title, destination: t.version.destination })),
     (name) => {
       const p = places.find((x) => x.name === name)?.photo;
       if (!p) return null;

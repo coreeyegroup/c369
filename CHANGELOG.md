@@ -4,6 +4,39 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.27.0] · 2026-12-29 · Agent: Claude
+- **One signed-in area for Customers and Members** (owner, 29 Dec: "lets start build user/member dashboard"; DEC-38). It
+  replaces the long single Member page and the Customer page that still said "arrives with Phase 3" for payments and
+  documents that have worked since 0.23.0.
+  - **Home** (`/customer`, `/member`): "Needs your attention" (seats on hold, deposit or balance to pay, agreement to accept,
+    suspension, KYC while it is on, a new answer), the next trip with its photograph and the days to go, and for Members their
+    credited sales in states and their link. The list is worked out in `lib/my-space.ts` from facts the API returns.
+  - **Trips** (`/customer/trips`) and **Payments and documents** (`/customer/payments`: what is due, every receipt, invoice,
+    voucher and credit note to open or print, payments and refunds).
+  - **Business**, Members only: `/member/sales` (filter by state or month), `/member/share` (link, Member ID, trips on sale with
+    share buttons), `/member/statements`, `/member/membership`, `/member/questions`. Later-phase panels stay listed with
+    their phase under Statements.
+  - The menu stands at the side on wide screens and in two short rows on phones; tables become labelled blocks on phones
+    (before, the credited bookings could not be read there).
+  - Someone with only their own area goes straight to it after sign-in; people with staff or Freelancer access still choose.
+  - A Customer sees nothing about the Member Program in this area, because buying never asks anyone to join.
+- Fixes: the two signed-in header buttons were cut off (now one, with the first name; the phone menu opens the area too); the
+  globe on the home page no longer offers "See trips" where every trip is sold out (the search then found nothing);
+  the question and PAN forms keep no old text after sending; a signed-in person's booking page links back to their trips.
+- **The missing pieces** (owner, 29 Dec: "proceed to build missing"):
+  - **Change my details** on Profile: name, mobile and email, confirmed with the password (`POST /api/auth/details`). One way to
+    sign in must stay; an address or number used by another account is refused; a wrong password counts as a failed sign-in.
+  - **Change details** on each row of Accounts: the same plus the user ID, for staff who may already reset passwords
+    (`access.users.update`), with a reason (`POST /api/admin/accounts/:id/details`). Not their own account there, and only a
+    Developer changes an Admin, Developer or Owner account. Both record `account.details_changed`, addresses and numbers masked.
+  - **Statement download**: one CSV per month (`/member/statements/YYYY-MM`), customers by initials, sale values labelled as not earnings.
+- No migration; two new API routes; no change to money, attribution, eligibility or permissions.
+- Verified: see the pull request; typecheck, build, script, web and API tests, browser tests on desktop and phone sizes, with new
+  ones for the menu, every Member page, a Customer's held, paid and documented booking, and 404 for non-Members.
+- Not verified: a real phone, Safari, a screen reader, the live server's data.
+- Next: owner looks at it; then a confirmation code to a new mobile or email (needs real SMS and email
+  sending; until then a new address is as unconfirmed as one given at registration), and the Commission Control Center (Phase 5), which brings real earning amounts here.
+
 ## [0.26.1] · 2026-12-26 · Agent: Claude
 - **The home page globe moves like the approved preview** (owner, 26 Dec: "we need glob movement as attached"; DEC-37).
   - Cause found by running both pages on the same slow (software-rendered) computer: 0.26.0 lowered the Earth's sharpness

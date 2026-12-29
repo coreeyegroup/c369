@@ -163,8 +163,9 @@ export function KycForm() {
   const { busy, send, status } = useSend();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    void send('POST', '/api/me/kyc', { pan: f.get('pan'), nameOnPan: f.get('nameOnPan') }, 'Thank you. A member of our team checks it.', () => e.currentTarget?.reset());
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    void send('POST', '/api/me/kyc', { pan: f.get('pan'), nameOnPan: f.get('nameOnPan') }, 'Thank you. A member of our team checks it.', () => form.reset());
   }
   return (
     <form className="stack" onSubmit={submit} aria-label="PAN for KYC">
@@ -189,7 +190,8 @@ export function DisputeForm({ programme, sales, assignments }: { programme: Prog
   const [subject, setSubject] = useState<string>(subjects[0]);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const f = new FormData(form);
     const pick = String(f.get('item') ?? '');
     void send(
       'POST',
@@ -199,7 +201,7 @@ export function DisputeForm({ programme, sales, assignments }: { programme: Prog
         ...(pick && programme === 'member' ? { saleId: pick } : {}), ...(pick && programme === 'freelancer' ? { assignmentId: pick } : {}),
       },
       'Your question is recorded. Someone from our team answers it here.',
-      () => e.currentTarget?.reset(),
+      () => form.reset(),
     );
   }
   const items = programme === 'member' ? sales : assignments;
@@ -252,7 +254,7 @@ export function ResignForm({ programme }: { programme: Programme }) {
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" className="link" onClick={() => setOpen(true)}>
+      <button type="button" className="secondary small" onClick={() => setOpen(true)}>
         Leave the {programme === 'member' ? 'Member Program' : 'Freelancer programme'}
       </button>
     );
