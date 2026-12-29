@@ -136,6 +136,16 @@ export const MfaConfirmSchema = z.object({ code: z.string().trim().regex(/^\d{6}
 export const MfaRecoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 export const MfaDisableSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().min(6).max(20) });
 
+/**
+ * Changing the name and sign-in details of an account (0.27.0, DEC-38). A field left out stays as it is; an empty one is
+ * removed. The person confirms with their password; staff give a reason instead and can also change the user ID.
+ */
+const changeable = (schema: z.ZodType<string>) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), schema.nullable().optional());
+const ContactFields = z.object({ displayName: z.string().trim().min(1, 'Enter a name.').max(120).optional(), email: changeable(email), mobile: changeable(mobile) });
+export const ChangeOwnDetailsSchema = ContactFields.extend({ currentPassword: z.string().min(1, 'Enter your password.').max(200) });
+export const ChangeDetailsSchema = ContactFields.extend({ username: changeable(username), reason: z.string().trim().min(3).max(500) });
+export type AccountDetails = Partial<Pick<z.infer<typeof ChangeDetailsSchema>, 'displayName' | 'email' | 'mobile' | 'username'>>;
+
 export const AccountSchema = z.object({
   id: z.string().uuid(),
   email: z.string().nullable(),

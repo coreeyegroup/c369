@@ -14,7 +14,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { toDataURL } from 'qrcode';
-import { TOP_ROLES, classifyLogin, type AccessSettings, conflictsIn, loginLabel, type Account, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
+import { TOP_ROLES, classifyLogin, type AccessSettings, conflictsIn, loginLabel, type Account, type AccountDetails, type AccountSummary, type AuditEvent, type MfaSetup, type Role, type RoleCode } from '@c369/contracts';
 import { audit } from '../common/audit';
 import { CONFIG, Config } from '../config';
 import { DatabaseService } from '../db/database.service';
@@ -90,6 +90,13 @@ export interface RequestMeta {
   requestId?: string;
   ip?: string;
   userAgent?: string;
+}
+
+/** For the audit log: enough to recognise an address or number, not enough to use it. */
+function maskDetail(field: string, v: string | null): string | null {
+  if (!v) return null;
+  if (field === 'email') return `${v[0]}…${v.slice(v.lastIndexOf('@'))}`;
+  return field === 'mobile' ? `…${v.slice(-4)}` : v;
 }
 
 export const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
@@ -546,6 +553,60 @@ export class IdentityService {
       await audit(c, { actorType: 'user', actorId: p.id, action: 'account.password_changed', entityType: 'app_user', entityId: p.id, requestId: meta.requestId });
     });
     return (await this.account(p.id))!;
+  }
+
+  /* ---------- Name and sign-in details (0.27.0, DEC-38) ---------- */
+
+  /** Your own name, email and mobile. The password is asked again, and a wrong one counts as a failed sign-in. */
+  async changeOwnDetails(p: Principal, password: string, input: AccountDetails, meta: RequestMeta): Promise<Account> {
+    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [p.id]);
+    if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash))) {
+      await this.recordFailure(p.id, true, 'details_change', meta);
+      throw new ForbiddenException('Your password is not right.');
+    }
+    await this.db.tx(async (c) => {
+      const same = await c.query('SELECT 1 FROM app_user WHERE id = $1 AND password_hash = $2 FOR UPDATE', [p.id, rows[0].password_hash]);
+      if (!same.rowCount) throw new ConflictException('Your password was changed somewhere else just now. Sign in again.');
+      await IdentityService.applyDetails(c, p.id, input, p, meta);
+    });
+    return (await this.account(p.id))!;
+  }
+
+  /** An administrator corrects someone else's name, email, mobile or user ID, with a reason. */
+  async changeDetails(by: Principal, userId: string, input: AccountDetails, reason: string, meta: RequestMeta): Promise<Account> {
+    if (by.id === userId) throw new ForbiddenException('Change your own details on your account page.');
+    await this.db.tx(async (c) => {
+      await this.target(c, userId, by);
+      await IdentityService.applyDetails(c, userId, input, by, meta, reason);
+    });
+    return (await this.account(userId))!;
+  }
+
+  /** The row is locked by the caller. Audit keeps which details changed, with addresses and numbers masked. */
+  private static async applyDetails(c: PoolClient, userId: string, input: AccountDetails, by: Principal, meta: RequestMeta, reason?: string): Promise<void> {
+    const { rows } = await c.query('SELECT display_name, email, mobile, username FROM app_user WHERE id = $1', [userId]);
+    const old = rows[0] as { display_name: string; email: string | null; mobile: string | null; username: string | null };
+    const next = {
+      display_name: input.displayName ?? old.display_name,
+      email: input.email === undefined ? old.email : (input.email?.toLowerCase() ?? null),
+      mobile: input.mobile === undefined ? old.mobile : input.mobile,
+      username: input.username === undefined ? old.username : (input.username?.toLowerCase() ?? null),
+    };
+    const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== old[k]);
+    if (!changed.length) return;
+    if (!next.email && !next.mobile && !next.username) throw new BadRequestException('Keep at least one of email, mobile number or user ID, so the account can be signed in to.');
+    try {
+      await c.query('UPDATE app_user SET display_name = $2, email = $3, mobile = $4, username = $5, updated_at = now() WHERE id = $1', [userId, next.display_name, next.email, next.mobile, next.username]);
+    } catch (e) {
+      const { code, constraint = '' } = e as { code?: string; constraint?: string };
+      if (code !== '23505') throw e;
+      const what = constraint.includes('mobile') ? 'mobile number' : constraint.includes('username') ? 'user ID' : 'email';
+      throw new ConflictException(`Another account already uses this ${what}.`);
+    }
+    await audit(c, {
+      actorType: 'user', actorId: by.id, action: 'account.details_changed', entityType: 'app_user', entityId: userId, requestId: meta.requestId, reason,
+      details: { changed: changed.map((k) => ({ field: k, from: maskDetail(k, old[k]), to: maskDetail(k, next[k]) })) },
+    });
   }
 
   /* ---------- Two-step sign-in (optional per account, DEC-14) ---------- */

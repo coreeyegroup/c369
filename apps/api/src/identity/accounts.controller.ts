@@ -9,7 +9,7 @@
  */
 import { BadRequestException, Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { CreateAccountSchema, GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type AccountSummary, type AuditEvent, type CreatedAccount, type Role, type RoleCode } from '@c369/contracts';
+import { ChangeDetailsSchema, CreateAccountSchema, GrantRoleSchema, RoleCodeSchema, SetStatusSchema, type Account, type AccountSummary, type AuditEvent, type CreatedAccount, type Role, type RoleCode } from '@c369/contracts';
 import { parseBody } from '../common/validate';
 import { AuthedRequest, Can, CurrentUser, SignedIn } from './access.guard';
 import { meta } from './auth.controller';
@@ -72,6 +72,14 @@ export class AccountsController {
     const oneTimePassword = randomBytes(15).toString('base64url');
     await this.identity.resetPassword(id, oneTimePassword, reason, p, meta(req));
     return { account: (await this.identity.account(id))!, oneTimePassword };
+  }
+
+  /** Corrects someone's name, email, mobile number or user ID (0.27.0). */
+  @Post('admin/accounts/:id/details')
+  @Can('access.users.update')
+  changeDetails(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
+    const { reason, ...details } = parseBody(ChangeDetailsSchema, body);
+    return this.identity.changeDetails(p, id, details, reason, meta(req));
   }
 
   /** Turns two-step sign-in off for someone who lost their phone and recovery codes. */

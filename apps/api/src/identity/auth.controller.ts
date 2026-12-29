@@ -1,6 +1,6 @@
 /**
  * /api/auth: register (Customer only), sign in (Member ID, mobile, email or user ID; then the authenticator code when
- * two-step sign-in is on), sign out, who am I, change password, set up or turn off two-step sign-in.
+ * two-step sign-in is on), sign out, who am I, change password, change your own name, mobile and email, set up or turn off two-step sign-in.
  * The session cookie is HttpOnly, SameSite=Lax, Secure in production, and lives at most 7 days. Between the password
  * and the code a 5-minute challenge cookie (HttpOnly, path /api/auth) is used instead.
  * Must never: put a token in a response body, or tell whether an identifier is registered on a failed sign-in.
@@ -8,7 +8,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import {
-  ChangePasswordSchema, LoginCodeSchema, LoginSchema, MfaConfirmSchema, MfaDisableSchema, RegisterSchema,
+  ChangeOwnDetailsSchema, ChangePasswordSchema, LoginCodeSchema, LoginSchema, MfaConfirmSchema, MfaDisableSchema, RegisterSchema,
   type Account, type MfaSetup,
 } from '@c369/contracts';
 import { CONFIG, Config } from '../config';
@@ -96,6 +96,15 @@ export class AuthController {
   changePassword(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
     const input = parseBody(ChangePasswordSchema, body);
     return this.identity.changePassword(p, input.currentPassword, input.newPassword, meta(req));
+  }
+
+  /** Your own name, mobile and email, confirmed with your password. */
+  @Post('details')
+  @HttpCode(200)
+  @SignedIn()
+  changeDetails(@Body() body: unknown, @CurrentUser() p: Principal, @Req() req: AuthedRequest): Promise<Account> {
+    const { currentPassword, ...details } = parseBody(ChangeOwnDetailsSchema, body);
+    return this.identity.changeOwnDetails(p, currentPassword, details, meta(req));
   }
 
   @Post('mfa/setup')

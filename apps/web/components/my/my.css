@@ -1,0 +1,168 @@
+/*
+ * The signed-in area for Customers and Members (0.27.0, DEC-38). Uses the site tokens, so it follows light, dark and every
+ * home_layout. Wide: menu at the side. Phones: the menu is two short rows, tables become labelled blocks.
+ * Must never: hide a figure or an action on small screens. Consumers: components/my/*, /account.
+ */
+main.my { max-width: 1240px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 56px; align-items: start; padding: 40px 28px 88px; }
+main.my nav { display: block; max-width: none; margin: 0; padding: 0; border: 0; background: none; }
+.my-side { position: sticky; top: calc(var(--header-h, 84px) + 24px); }
+.my-who { margin: 0 0 20px; display: grid; gap: 2px; font-size: 14px; color: var(--muted); }
+.my-who strong { font-size: 17px; font-weight: 600; color: var(--fg); }
+.my-nav, .my-nav ul { list-style: none; margin: 0; padding: 0; }
+.my-nav a { display: flex; align-items: center; min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.my-nav a:hover { color: var(--fg); background: var(--surface-2); }
+.my-nav a[aria-current='page'] { color: var(--fg); font-weight: 600; background: var(--surface-2); }
+.my-nav .my-parent { color: var(--fg); }
+.my-group { margin: 14px 0; padding: 14px 0; border-block: 1px solid var(--line); }
+.my-foot { display: grid; gap: 12px; justify-items: start; margin-top: 20px; padding-left: 14px; font-size: 15px; }
+.my-page { min-width: 0; }
+.my-head { margin-bottom: 36px; }
+main.my h1 { margin: 0; font-size: clamp(30px, 3.4vw, 42px); line-height: 1.1; }
+.my-head p { margin: 10px 0 0; color: var(--muted); font-size: 16px; }
+main.my .banner { margin: 0 0 28px; }
+.my-block { margin-bottom: 48px; scroll-margin-top: calc(var(--header-h, 84px) + 16px); }
+.my-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+main.my .my-block h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+.my-block-head > a { font-size: 15px; white-space: nowrap; }
+.my-block p { margin: 0 0 12px; font-size: 16px; line-height: 1.55; max-width: 68ch; }
+.my-soft, .my-block p.my-soft { color: var(--muted); font-size: 15px; }
+main.my .my-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 24px; border-radius: 23px; background: var(--btn); color: var(--on-ink); font-weight: 600; font-size: 15px; text-decoration: none; }
+main.my .my-btn:hover { background: var(--btn-hover); }
+main.my button { border-radius: 20px; min-height: 40px; padding: 0 18px; font-weight: 600; font-size: 14.5px; }
+main.my .doc-sheet h1 { font-size: revert; }
+
+/* Status: always a word, the colour only repeats it */
+.my-tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
+.my-tag.ok { background: var(--tint-ok); color: var(--ok); }
+.my-tag.wait { background: var(--tint-gold, var(--tint-warn)); color: var(--gold-text, var(--warn-fg)); }
+
+/* Needs your attention */
+.my-todo { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.my-todo li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 20px; }
+.my-todo li + li { border-top: 1px solid var(--line); }
+.my-todo li.urgent { background: var(--tint-gold, var(--tint-warn)); }
+.my-todo div { display: grid; gap: 2px; min-width: 0; }
+.my-todo strong { font-size: 16px; font-weight: 600; }
+.my-todo span { font-size: 15px; color: var(--muted); }
+.my-todo li.urgent span { color: var(--fg); }
+.my-todo li > a { flex: none; display: inline-flex; align-items: center; min-height: 40px; font-weight: 600; font-size: 15px; }
+
+/* Trips */
+.my-pic { position: relative; overflow: hidden; display: block; background: var(--surface-2); }
+.my-pic img, .my-pic .type-tile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.my-next { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.my-next .my-pic { min-height: 280px; }
+.my-next-text { padding: 28px 30px; align-self: center; }
+main.my .my-next h3 { margin: 0 0 8px; font-size: 27px; line-height: 1.15; }
+.my-block p.my-away { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--gold-text, var(--accent)); }
+.my-next .my-btn { margin-top: 8px; }
+.my-trips { list-style: none; margin: 0; padding: 0; }
+.my-next + .my-trips { margin-top: 8px; }
+.my-trip a { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--fg); text-decoration: none; }
+.my-trip a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.my-trip .my-pic { height: 74px; border-radius: 10px; }
+.my-trip .type-tile * { font-size: 13px !important; }
+.my-trip .type-tile .tt-emblem { display: none; }
+.my-trip-text { display: grid; gap: 2px; min-width: 0; font-size: 15px; color: var(--muted); }
+.my-trip-text strong { font-size: 17px; font-weight: 600; color: var(--fg); }
+.my-empty { padding: 28px; border: 1px dashed var(--field-border, var(--line)); border-radius: 12px; }
+.my-block p.my-empty { max-width: none; color: var(--muted); }
+.my-empty p:last-child { margin: 0; }
+.my-empty .my-btn { margin-right: 16px; }
+
+/* Figures and filters */
+.my-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; border-block: 1px solid var(--line); }
+.my-figures > div { padding: 18px 20px 18px 0; }
+.my-figures > div + div { padding-left: 20px; border-left: 1px solid var(--line); }
+.my-figures dt { font-size: 15px; color: var(--muted); }
+.my-figures dd { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.my-figures dd.my-soft { font-size: 15px; font-weight: 400; }
+main.my nav.my-states { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 40px; align-items: stretch; }
+.my-states a { display: grid; align-content: start; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); text-decoration: none; }
+.my-states a:hover { border-color: var(--field-border, var(--muted)); }
+.my-states a[aria-current='page'] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.my-states span { font-size: 14px; color: var(--muted); }
+.my-states strong { font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.my-states small { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.my-filter { margin: 0 0 16px; }
+
+/* Tables */
+main.my table.my-table { width: 100%; border-collapse: collapse; border: 0; font-size: 15px; background: none; }
+main.my .my-table :is(th, td) { padding: 13px 16px 13px 0; border: 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; width: auto; overflow-wrap: break-word; }
+main.my .my-table th { font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; padding-top: 0; }
+main.my .my-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+main.my .my-table :is(th, td):last-child { padding-right: 0; }
+.my-table small { display: block; margin-top: 3px; font-size: 14px; color: var(--muted); }
+main.my table.my-details { width: 100%; max-width: 620px; margin-bottom: 14px; }
+
+/* Lists, terms, questions, sharing */
+.my-terms { margin: 0 0 16px; }
+.my-terms > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.my-terms dt { font-weight: 600; }
+.my-terms dd { margin: 0; }
+.my-rules { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; max-width: 68ch; line-height: 1.55; }
+.my-questions, .my-shares { list-style: none; margin: 0; padding: 0; }
+.my-questions li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.my-questions li > :last-child { margin-bottom: 0; }
+.my-questions blockquote { margin: 0; padding: 14px 18px; border-radius: 10px; background: var(--surface-2); }
+.my-questions blockquote p { margin: 4px 0 0; }
+.my-shares li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.my-shares li > div:first-child { display: grid; gap: 2px; flex: 1 1 260px; }
+.my-shares li > div:first-child span { font-size: 15px; color: var(--muted); }
+.my-shares .share-tools { display: flex; gap: 8px; }
+
+/* Forms */
+main.my form.stack { display: grid; gap: 16px; max-width: 560px; justify-items: start; }
+main.my form.stack label:not(.check) { display: grid; gap: 6px; width: 100%; font-size: 15px; font-weight: 500; }
+main.my form.stack :is(input:not([type='checkbox']), select, textarea) { width: 100%; font: 400 16px var(--text-face, inherit); padding: 10px 12px; min-height: 46px; border: 1px solid var(--field-border, var(--line)); border-radius: 8px; background: var(--surface); color: var(--fg); }
+main.my form.row-actions { display: grid; gap: 14px; justify-items: start; }
+main.my label.check { font-size: 15px; align-items: flex-start; }
+main.my label.check input { margin-top: 4px; }
+.back-link { margin: 0 0 12px; font-size: 15px; }
+
+@media (max-width: 1000px) {
+  main.my { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 18px 64px; }
+  .my-side { position: static; min-width: 0; }
+  .my-who, .my-foot { display: none; }
+  .my-nav { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .my-nav a { min-height: 46px; padding: 0 9px; font-size: 14px; border-radius: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .my-nav > li:first-child > a { padding-left: 0; }
+  .my-nav a:hover { background: none; }
+  .my-nav :is(a[aria-current='page'], .my-parent[data-on]) { background: none; color: var(--fg); font-weight: 600; border-color: var(--ink); }
+  .my-nav .my-parent { color: var(--muted); }
+  /* The business pages stand in a second row, only while one of them is open */
+  .my-group { display: contents; }
+  .my-group > ul { display: none; }
+  .my-group.on > ul { order: 9; flex: 0 0 100%; min-width: 0; max-width: 100%; display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); }
+  .my-group.on > ul { justify-content: space-between; }
+  .my-group.on > ul a { padding: 0 3px; }
+  .my-group.on > ul li:first-child a { padding-left: 0; }
+  main.my .banner { margin: 0 0 28px; }
+.my-block { margin-bottom: 40px; }
+}
+@media (max-width: 720px) {
+  .my-next { grid-template-columns: 1fr; }
+  .my-next .my-pic { min-height: 0; aspect-ratio: 16 / 9; }
+  .my-next-text { padding: 20px; }
+  .my-trip a { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 14px; align-items: start; }
+  .my-trip .my-pic { height: 76px; grid-row: 1 / 3; }
+  .my-trip .my-tag { grid-column: 2; justify-self: start; }
+  .my-todo li { flex-wrap: wrap; gap: 4px 16px; padding: 14px 16px; }
+  .my-figures dd { font-size: 26px; }
+  .my-figures > div, .my-figures > div + div { padding: 14px 8px 14px 0; }
+  .my-figures > div + div { padding-left: 12px; }
+  main.my nav.my-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .my-states a:first-child { grid-column: 1 / -1; }
+  .my-terms > div { grid-template-columns: 1fr; gap: 2px; }
+  main.my .my-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  main.my .my-table :is(table, tbody, tr, td) { display: block; }
+  main.my .my-table tr { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  main.my .my-table td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 12px; padding: 4px 0; border: 0; justify-items: start; }
+  main.my .my-table td::before { content: attr(data-label); grid-row: 1 / span 3; font-size: 14px; color: var(--muted); }
+  main.my .my-table td > * { grid-column: 2; }
+  main.my .my-table .num { text-align: left; }
+}
+
+/* Your own details */
+.my-form { max-width: 520px; }
+main.my .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }

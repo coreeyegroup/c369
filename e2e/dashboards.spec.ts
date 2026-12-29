@@ -73,14 +73,45 @@ test('developer → admin and member accounts → each on their own sign-in page
   await signIn(member, '/member/sign-in', memberMobile.replace('+91', ''), memberPw);
   await setOwnPassword(member, memberPw, 'mine123');
   await expect(member).toHaveURL(/\/member$/);
-  await expect(member.getByRole('heading', { name: 'Member dashboard' })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Hello, E2E' })).toBeVisible();
+  // 0.27.0 (DEC-38): one page per task, all reached from the menu; amounts and payouts stay planned (Phase 5 and 6).
+  await expect(member.getByTestId('attention')).toContainText('Read and accept the Member agreement');
+  await expect(member.getByRole('region', { name: 'Your next trip' })).toContainText('No trip is planned yet');
+  await expect(member.getByRole('region', { name: 'Business', exact: true })).toContainText('Nothing is payable');
+  const menu = member.getByRole('navigation', { name: 'Your area' });
+  const open = async (name: string, heading: string) => {
+    await menu.getByRole('link', { name, exact: true }).click();
+    await expect(member.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
+    await expect(menu.locator('[aria-current="page"]')).toHaveText(name);
+    // Nothing is wider than the screen, on a phone too.
+    expect(await member.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  };
+  await open('Trips', 'My trips');
+  await open('Payments', 'Payments and documents');
+  await menu.getByRole('link', { name: 'Business', exact: true }).click();
+  await open('Sales', 'Credited sales');
+  await expect(member.getByText('No bookings are credited to you yet')).toBeVisible();
+  await open('Share', 'Share');
+  await expect(member.getByTestId('share-link')).toHaveValue(/\/s\/[a-z0-9]{8}$/);
+  await expect(member.getByText('Nothing is paid for signing anyone up.')).toBeVisible();
+  await open('Statements', 'Statements');
+  await expect(member.getByRole('region', { name: 'Still to come' })).toContainText('Earning amounts');
+  await expect(member.getByRole('region', { name: 'Payouts', exact: true })).toContainText('None yet');
+  await open('Questions', 'Questions and disputes');
+  await member.getByLabel('About').selectOption('other');
+  await member.getByLabel('Your question').fill('When does the first plan start?');
+  await member.getByRole('button', { name: 'Send' }).click();
+  await expect(member.getByRole('region', { name: 'Your questions' })).toContainText('Waiting for an answer');
+  await expect(member.getByRole('textbox', { name: 'Your question' })).toHaveValue('');
+  await open('Membership', 'Membership');
   await expect(member.getByTestId('member-status')).toContainText('Active');
   await expect(member.getByTestId('member-status')).toContainText(memberId);
-  // 0.24.0 (DEC-34): the Phase 4 panels are live; amounts and payouts stay planned (Phase 5 and 6).
-  for (const panel of ['Membership and agreement', 'Your link and Member ID', 'Earnings', 'Credited bookings', 'Statements and payouts', 'Questions and disputes', 'Earning amounts', 'Payouts']) {
-    await expect(member.getByRole('region', { name: panel, exact: true })).toBeVisible();
-  }
-  await expect(member.getByText('Joining, recruiting or placement earns nothing.')).toBeVisible();
+  await member.getByRole('checkbox', { name: /I have read the Member agreement/ }).check();
+  await member.getByRole('button', { name: 'Accept' }).click();
+  await expect(member.getByText(/Accepted on/)).toBeVisible();
+  await menu.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(member.getByRole('heading', { name: 'Hello, E2E' })).toBeVisible();
+  await expect(member.getByTestId('attention')).toHaveCount(0);
   await member.goto('/admin');
   await expect(member.getByText('404')).toBeVisible();
   // …and later with the Member ID and the new 6-character password.
@@ -106,6 +137,14 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(admin).toHaveURL(/\?q=/);
   await expect(admin.locator('table.accounts tbody tr')).toHaveCount(1);
   await expect(admin.locator(`tr[data-email="${memberMobile}"]`)).toBeVisible();
+  // Correct someone's details, with a reason (0.27.0).
+  await admin.getByLabel('Reason for changes (saved in the audit log)').fill('name corrected on request');
+  await admin.getByRole('button', { name: 'Change details' }).click();
+  const details = admin.getByRole('form', { name: `Details of ${memberMobile}` });
+  await details.getByLabel('Name').fill('Corrected Member');
+  await details.getByRole('button', { name: 'Save details' }).click();
+  await expect(details).toHaveCount(0);
+  await expect(admin.locator(`tr[data-email="${memberMobile}"]`)).toContainText('Corrected Member');
   await admin.goto('/developer');
   await expect(admin.getByText('404')).toBeVisible();
 });
@@ -120,4 +159,27 @@ test('a Customer is refused on the member sign-in page and cannot open staff das
   await expect(page).toHaveURL(/\/member\/sign-in/);
   await page.goto('/member');
   await expect(page).toHaveURL(/\/member\/sign-in\?next=/); // the refusal signed the account out again
+});
+
+test('a Customer lands on their own area, with nothing about the Member Program', async ({ page }, info) => {
+  const email = `e2e.area.${info.project.name}.${Date.now()}@example.test`;
+  await page.request.post('/api/auth/register', { data: { email, displayName: 'Area Customer', password: 'a long enough passphrase' } });
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/customer$/); // only one dashboard: no choosing
+  await expect(page.getByRole('heading', { name: 'Hello, Area' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Your area' });
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Trips', 'Payments', 'Profile']);
+  await expect(page.locator('main')).not.toContainText(/member|commission|phase/i);
+  await menu.getByRole('link', { name: 'Trips' }).click();
+  await expect(page.getByText('No trips booked with this account yet.')).toBeVisible();
+  await menu.getByRole('link', { name: 'Profile' }).click();
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
+  for (const p of ['/member', '/member/sales', '/member/share', '/member/statements', '/member/statements/2026-12', '/member/membership', '/member/questions']) {
+    expect((await page.goto(p))!.status(), p).toBe(404);
+  }
+  await page.request.post('/api/auth/logout');
+  for (const p of ['/customer/trips', '/customer/payments']) {
+    await page.goto(p);
+    await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(p)}$`));
+  }
 });

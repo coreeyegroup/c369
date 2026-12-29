@@ -3,6 +3,17 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.27.0 · One signed-in area for Customers and Members (DEC-38)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Home with attention list and next trip; Trips; Payments and documents | implemented, verified locally | `apps/web/lib/my-space.test.mjs`, `e2e/booking.spec.ts` step 6, `e2e/dashboards.spec.ts`, screenshots |
+| Business pages for Members: sales, share, statements, membership, questions | implemented, verified locally | `e2e/dashboards.spec.ts`, screenshots |
+| Change your own name, mobile or email with your password; staff do the same with a reason | implemented, verified locally | `apps/api/test/identity.test.ts`, `e2e/account.spec.ts`, `e2e/dashboards.spec.ts` |
+| Download a month's statement (CSV) | implemented, verified locally | `apps/web/lib/my-space.test.mjs` |
+| Confirmation code to a new mobile or email | proposed, not built | needs real SMS or email sending |
+| Earning amounts, adjustments (Phase 5); payouts (Phase 6) | not started | |
+
 ## v0.26.1 · The globe moves like the approved preview (DEC-37)
 
 | Item | Status | Evidence |

@@ -35,22 +35,18 @@ export const WORKSPACES: Workspace[] = [
     title: 'Customer',
     path: '/customer',
     signIn: '/sign-in',
-    summary: 'Find tours, book, pay and manage your trips.',
+    summary: 'Your trips, payments and documents.',
     roles: [],
     note: 'Buying a tour never requires joining any programme.',
-    planned: [
-      { title: 'Payments and receipts', phase: 3, contents: 'Payments, balances due, invoices and credit notes.' },
-      { title: 'Travel documents', phase: 3, contents: 'Itinerary, vouchers and confirmations once the supplier confirms.' },
-      { title: 'Changes, cancellations and refunds', phase: 3, contents: 'Traveller changes, add-ons, partial or full cancellation and refund status.' },
-      { title: 'Support', phase: 3, contents: 'Open a case and follow its progress.' },
-    ],
+    // 0.27.0 (DEC-38): payments, documents, cancellation and complaints have been live since 0.23.0 (Phase 3).
+    planned: [],
   },
   {
     id: 'member',
     title: 'Member',
     path: '/member',
     signIn: '/member/sign-in',
-    summary: 'Share approved tours and follow earnings from verified retail sales.',
+    summary: 'Your trips, your link and the bookings credited to you.',
     roles: ['member'],
     note: 'Earnings come only from verified retail sales of real tours, products or services. Joining, recruiting or placement earns nothing.',
     // 0.24.0 (DEC-34): enrolment, agreement, link and code, credited bookings, eligibility, statements and questions

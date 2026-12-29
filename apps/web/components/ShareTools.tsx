@@ -4,6 +4,7 @@
  * copy link, and a heart that saves the tour to a shortlist kept in this browser only (no account needed).
  * 0.21.0 (DEC-31): a signed-in Member's buttons share their own link (/s/<code>?to=/tours/<code>), so a booking made
  * from it records that they shared it; everyone else shares the plain tour address. The price is the same either way.
+ * 0.27.0 (DEC-38): `shareOnly` leaves out the shortlist parts, for the Member's Share page.
  * Must never: send the shortlist anywhere (it stays in localStorage), or share anything but the public tour address
  * (or the Member's own link to it).
  */
@@ -47,7 +48,7 @@ export function ShortlistButton({ code, title }: { code: string; title: string }
   );
 }
 
-export function ShareTools({ code, title, price, by }: { code: string; title: string; price: string; by?: string }) {
+export function ShareTools({ code, title, price, by, shareOnly = false }: { code: string; title: string; price: string; by?: string; shareOnly?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [native, setNative] = useState(false);
   const [origin, setOrigin] = useState('');
@@ -68,8 +69,8 @@ export function ShareTools({ code, title, price, by }: { code: string; title: st
     }
   }
   return (
-    <div className="share-tools" aria-label="Share and save">
-      <ShortlistButton code={code} title={title} />
+    <div className="share-tools" role="group" aria-label={shareOnly ? `Share ${title}` : 'Share and save'}>
+      {!shareOnly && <ShortlistButton code={code} title={title} />}
       <a className="icon-btn" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${origin}${path}`)}`} rel="noopener noreferrer" target="_blank">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
           <path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z" />
@@ -94,9 +95,11 @@ export function ShareTools({ code, title, price, by }: { code: string; title: st
       <span className="sr-only" role="status">
         {copied ? 'Link copied' : ''}
       </span>
-      <Link className="icon-btn quiet" href="/shortlist">
-        <span>Your shortlist</span>
-      </Link>
+      {!shareOnly && (
+        <Link className="icon-btn quiet" href="/shortlist">
+          <span>Your shortlist</span>
+        </Link>
+      )}
     </div>
   );
 }

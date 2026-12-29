@@ -1,7 +1,10 @@
 /**
- * Dashboard home: the dashboards this account can open. Everyone signed in has the Customer dashboard.
+ * Where sign-in lands (0.27.0, DEC-38): someone with only their own area goes straight to it; people with staff or
+ * Freelancer access choose a dashboard. Everyone signed in has the Customer area.
+ * Must never: send a person past a permission they still have to turn on (AccessStatus shows it here).
  */
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { AccessStatus } from '../../components/AccessStatus';
 import { requireAccount } from '../../lib/guard';
 import { WORKSPACES, canOpen, canPreview } from '../../lib/workspaces';
@@ -23,6 +26,8 @@ export default async function Dashboards() {
   const mine = WORKSPACES.filter((w) => canOpen(w, account.roles, account.permissions));
   const others = WORKSPACES.filter((w) => !canOpen(w, account.roles, account.permissions) && canPreview(w, account.roles));
   const later = [...new Set(account.roles.map((r) => STAFF_LATER[r]).filter(Boolean))];
+  const own = mine.every((w) => w.id === 'customer' || w.id === 'member');
+  if (own && !others.length && !later.length && !(account.withheld ?? []).length) redirect(account.roles.includes('member') ? '/member' : '/customer');
   return (
     <main>
       <h1>Hello, {account.displayName}</h1>
@@ -46,6 +51,9 @@ export default async function Dashboards() {
           </li>
         ))}
       </ul>
+      <p>
+        <Link href="/account">Your profile and sign-in</Link>
+      </p>
       {later.length > 0 && <p className="note">Your staff workspaces arrive later: {later.join(' · ')}.</p>}
     </main>
   );

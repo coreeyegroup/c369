@@ -150,4 +150,35 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await expect(guest.getByRole('dialog')).toContainText('TEST');
   await desk.goto('/admin/payments');
   await expect(desk.getByText(reference).first()).toBeVisible();
+
+  // 6. 0.27.0 (DEC-38): a signed-in customer takes the last two seats, pays, and finds it all in their own area.
+  const own = await browser.newPage();
+  await own.request.post('/api/auth/register', { data: { email: `own.${tag}@example.test`, displayName: 'Nila Own', password: 'a long enough passphrase' } });
+  const tourNow = await (await own.request.get(`/api/tours/${code}`)).json();
+  const quote = await (await own.request.post('/api/quotes', { data: { departureId: tourNow.departures[0].id, adults: 2, rooms: { double: 1 } } })).json();
+  const held = (await (await own.request.post('/api/holds', { data: { quoteId: quote.id } })).json()).booking;
+  await own.goto('/customer');
+  const todo = own.getByTestId('attention');
+  await expect(todo).toContainText(`Finish booking ${title}`);
+  await todo.getByRole('link', { name: /Add travellers/ }).click();
+  await expect(own).toHaveURL(new RegExp(`/booking/${held.reference}$`));
+  await expect(own.getByRole('link', { name: 'Back to my trips' })).toBeVisible();
+  const travellers = ['Nila Own', 'Dev Own'].map((fullName) => ({ fullName, kind: 'adult', age: null }));
+  expect((await own.request.post(`/api/bookings/${held.reference}/checkout`, { data: { contactName: 'Nila Own', contactEmail: `own.${tag}@example.test`, travellers } })).ok()).toBeTruthy();
+  await desk.goto('/admin/bookings?status=pending_confirmation');
+  const row2 = desk.locator('ul.queue li', { hasText: held.reference });
+  await row2.getByLabel(`Reason for ${held.reference}`).fill('Hotel confirmed');
+  await row2.getByRole('button', { name: 'Confirm' }).click();
+  await expect(desk.getByRole('status')).toContainText(`${held.reference}: confirmed`);
+  await own.goto('/customer');
+  await expect(own.getByTestId('attention')).toContainText('₹19,000 left to pay');
+  await expect(own.getByTestId('next-trip')).toContainText('In 30 days');
+  const pay = await (await own.request.post(`/api/bookings/${held.reference}/payments`, { data: { option: 'full' } })).json();
+  await own.request.post(`/api/payments/sandbox/${pay.checkoutUrl.split('/').pop()}`, { data: { outcome: 'success' } });
+  await own.goto('/customer/payments');
+  await expect(own.getByRole('region', { name: 'To pay' })).toContainText('Nothing is due.');
+  await own.getByTestId('my-documents').getByRole('button', { name: /Open Payment receipt RCT\// }).click();
+  await expect(own.getByRole('dialog')).toContainText('₹19,000');
+  await own.goto('/customer');
+  await expect(own.getByTestId('attention')).toHaveCount(0);
 });
