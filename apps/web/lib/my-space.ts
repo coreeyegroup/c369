@@ -110,7 +110,7 @@ export function attention(p: { bookings: Trip[]; me: ProgrammeMe | null; isMembe
     if (p.me!.settings.kycCollection && (!p.me!.kyc || p.me!.kyc.status === 'rejected'))
       out.push({ id: 'kyc', title: 'Give your PAN', detail: 'We need it before any payout can open.', href: '/member/membership#kyc', action: 'Open', urgent: false });
     for (const d of p.disputes)
-      if (d.status !== 'open' && d.answeredAt && now.getTime() - Date.parse(d.answeredAt) < 14 * 86_400_000)
+      if (d.programme === 'member' && d.status !== 'open' && d.answeredAt && now.getTime() - Date.parse(d.answeredAt) < 14 * 86_400_000)
         out.push({ id: `answer-${d.id}`, title: `We answered your question ${d.number}`, detail: `Answered on ${day(todayIst(new Date(d.answeredAt)))}.`, href: '/member/questions', action: 'Read', urgent: false });
   }
   return out.sort((a, b) => Number(b.urgent) - Number(a.urgent));

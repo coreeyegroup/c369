@@ -62,8 +62,8 @@ test('attention: Member items only for Members, and never money', () => {
   assert.deepEqual(list([], { me, isMember: true }).map((t) => t.id), ['agreement']);
   assert.deepEqual(list([], { me: member({ enrolment: { status: 'suspended' } }), isMember: true }).map((t) => t.id), ['suspended']);
   assert.deepEqual(list([], { me: { ...member(), settings: { kycCollection: true } }, isMember: true }).map((t) => t.id), ['kyc']);
-  const d = { id: '1', number: 'Q-1', status: 'answered', answeredAt: '2027-01-05T00:00:00Z' };
-  assert.equal(list([], { me: member(), isMember: true, disputes: [d, { ...d, id: '2', answeredAt: '2026-12-01T00:00:00Z' }] }).length, 1, 'older answers drop off');
+  const d = { id: '1', programme: 'member', number: 'Q-1', status: 'answered', answeredAt: '2027-01-05T00:00:00Z' };
+  assert.equal(list([], { me: member(), isMember: true, disputes: [d, { ...d, id: '3', programme: 'freelancer' }, { ...d, id: '2', answeredAt: '2026-12-01T00:00:00Z' }] }).length, 1, 'older answers and Freelancer ones stay out');
   assert.ok(!/earn|payable/i.test(JSON.stringify(list([], { me, isMember: true }))));
 });
 

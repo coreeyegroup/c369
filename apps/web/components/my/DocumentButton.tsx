@@ -5,6 +5,7 @@
  * Must never: keep a document after it is closed. Consumer: /customer/payments.
  */
 import { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { BookingDocument } from '@c369/contracts';
 import { api, message } from '../api';
 import { DocumentView } from '../DocumentView';
@@ -32,7 +33,8 @@ export function DocumentButton({ reference, number, label }: { reference: string
           {error}
         </span>
       )}
-      {doc && <DocumentView doc={doc} onClose={close} />}
+      {/* Outside the list's table, whose phone layout would otherwise take the document's own columns apart. */}
+      {doc && createPortal(<DocumentView doc={doc} onClose={close} />, document.body)}
     </>
   );
 }

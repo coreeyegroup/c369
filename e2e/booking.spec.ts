@@ -179,6 +179,7 @@ test('desk drafts → approver publishes → guest books → desk confirms', asy
   await expect(own.getByRole('region', { name: 'To pay' })).toContainText('Nothing is due.');
   await own.getByTestId('my-documents').getByRole('button', { name: /Open Payment receipt RCT\// }).click();
   await expect(own.getByRole('dialog')).toContainText('₹19,000');
+  await expect(own.locator('.my-table .doc-sheet')).toHaveCount(0); // the list's phone layout must not reach the document's own tables
   await own.goto('/customer');
   await expect(own.getByTestId('attention')).toHaveCount(0);
 });
