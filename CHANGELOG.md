@@ -21,7 +21,8 @@ Rules: `AGENTS.md`.
   - Someone with only their own area goes straight to it after sign-in; people with staff or Freelancer access still choose.
   - A Customer sees nothing about the Member Program in this area, because buying never asks anyone to join.
 - Fixes: the two signed-in header buttons were cut off (now one, with the first name; the phone menu opens the area too); the
-  question and PAN forms keep no old text after sending; a signed-in person's booking page links back to their trips.
+  globe on the home page no longer offers "See trips" where every trip is sold out (the search then found nothing);
+  the question and PAN forms keep no old text after sending; a signed-in person's booking page links back to their trips.
 - **The missing pieces** (owner, 29 Dec: "proceed to build missing"):
   - **Change my details** on Profile: name, mobile and email, confirmed with the password (`POST /api/auth/details`). One way to
     sign in must stay; an address or number used by another account is refused; a wrong password counts as a failed sign-in.
