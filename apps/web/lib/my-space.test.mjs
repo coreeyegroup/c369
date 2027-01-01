@@ -1,7 +1,7 @@
 // Run by `npm test` (node --test). The signed-in area's rules (DEC-38): trips, attention list, months.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attention, countdown, groupTrips, nextTrip, readableReason, saleMonth, statementCsv, tripStatus } from './my-space.ts';
+import { attention, countdown, earningsCsv, groupTerms, groupTrips, nextTrip, readableReason, saleMonth, statementCsv, tripStatus } from './my-space.ts';
 
 const now = new Date('2027-01-10T06:00:00Z');
 const money = (o = {}) => ({ value: 100000, paid: 0, refunded: 0, disputed: 0, due: 100000, credit: 0, depositAmount: 0, balanceDueDate: null, options: [], closedReason: null, sandbox: true, ...o });
@@ -80,4 +80,22 @@ test('a month downloads as CSV: only that month, exact rupees, no formulas', () 
   assert.equal(lines[1], '"2027-01-01","Coorg ""Mist""","2027-02-01","2027-02-05","A. R.",2,"No","On hold","In the waiting period until 19 Feb 2027",12345.05');
   assert.match(lines[2], /^"2027-01-01","'=HYPERLINK\(""x""\)".*,0\.07$/);
   assert.equal(statementCsv([sale()], '2026-11'), null);
+});
+
+test('0.28.0: a month of earnings as a file: signed amounts, test payments marked, no formula runs', () => {
+  const e = (o = {}) => ({ id: '1', date: '2027-01-10', tourTitle: 'Hampi Stones', what: 'Your own sale', reason: '20% of ₹5,000', amount: 100000, test: false, ...o });
+  const m = { month: '2027-01', closed: false, awards: 100000, adjustments: -19605, total: 80395, entries: [e(), e({ amount: -19605, what: 'Sale by a Member you introduced', tourTitle: '=1+1', test: true })] };
+  const csv = earningsCsv([m], '2027-01');
+  const lines = csv.replace('\uFEFF', '').trim().split('\r\n');
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /"Amount in INR"/);
+  assert.match(lines[1], /,"No",1000\.00$/);
+  assert.match(lines[2], /"'=1\+1".*,"Yes",-196\.05$/);
+  assert.match(lines[3], /^"Total".*,803\.95$/);
+  assert.equal(earningsCsv([m], '2026-12'), null);
+});
+
+test('0.28.0: tours with the same commission terms are shown once', () => {
+  const t = (tourTitle, plan, rules = plan ? [`rule of ${plan}`] : []) => ({ tourTitle, code: tourTitle, plan, rules });
+  assert.deepEqual(groupTerms([t('A', 'Base'), t('B', null), t('C', 'Base'), t('D', 'Peak')]), { terms: [{ tours: ['A', 'C'], rules: ['rule of Base'] }, { tours: ['D'], rules: ['rule of Peak'] }], none: ['B'] });
 });

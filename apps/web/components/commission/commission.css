@@ -1,0 +1,36 @@
+/*
+ * The Commission Control Center (0.28.0, DEC-39). Uses the site tokens, so it follows light, dark and every home_layout.
+ * Must never: hide a figure or an action on small screens. Consumers: components/commission/*.
+ */
+.cc section { margin-top: 12px; min-width: 0; }
+.cc h3 { margin: 0 0 6px; font-size: 16px; }
+.cc h4 { margin: 12px 0 6px; font-size: 14px; }
+.cc details.tour { margin-bottom: 12px; }
+.cc details > summary { cursor: pointer; padding: 4px 0; }
+.cc-version { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; display: grid; gap: 8px; }
+.cc-version > * { min-width: 0; }
+.cc-editor { display: grid; gap: 14px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.cc-editor > * { min-width: 0; }
+.cc fieldset { padding: 10px 12px; gap: 10px 14px; align-items: end; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 0 0 10px; }
+.cc fieldset input:not([type='checkbox']):not([type='radio']), .cc fieldset select { width: 100%; min-width: 0; }
+.cc .plain-words { margin: 0; padding-left: 18px; font-size: 14px; }
+.cc-warn { margin: 6px 0 0; padding: 10px 12px 10px 28px; border-radius: 6px; background: var(--tint-warn); color: var(--fg); font-size: 14px; }
+.cc-need { color: var(--bad); font-size: 14px; }
+.cc-depths th small { display: block; font-weight: 400; color: var(--muted); }
+.cc-depths tr.off td:nth-child(n + 3) { opacity: 0.55; }
+.cc-depths td { white-space: nowrap; }
+.cc-depths select { max-width: 148px; }
+.cc-depths input.tiny { width: 4.6rem; }
+.cc-depths td:nth-child(n + 6) input.tiny { width: 3.4rem; }
+.cc-preview { border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px 12px; background: var(--surface-2); display: grid; gap: 8px; }
+.cc-preview > *, .cc-preview div { min-width: 0; }
+.cc caption { text-align: left; font-weight: 600; padding: 10px 0 4px; }
+.cc .hint { margin-bottom: 6px; }
+.cc .table-scroll table { overflow-wrap: normal; min-width: 560px; }
+.cc-change { display: contents; }
+.cc-change del { color: var(--muted); }
+.cc-change ins { text-decoration: none; font-weight: 600; }
+.cc-decide { display: grid; gap: 6px; margin: 6px 0; }
+.cc tr.on { background: var(--surface-2); }
+.cc table td .tag { margin-left: 6px; }
+.cc .form.row2 { align-items: end; max-width: 900px; }

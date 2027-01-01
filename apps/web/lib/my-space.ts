@@ -1,11 +1,11 @@
 /**
  * What the signed-in area shows, worked out from data the API already decided (0.27.0, DEC-38): which trips are coming,
- * what needs the person's attention, short status words, the month a sale belongs to, and a month's statement as a file. Pure functions, tested in
+ * what needs the person's attention, short status words, the month a sale belongs to, a month's statement or earnings as a file, and commission terms grouped by rule. Pure functions, tested in
  * my-space.test.mjs.
  * Must never: price anything, decide a permission, or describe an estimate as money that is payable.
  * Consumers: the /customer, /member and /account pages (components/my).
  */
-import type { Booking, Dispute, EligibilityState, MemberSale, ProgrammeMe } from '@c369/contracts';
+import type { Booking, Dispute, EligibilityState, MemberEarnings, MemberSale, MemberTerms, ProgrammeMe } from '@c369/contracts';
 import { day, rupees } from './format.ts';
 
 /** Today's calendar date in India, as "2027-01-22". */
@@ -127,11 +127,12 @@ export const readableReason = (r: string) => r.replace(/hold period/g, 'waiting 
 const cell = (v: string | number) => (typeof v === 'number' ? String(v) : `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`);
 const STATE: Record<EligibilityState, string> = { estimated: 'Estimated', eligible: 'Eligible', held: 'On hold', not_eligible: 'Not eligible' };
 
+const value = (paise: number) => `${paise < 0 ? '-' : ''}${Math.floor(Math.abs(paise) / 100)}.${String(Math.abs(paise) % 100).padStart(2, '0')}`;
+
 /** One month's credited bookings as CSV, or null when there are none. Sale values in rupees, from integer paise. */
 export function statementCsv(sales: MemberSale[], month: string): string | null {
   const list = sales.filter((s) => saleMonth(s.creditedAt) === month);
   if (!list.length) return null;
-  const value = (paise: number) => `${paise < 0 ? '-' : ''}${Math.floor(Math.abs(paise) / 100)}.${String(Math.abs(paise) % 100).padStart(2, '0')}`;
   const rows = list.map((s) =>
     [
       cell(todayIst(new Date(s.creditedAt))), cell(s.tourTitle), cell(s.startDate), cell(s.endDate), cell(s.customer), cell(s.travellers),
@@ -140,4 +141,23 @@ export function statementCsv(sales: MemberSale[], month: string): string | null 
   );
   const head = ['Credited on', 'Trip', 'From', 'To', 'Customer', 'Travellers', 'Own booking', 'State', 'Why', 'Sale value in INR (not an earning)'].map(cell).join(',');
   return `\uFEFF${[head, ...rows].join('\r\n')}\r\n`; // the mark at the start makes Excel read rupee signs and names correctly
+}
+
+/** One month's earnings as CSV with its total, or null when there are none (0.28.0). */
+export function earningsCsv(months: MemberEarnings['months'], month: string): string | null {
+  const m = months.find((x) => x.month === month);
+  if (!m) return null;
+  const rows = m.entries.map((e) => [cell(e.date), cell(e.tourTitle), cell(e.what), cell(e.reason), cell(e.test ? 'Yes' : 'No'), value(e.amount)].join(','));
+  const head = ['Date', 'Trip', 'What', 'Why', 'Test payment (not real money)', 'Amount in INR'].map(cell).join(',');
+  return `\uFEFF${[head, ...rows, [cell('Total'), '', '', '', '', value(m.total)].join(',')].join('\r\n')}\r\n`;
+}
+
+/** Commission terms with the tours they apply to, each set of rules once, and the tours that pay none (0.28.0). */
+export function groupTerms(list: MemberTerms): { terms: { tours: string[]; rules: string[] }[]; none: string[] } {
+  const by = new Map<string, { tours: string[]; rules: string[] }>();
+  for (const t of list.filter((x) => x.rules.length)) {
+    const key = t.rules.join('\n');
+    by.set(key, { tours: [...(by.get(key)?.tours ?? []), t.tourTitle], rules: t.rules });
+  }
+  return { terms: [...by.values()], none: list.filter((x) => !x.rules.length).map((x) => x.tourTitle) };
 }

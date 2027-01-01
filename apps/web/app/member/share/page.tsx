@@ -1,6 +1,6 @@
 /**
  * Share (0.27.0, DEC-38; the link of 0.21.0, DEC-31): the Member's link and ID, trips on sale with ready share buttons, and
- * the rules of credit in plain words. The invite line shows only while the owner's switch for it is on.
+ * the rules of credit in plain words. 0.28.0 (DEC-39): the approved commission terms of each tour. The invite line shows only while the owner's switch for it is on.
  * Must never: promise an earning, or suggest that introducing Members earns anything.
  */
 import Link from 'next/link';
@@ -9,7 +9,8 @@ import { ShareLink } from '../../../components/ShareLink';
 import { ShareTools } from '../../../components/ShareTools';
 import { openWorkspace } from '../../../lib/guard';
 import { day, rupees } from '../../../lib/format';
-import { myShare, programmeMe, publicTours } from '../../../lib/session';
+import { groupTerms } from '../../../lib/my-space';
+import { memberTerms, myShare, programmeMe, publicTours } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Share · LinkUp369' };
@@ -18,7 +19,8 @@ const SHOWN = 8;
 
 export default async function MemberShare() {
   const { account, preview } = await openWorkspace('member');
-  const [share, me, tours] = await Promise.all([preview ? null : myShare(), programmeMe(), publicTours()]);
+  const [share, me, tours, terms] = await Promise.all([preview ? null : myShare(), programmeMe(), publicTours(), preview ? null : memberTerms()]);
+  const paid = terms && groupTerms(terms);
   const open = (tours ?? []).flatMap((t) => {
     const next = t.departures.find((d) => d.availability === 'available');
     return next ? [{ t, next }] : [];
@@ -55,6 +57,28 @@ export default async function MemberShare() {
               </li>
             ))}
           </ul>
+        </Block>
+      )}
+      {paid && (
+        <Block title="What you can earn">
+          {paid.terms.length === 0 ? (
+            <p className="my-empty">No tour is on a commission plan yet, so bookings earn nothing for now.</p>
+          ) : (
+            <div data-testid="terms">
+              {paid.terms.map((t) => (
+                <div key={t.tours.join()} className="my-plan">
+                  <h3>{t.tours.join(', ')}</h3>
+                  <ul className="my-rules">
+                    {t.rules.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {paid.none.length > 0 && <p className="my-soft">No commission: {paid.none.join(', ')}.</p>}
+              <p className="my-soft">One departure can have its own terms. A booking keeps the terms of the day it was made. You earn only after the trip is paid, travelled and past its waiting period.</p>
+            </div>
+          )}
         </Block>
       )}
       <Block title="How credit works">

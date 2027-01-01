@@ -5,12 +5,13 @@
  * 0.17.0: Reviews (traveller reviews to publish), for people who publish tours (catalog.publish).
  * 0.23.0: Payments (payments.read, or the refund and cancellation approvers) and Suppliers (suppliers.read).
  * 0.24.0: Members (profiles, attribution, KYC, enrolment approval, holds) and Freelancers (work, fees).
+ * 0.28.0: Commissions (plans.read or earnings.read).
  * Must never: decide access. The API and the page guards decide; this only chooses which links to show.
  */
 import Link from 'next/link';
 import type { Account } from '@c369/contracts';
 
-export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'payments' | 'suppliers' | 'members' | 'freelancers' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
+export type StaffArea = 'overview' | 'accounts' | 'access' | 'audit' | 'tours' | 'bookings' | 'payments' | 'suppliers' | 'members' | 'freelancers' | 'commissions' | 'grievances' | 'enquiries' | 'reviews' | 'website' | 'pages' | 'system';
 
 interface Item {
   id: StaffArea;
@@ -30,6 +31,7 @@ export const STAFF_AREAS: Item[] = [
   { id: 'suppliers', label: 'Suppliers', href: '/admin/suppliers', show: (c) => has(c, 'suppliers.read') },
   { id: 'members', label: 'Members', href: '/admin/members', show: (c) => has(c, 'members.profile.read', 'attribution.read', 'members.kyc.read', 'members.agreement.approve', 'holds.place') },
   { id: 'freelancers', label: 'Freelancers', href: '/admin/freelancers', show: (c) => has(c, 'freelancers.read', 'workorders.create', 'workfees.approve') },
+  { id: 'commissions', label: 'Commissions', href: '/admin/commissions', show: (c) => has(c, 'plans.read', 'earnings.read') },
   { id: 'accounts', label: 'Accounts', href: '/admin/accounts', show: (c) => has(c, 'access.users.read') },
   { id: 'access', label: 'Access and approvals', href: '/admin/access', show: (c) => has(c, 'access.sets.read') },
   { id: 'grievances', label: 'Complaints', href: '/admin/grievances', show: (c) => has(c, 'cases.read') },

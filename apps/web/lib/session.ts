@@ -49,6 +49,12 @@ import {
   type StaffMember,
   type AttributionRow,
   type HoldRow,
+  MemberEarningsSchema,
+  MemberTermsSchema,
+  type CommissionDesk,
+  type EarningsDesk,
+  type MemberEarnings,
+  type MemberTerms,
 } from '@c369/contracts';
 
 const API = process.env.API_INTERNAL_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? 4100}`;
@@ -250,6 +256,12 @@ export const programmeDisputes = () => getJson('/api/admin/programme-disputes', 
 export const kycList = () => getJson('/api/admin/kyc', (x) => x as KycRow[]);
 export const workList = (status = '') => getJson(`/api/admin/work${status ? `?status=${encodeURIComponent(status)}` : ''}`, (x) => x as WorkAssignment[]);
 export const workFreelancers = () => getJson('/api/admin/work/freelancers', (x) => x as FreelancerPick[]);
+/* ---------- Commissions (0.28.0, DEC-39) ---------- */
+
+export const commissionDesk = () => getJson('/api/admin/commission', (x) => x as CommissionDesk);
+export const commissionEarnings = (month = '') => getJson(`/api/admin/commission/earnings?${new URLSearchParams({ month })}`, (x) => x as EarningsDesk);
+export const memberEarnings = () => getJson('/api/me/member/earnings', (x) => MemberEarningsSchema.parse(x) as MemberEarnings);
+export const memberTerms = () => getJson('/api/me/member/terms', (x) => MemberTermsSchema.parse(x) as MemberTerms);
 /** Public programme options (whether checkout offers a Member ID box, whether online enrolment is open). */
 export async function programmeOptions(): Promise<{ memberCode: boolean; memberEnrolment: boolean; freelancerApplications: boolean }> {
   return (await getJson('/api/programme/checkout-options', (x) => x as { memberCode: boolean; memberEnrolment: boolean; freelancerApplications: boolean })) ?? { memberCode: false, memberEnrolment: false, freelancerApplications: false };

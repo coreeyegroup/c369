@@ -328,6 +328,7 @@ Every staff page has the same menu under its title. It only shows the areas your
 | **Overview** | `/admin` | What needs your attention (for example "turn on two-step sign-in"), account counts, one card per area, and the panels planned for later phases |
 | **Tours** | `/admin/tours` | Tour catalogue: drafts with photos, departures, review and publishing (section 8) |
 | **Bookings** | `/admin/bookings` | Booking desk with counts per status, the emails sent to each customer, waitlist and booking options (section 8) |
+| **Commissions** | `/admin/commissions` | Commission plans, where they apply, tour costs, and what each sale earned (section 9.1). Plan author, Independent approver, Finance preparer, Owner, Auditor, Developer |
 | **Accounts** | `/admin/accounts` | Find, create and change accounts and roles (section 5) |
 | **Access and approvals** | `/admin/access` | Permission sets, requests waiting for approval, access settings (section 7) |
 | **Enquiries** | `/admin/enquiries` | Private consultation requests from the Private Travel page; move New, In conversation, Closed with internal notes (section 8.13). Support, Compliance and Auditor (read), Developer |
@@ -403,13 +404,15 @@ bash scripts/server-admin.sh disable <login>    |   enable <login>
 | Owner (`owner`) | Reads everything (accounts, tours, bookings, audit), publishes tours and legal and help pages, approves permission sets and access, changes access settings and booking options | Approvals need two-step sign-in on (section 6). Cannot create accounts or draft tours |
 | Admin (`admin`) | Creates accounts, gives roles (not Admin/Developer/Owner), permission sets and access requests, audit log; writes legal and help pages (8.11) | Approving sets or access needs two-step sign-in on. No tours or bookings |
 | Booking operator (`booking_operator`) | Creates and edits tours, departures and seats; submits for review; works the booking desk | Cannot publish; cannot change booking options |
-| Independent approver (`independent_approver`) | Publishes or sends back submitted tour versions and page versions; reads tours | Other approvals (refunds, plans, payouts) arrive in later phases |
+| Independent approver (`independent_approver`) | Publishes or sends back submitted tour versions and page versions; reads tours | Also approves refunds, commission plans, costs and corrections (9.1); payouts arrive in Phase 6 |
 | Auditor (`auditor`) | Reads accounts, permission sets, tours, bookings, audit log | Changes nothing |
 | Compliance (`compliance`) | Reads accounts and the audit log | Cases, holds and KYC arrive later |
-| Member (`member`) | Member sign-in and dashboard; gets a Member ID (M000001…) | Earnings screens arrive in Phase 4 |
+| Member (`member`) | Member sign-in and dashboard; gets a Member ID (M000001…) | Earnings under Business, Statements (9.1) |
 | Customer (`customer`) | Customer dashboard with their bookings | Anyone can also register at `/register` |
 | Support (`support`) | Staff sign-in; **Complaints**: reads, acknowledges and resolves complaints (8.12) | Other cases arrive in later phases |
-| Freelancer, Supplier operator, Plan author, Finance preparer, Payout releaser | Sign-in works | Their screens arrive in Phases 3 to 6 |
+| Plan author (`plan_author`) | Writes, previews and submits commission plans, their use and tour costs (9.1) | Never approves them |
+| Finance preparer (`finance_preparer`) | Payments and refund requests (8.15); reads plans and earnings, asks for corrections and month closing (9.1) | Payout batches arrive in Phase 6 |
+| Freelancer, Supplier operator, Payout releaser | Sign-in works | See sections 8.15 and 10 |
 
 Recommended pilot set-up: the Owner (`owner`), one or more booking desk staff (`booking_operator`), and the
 Developer. The Owner then publishes what the desk submits. If the Owner should not publish, give a second person
@@ -936,11 +939,33 @@ same emails and booking link as if they had booked online.
 the account list and on their account page. They sign in at `/member/sign-in` with the Member ID, mobile or email.
 They land on **Home** (`/member`): what needs their attention, their next trip and their credited sales. The menu has **Trips**,
 **Payments** (with receipts, invoices and vouchers) and **Business**: Sales, Share (link and Member ID), Statements,
-Membership (agreement, leaving) and Questions. Sale values are not earnings: no commission is calculated or payable yet.
+Membership (agreement, leaving) and Questions. Sale values are not earnings. What a Member earned stands under Statements once a plan is in use (9.1); payouts are not open yet.
 
 **Customers.** Nobody needs an account to book. A customer may create one at `/register` (name, mobile and/or email,
 password). Their area `/customer` has **Home**, **Trips**, **Payments** and **Profile**, and nothing about the Member Program. Self-registration always creates a
 Customer only; it never makes anyone a Member.
+
+### 9.1 Commission plans (0.28.0)
+
+No rate is set when you install this version. Until all four steps below are done for a tour, its sales earn nobody anything.
+You need two people: one with the role **Plan author** (`plan_author`) and another with **Independent approver**
+(`independent_approver`), both with two-step sign-in on (section 6). One person can never do both parts.
+
+| Step | Who | Where | What you should see |
+|---|---|---|---|
+| 1. Write the plan, run the preview, save, submit | Plan author | Commissions, **Plans**, New plan | "Waiting for approval". The figures in a new plan are examples: replace them |
+| 2. Approve it. If it pays anyone beyond the seller, record counsel's written review of it | Independent approver | **Plans** | "Approved", with counsel's review below it |
+| 3. Enter what the tour costs the company; the other person approves | Plan author, then approver | **Costs** | "In use" |
+| 4. Ask for the plan's use on a departure, a tour, all domestic or international tours, or everything; the other person approves | Plan author, then approver | **Where plans apply** | The tour shows the plan and "Approved" costs in the first table |
+
+- Only bookings made after step 4 follow the plan. A booking keeps its plan and costs even when you change them later.
+- An award appears under **Earnings** when the trip is paid in full, travelled and past the waiting period. **How** shows each step.
+- To change a plan, make a new version and repeat the steps. To stop paying somewhere, assign **No commission** there.
+- "Sales waiting for a person" lists eligible sales that cannot be worked out, usually because costs are missing. Approve the costs
+  and the award follows by itself.
+- A correction is asked by Finance and decided by the approver. A finished month is closed by the same two people and never reopens.
+- Nothing on this page pays money. Entries marked "Test payment" came from the sandbox and will never be paid.
+- To hide estimates from Members, switch off the estimates option under Members, Programme options.
 
 ---
 
@@ -955,9 +980,8 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | GST breakdown on invoices | Invoices show the total; tax lines after a CA reviews them | proposal |
 | Photos on other storage | Photos are on the server's disk (backed up with each deploy); S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze B2) and automatic resizing are proposals | proposal |
 | Forgot-password by email or SMS | An administrator resets the password | not scheduled; proposal |
-| Member enrolment, referral links, attribution | Not built | 4 |
-| Commission plans, earnings, adjustments | Not built | 5 |
-| Payouts, ledger, finance, Freelancer fees | Not built | 6 |
+| Payouts, ledger, paying Freelancer fees | Not built; earnings and fees are recorded (9.1) | 6 |
+| Binary, Matrix, rank and the other commission families | Not built | 8 |
 | Support cases and compliance cases (other than public complaints, 8.12) | Not built | 3 to 6 |
 | Member Program pages, Verify a Member, delisted list, Freelance work page | Not built (website plan W3; "Partner with us" in menu and footer, owner 14 Dec) | 4 to 5 |
 | Off-server backups, restore rehearsals, staging site | Not built | 1 follow-up / 6 |
@@ -1044,7 +1068,7 @@ Pages:
 | `/` home, `/tours`, `/tours/<code>`, `/booking/lookup`, `/booking/<reference>`, `/contact`, `/grievance`, `/grievance/track`, `/about`, `/how-it-works`, `/help`, `/terms`, `/booking-conditions`, `/cancellation-refund`, `/privacy`, `/direct-selling`, `/accessibility` | Everyone |
 | `/sign-in`, `/register`, `/customer`, `/customer/trips`, `/customer/payments` | Customers and Members |
 | `/member/sign-in`, `/member`, `/member/sales`, `/member/share`, `/member/statements`, `/member/membership`, `/member/questions` | Members |
-| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/pages`, `/admin/grievances`, `/admin/audit` | Owner, Developer and office staff |
+| `/admin/sign-in`, `/admin`, `/admin/tours`, `/admin/bookings`, `/admin/commissions`, `/admin/accounts`, `/admin/access`, `/admin/website`, `/admin/pages`, `/admin/grievances`, `/admin/audit` | Owner, Developer and office staff |
 | `/developer/sign-in`, `/developer` | Developer |
 | `/dashboard`, `/account`, `/account/password` | Anyone signed in |
 

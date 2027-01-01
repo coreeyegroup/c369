@@ -15,9 +15,8 @@ export const metadata = { title: 'Dashboards · LinkUp369' };
 const STAFF_LATER: Record<string, string> = {
   supplier_operator: 'Supplier desk (Phase 3)',
   support: 'Support cases (Phase 3)',
-  plan_author: 'Commission Control Center (Phase 5)',
   finance_preparer: 'Finance (Phase 6)',
-  independent_approver: 'Approval queue for plans, refunds and payouts (Phase 5–6)',
+  independent_approver: 'Approval of payouts (Phase 6)',
   payout_releaser: 'Finance (Phase 6)',
 };
 

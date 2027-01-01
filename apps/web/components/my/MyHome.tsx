@@ -1,13 +1,13 @@
 /**
  * The first page after sign-in for Customers (/customer) and Members (/member) (0.27.0, DEC-38): the next trip, what needs
  * attention, and for Members a short view of their credited sales with their link.
- * Must never: show an amount as earned or payable (credits are sale values, in states, until a commission plan is
- * approved), count people introduced, or invite a Customer to join the Member Program.
+ * Must never: show an amount as earned or payable (credits are sale values, in states; what was
+ * earned comes from the recorded awards, 0.28.0), count people introduced, or invite a Customer to join the Member Program.
  * Consumers: /customer, /member.
  */
 import Link from 'next/link';
 import { rupees, type Account } from '@c369/contracts';
-import { memberSales, myBookings, myDisputes, myShare, programmeMe, publicTours, siteSettings } from '../../lib/session';
+import { memberEarnings, memberSales, myBookings, myDisputes, myShare, programmeMe, publicTours, siteSettings } from '../../lib/session';
 import { attention, groupTrips, nextTrip } from '../../lib/my-space';
 import { real, tel, whatsapp } from '../../lib/site';
 import { ShareLink } from '../ShareLink';
@@ -16,8 +16,8 @@ import { NextTrip, TripRow } from './Trips';
 
 export async function MyHome({ account, preview }: { account: Account; preview: boolean }) {
   const isMember = account.roles.includes('member');
-  const [bookings, me, sales, share, disputes, tours, site] = await Promise.all([
-    preview ? [] : myBookings(), programmeMe(), isMember ? memberSales() : null, isMember ? myShare() : null, isMember ? myDisputes() : null, publicTours(), siteSettings(),
+  const [bookings, me, sales, share, disputes, tours, site, money] = await Promise.all([
+    preview ? [] : myBookings(), programmeMe(), isMember ? memberSales() : null, isMember ? myShare() : null, isMember ? myDisputes() : null, publicTours(), siteSettings(), isMember ? memberEarnings() : null,
   ]);
   const scenery = { tours: tours ?? [], photos: site.site_photos };
   const { coming } = groupTrips(bookings ?? []);
@@ -27,6 +27,7 @@ export async function MyHome({ account, preview }: { account: Account; preview: 
   const phone = real(site.contact_phone);
   const wa = real(site.contact_whatsapp);
   const sum = sales?.summary;
+  const earned = (money?.months ?? []).flatMap((m) => m.entries).reduce((n, e) => n + (e.test ? 0 : e.amount), 0); // test payments are not money
   return (
     <MyShell account={account} area="home" title={`Hello, ${account.displayName.split(' ')[0]}`} preview={preview}>
       {todo.length > 0 && (
@@ -95,7 +96,16 @@ export async function MyHome({ account, preview }: { account: Account; preview: 
           ) : (
             <LoadError what="Your credited bookings" />
           )}
-          <p className="my-soft">These are the values of trips you were credited with, not your earnings. Nothing is payable until a commission plan is approved and published.</p>
+          <p className="my-soft">
+            These are the values of trips you were credited with, not your earnings.{' '}
+            {money?.months.length ? (
+              <>
+                You have earned <strong>{rupees(earned)}</strong> so far, without test payments. <Link href="/member/statements">See how</Link>. Payouts are not open yet.
+              </>
+            ) : (
+              'You have not earned a commission yet.'
+            )}
+          </p>
           {share && <ShareLink path={share.path} />}
         </Block>
       )}
