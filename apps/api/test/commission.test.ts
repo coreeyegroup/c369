@@ -319,6 +319,44 @@ describe('Commission Control Center (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.deepEqual(await net(first.id), [0, 0, 0, 0], 'the correction goes back with the sale');
   });
 
+  it('a correction never outlives the budget of a smaller sale, or a credit that moved to someone else', async () => {
+    const b = await complete(await book());
+    await sweep();
+    assert.deepEqual(await net(b.id), [1000, 0, 0, 0], 'the tour plan: 20%, cap 50% of ₹5,000');
+    const a = await ok(finance.call('POST', `${API}/adjustments`, { bookingReference: b.ref, memberCode: members[0]!.code, amount: 1_500 * R, reason: 'Agreed by phone' }), 201);
+    await ok(approver.call('POST', `${API}/adjustments/${a.id}/decision`, { approve: true, note: 'Checked' }));
+    await pool.query(`INSERT INTO booking_amendment (booking_id, kind, price_delta, reason) VALUES ($1, 'itinerary_change', $2, 'Coach broke down')`, [b.id, -1_000 * R]);
+    await sweep();
+    assert.deepEqual(await net(b.id), [2010, 0, 0, 0], 'cap 50% of ₹4,020, correction included');
+    await pool.query(`INSERT INTO sale_attribution (booking_id, version_no, member_id, source, rule) VALUES ($1, 2, $2, 'correction', 'test')`, [b.id, members[2]!.id]);
+    await sweep();
+    assert.deepEqual(await net(b.id), [0, 0, 804, 0], 'the former seller keeps nothing');
+  });
+
+  it('sales that wait for costs never hold up the ones behind them', async () => {
+    const main = tourId;
+    const made = await pool.query(`INSERT INTO tour_package (code, created_by) SELECT 'no-costs', created_by FROM tour_package WHERE id = $1 RETURNING id`, [main]);
+    tourId = made.rows[0].id;
+    await pool.query(
+      `INSERT INTO tour_version SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid(), 'package_id', $2::text))).* FROM tour_version v WHERE v.package_id = $1 AND v.status = 'published'`,
+      [main, tourId],
+    );
+    const waits = await complete(await book());
+    tourId = main;
+    const ready = await complete(await book());
+    await app.get(AttributionService).refreshAll();
+    await svc.sweep(1);
+    assert.deepEqual([await net(waits.id), await net(ready.id)], [[0, 0, 0, 0], [1000, 0, 0, 0]]);
+  });
+
+  it('a replay keeps to the monthly limits across its bookings', async () => {
+    const p = await ok(author.call('POST', `${API}/plans`, { name: 'Monthly limit', config: { ...PLAN_TEMPLATES.direct, planMonthCap: 1_500 * R }, note: '' }), 201);
+    const r = await ok(author.call('POST', `${API}/replay`, { versionId: p.versionId, days: 30 }));
+    const { rows } = await pool.query(`SELECT count(DISTINCT to_char(end_date, 'YYYY-MM'))::int AS n FROM departure`);
+    assert.ok(r.bookings > 2 * rows[0].n, 'enough bookings to reach the limit');
+    assert.ok(r.awards > 0 && r.awards <= 1_500 * R * rows[0].n, `${r.awards} in ${rows[0].n} months`);
+  });
+
   it('a finished month is closed by two people and keeps its statement', async () => {
     const now = inDays(0).slice(0, 7);
     assert.equal((await finance.call('POST', `${API}/months/${now}/close`)).status, 400, 'the month is still running');

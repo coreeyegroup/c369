@@ -312,23 +312,33 @@ export class PlanService {
     return f && inputFor(q, bookingId, f, (await totalsOf(q, bookingId)).value);
   }
 
-  /** The plan over every credited booking of the last N days, as if each were paid and travelled. */
+  /**
+   * The plan over every credited booking of the last N days, as if each were paid and travelled, and this plan the only one.
+   * Each sale counts in the month its trip ends, in that order, so monthly limits and tiers build up as they would.
+   */
   async replay(by: Principal, input: { versionId: string; days: number }): Promise<ReplayResult> {
     const { config, planId, versionId } = await this.settingsOf(input);
     const { rows } = await this.db.pool.query(
-      `SELECT b.id, a.member_id FROM booking b JOIN LATERAL (SELECT member_id, self_purchase FROM sale_attribution x WHERE x.booking_id = b.id ORDER BY version_no DESC LIMIT 1) a ON true
-        WHERE a.member_id IS NOT NULL AND NOT a.self_purchase AND b.status IN ('pending_confirmation', 'confirmed') AND b.created_at >= now() - make_interval(days => $1) ORDER BY b.created_at LIMIT 1000`,
+      `SELECT b.id, a.member_id, to_char(d.end_date, 'YYYY-MM') AS month FROM booking b JOIN departure d ON d.id = b.departure_id JOIN LATERAL (SELECT member_id, self_purchase FROM sale_attribution x WHERE x.booking_id = b.id ORDER BY version_no DESC LIMIT 1) a ON true
+        WHERE a.member_id IS NOT NULL AND NOT a.self_purchase AND b.status IN ('pending_confirmation', 'confirmed') AND b.created_at >= now() - make_interval(days => $1) ORDER BY d.end_date, b.created_at, b.id LIMIT 1000`,
       [input.days],
     );
     const out: ReplayResult = { bookings: 0, withoutCosts: 0, saleValue: 0, contribution: 0, awards: 0, companyKeeps: 0, negative: 0, members: [] };
     const per = new Map<string, number>();
+    const months = new Map<string, { plan: number; member: Record<string, number>; volume: Record<string, number> }>();
     for (const r of rows) {
-      const i = await this.onBooking(r.id, r.member_id, config, planId);
-      if (!i) {
+      const real = await this.onBooking(r.id, r.member_id, config, planId);
+      if (!real) {
         out.withoutCosts++;
         continue;
       }
+      const used = months.get(r.month) ?? { plan: 0, member: {}, volume: {} };
+      months.set(r.month, used);
+      const i: CalcInput = { ...real, planUsed: used.plan, memberUsed: { ...used.member }, volumeBefore: used.volume[r.member_id] ?? 0 };
       const res = calculatePlan(config, i);
+      used.plan += res.total;
+      used.volume[r.member_id] = i.volumeBefore + Math.max(0, i.contribution);
+      for (const l of res.lines) if (l.paid) used.member[l.memberId!] = (used.member[l.memberId!] ?? 0) + l.paid;
       out.bookings++;
       out.saleValue += i.saleValue;
       out.contribution += i.contribution;

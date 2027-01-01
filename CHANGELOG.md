@@ -21,6 +21,8 @@ Rules: `AGENTS.md`.
 - Negative rupees now read "-₹196", and paise show two digits ("₹80.40"), everywhere.
 - Migration 0020 (additive). New grants: finance preparer and Owner read plans; the Owner reads earnings. New option
   `earnings_estimates` (on). Bookings made before this release have no frozen plan and earn nothing.
+  - From the automatic review: corrections shrink with the sale's budget and leave with a moved credit; sales waiting for costs never
+    block later ones; the replay over past bookings keeps monthly limits and tiers.
 - Verified: see the pull request; the build plan's ₹1,400, ₹1,300 and ₹1,250 examples, skip against compression, No commission,
   later versions, repeated and parallel calculation, refunds, month closing; browser tests on desktop and phone sizes.
 - Not verified: real rates, costs and counsel's review (owner), real payments, a real phone, Safari, a screen reader, the live server.

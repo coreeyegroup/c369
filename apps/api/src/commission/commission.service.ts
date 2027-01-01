@@ -54,16 +54,21 @@ export class CommissionService implements OnModuleInit, OnModuleDestroy {
   /* ---------- Calculating ---------- */
 
   /** Calculates every sale whose eligibility changed since it was last worked out; returns how many were. */
-  async sweep(): Promise<number> {
-    const { rows } = await this.db.pool.query(`${DUE} ORDER BY e.at, e.id LIMIT 1000`);
+  async sweep(page = 1000): Promise<number> {
     let n = 0;
-    for (const r of rows) {
-      try {
-        if (await this.db.tx((c) => CommissionService.calculate(c, r.booking_id))) n++;
-      } catch (e) {
-        // One sale that cannot be worked out must not stop the others; it is tried again and stays in the log.
-        console.error(JSON.stringify({ level: 'error', msg: 'commission calculation failed', booking: r.booking_id, error: (e as Error).message }));
+    // Page by page through all of them: sales that wait (no costs yet) stay due and must not hold up the ones behind them.
+    for (let after = '0', more = true; more; ) {
+      const { rows } = await this.db.pool.query(`${DUE} AND e.id > $1 ORDER BY e.id LIMIT $2`, [after, page]);
+      for (const r of rows) {
+        try {
+          if (await this.db.tx((c) => CommissionService.calculate(c, r.booking_id))) n++;
+        } catch (e) {
+          // One sale that cannot be worked out must not stop the others; it is tried again and stays in the log.
+          console.error(JSON.stringify({ level: 'error', msg: 'commission calculation failed', booking: r.booking_id, error: (e as Error).message }));
+        }
       }
+      more = rows.length === page;
+      if (more) after = rows[rows.length - 1].id;
     }
     return n;
   }
@@ -117,10 +122,15 @@ export class CommissionService implements OnModuleInit, OnModuleDestroy {
       sums.set(k.member, (sums.get(k.member) ?? 0) + (t?.n ?? 0));
       if (delta) await write(k, delta, p ? 'adjustment' : 'award', p ? why : t!.rule);
     }
-    // A correction by a person goes with the sale it was made on, and never leaves a Member below zero on it.
-    for (const m of [...before.values()].filter((x) => x.component === 'manual' && x.n !== 0)) {
-      const back = !counts ? -m.n : Math.max(0, -((sums.get(m.member) ?? 0) + m.n));
-      if (back) await write(m, back, 'adjustment', counts ? why : b.reason);
+    // Corrections by a person go with the sale they were made on: gone when the sale no longer counts or the Member has no
+    // part in it any more, never leaving a Member below zero, and all together within what the budget leaves.
+    const party = new Set(counts ? [b.member_id, ...result.lines.map((l) => l.memberId)] : []);
+    const manual = [...before.values()].filter((x) => x.component === 'manual' && x.n !== 0).map((m) => ({ m, keep: party.has(m.member) ? Math.max(m.n, -(sums.get(m.member) ?? 0)) : 0 }));
+    const given = manual.reduce((x, { keep }) => x + Math.max(0, keep), 0);
+    const room = Math.max(0, result.budget - result.total - manual.reduce((x, { keep }) => x + Math.min(0, keep), 0));
+    for (const { m, keep } of manual) {
+      const now = keep > 0 && given > room ? Number((BigInt(keep) * BigInt(room)) / BigInt(given)) : keep;
+      if (now !== m.n) await write(m, now - m.n, 'adjustment', why);
     }
     await audit(c, { actorType: 'system', action: 'commission.calculated', entityType: 'booking', entityId: bookingId, details: { calculation: Number(calcId), total: result.total, state: b.state, rule: COMMISSION_RULE } });
     return true;

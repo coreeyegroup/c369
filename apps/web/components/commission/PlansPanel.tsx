@@ -229,7 +229,7 @@ function Tried({ v, run }: { v: PlanVersion; run: Run }) {
       <Preview config={v.config} versionId={v.id} onDone={() => void run('GET', API, undefined, 'Preview done. Nothing was awarded.')} />
       <section className="cc-preview" aria-label="Over past bookings">
         <h4>Over past bookings</h4>
-        <p className="hint">What this version would cost on every credited booking of the last days, as if each is paid and travelled. Nothing is awarded.</p>
+        <p className="hint">What this version would cost on every credited booking of the last days, as if each is paid and travelled. A sale counts in the month its trip ends. Nothing is awarded.</p>
         <div className="row-actions">
           <label>
             Days
