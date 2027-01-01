@@ -9,7 +9,7 @@ import { Block, LoadError, MyShell } from '../../../components/my/MyShell';
 import { openWorkspace } from '../../../lib/guard';
 import { day } from '../../../lib/format';
 import { monthName, readableReason, saleMonth } from '../../../lib/my-space';
-import { memberSales } from '../../../lib/session';
+import { memberEarnings, memberSales } from '../../../lib/session';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Credited sales · LinkUp369' };
@@ -21,7 +21,8 @@ export default async function MemberSalesPage({ searchParams }: { searchParams: 
   const q = await searchParams;
   const state = ELIGIBILITY_STATES.find((s) => s === q.state) ?? null;
   const month = typeof q.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month) ? q.month : null;
-  const data = preview ? null : await memberSales();
+  const [data, money] = preview ? [null, null] : await Promise.all([memberSales(), memberEarnings()]);
+  const earns = !!money && (Object.keys(money.earned).length > 0 || Object.keys(money.estimates).length > 0);
   const inMonth = (data?.sales ?? []).filter((s) => !month || saleMonth(s.creditedAt) === month);
   const list = inMonth.filter((s) => !state || s.state === state);
   const total = (st: EligibilityState) => {
@@ -69,6 +70,7 @@ export default async function MemberSalesPage({ searchParams }: { searchParams: 
                   <th scope="col">Booking</th>
                   <th scope="col">State</th>
                   <th scope="col" className="num">Sale value</th>
+                  {earns && <th scope="col" className="num">You earn</th>}
                 </tr>
               </thead>
               <tbody>
@@ -97,6 +99,20 @@ export default async function MemberSalesPage({ searchParams }: { searchParams: 
                     <td data-label="Sale value" className="num">
                       {rupees(s.basis)}
                     </td>
+                    {earns && (
+                      <td data-label="You earn" className="num">
+                        {s.id in money!.earned ? (
+                          rupees(money!.earned[s.id]!)
+                        ) : s.id in money!.estimates ? (
+                          <>
+                            {rupees(money!.estimates[s.id]!)}
+                            <small>estimate</small>
+                          </>
+                        ) : (
+                          'No amount yet'
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -124,7 +140,15 @@ export default async function MemberSalesPage({ searchParams }: { searchParams: 
           </div>
         </dl>
         <p className="my-soft">
-          Sale value is what the traveller paid, not what you earn. No commission plan is published yet, so nothing here is payable. You see travellers&apos; initials only, to protect their privacy.{' '}
+          Sale value is what the traveller paid, not what you earn.{' '}
+          {earns ? (
+            <>
+              An estimate is not a promise: it counts only once the sale is eligible, and can change. <Link href="/member/statements">See what you earned</Link>.
+            </>
+          ) : (
+            'Your earning is shown here once a commission plan applies to a booking. None does so far.'
+          )}{' '}
+          You see travellers&apos; initials only, to protect their privacy.{' '}
           <Link href="/member/questions">Is a booking missing?</Link>
         </p>
       </Block>

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { DEFAULT_SITE_PHOTOS, SitePhotoSchema } from './photos';
 
 export * from './photos';
+export * from './commission';
 
 /** Liveness: the API process is up. Never touches the database. */
 export const HealthSchema = z.object({
@@ -1000,7 +1001,7 @@ export const BOOKING_SETTING_LABELS: Record<BookingSettingKey, string> = {
 };
 export const UpdateBookingSettingSchema = z.object({ key: z.enum(BOOKING_SETTING_KEYS as [BookingSettingKey, ...BookingSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 /** ₹ text for paise, e.g. 2500000 → "₹25,000". */
-export const rupees = (p: number): string => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+export const rupees = (p: number): string => `${p < 0 ? '-' : ''}₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 /** Small request bodies for the booking routes. */
 export const TourNoteSchema = z.object({ note: z.string().trim().max(500).default('') });
@@ -1808,13 +1809,14 @@ export const PROGRAMME_SETTING_SCHEMAS = {
   repeat_customer_days: z.number().int().min(0).max(730),
   self_purchase_counts: z.boolean(),
   eligibility_hold_days: z.number().int().min(0).max(180),
+  earnings_estimates: z.boolean(),
 } as const;
 export type ProgrammeSettingKey = keyof typeof PROGRAMME_SETTING_SCHEMAS;
 export const PROGRAMME_SETTING_KEYS = Object.keys(PROGRAMME_SETTING_SCHEMAS) as ProgrammeSettingKey[];
 export type ProgrammeSettings = { [K in ProgrammeSettingKey]: z.infer<(typeof PROGRAMME_SETTING_SCHEMAS)[K]> };
 export const DEFAULT_PROGRAMME_SETTINGS: ProgrammeSettings = {
   member_enrolment: false, freelancer_applications: false, enrolment_approval: true, kyc_collection: false, sponsor_at_enrolment: true,
-  invite_links: false, checkout_member_code: true, repeat_customer_days: 0, self_purchase_counts: false, eligibility_hold_days: 14,
+  invite_links: false, checkout_member_code: true, repeat_customer_days: 0, self_purchase_counts: false, eligibility_hold_days: 14, earnings_estimates: true,
 };
 export const PROGRAMME_SETTING_LABELS: Record<ProgrammeSettingKey, string> = {
   member_enrolment: 'People can enrol as Members online (counsel approves the agreement first)',
@@ -1827,6 +1829,7 @@ export const PROGRAMME_SETTING_LABELS: Record<ProgrammeSettingKey, string> = {
   repeat_customer_days: 'Credit a repeat booking to the same Member within (days; 0 = off)',
   self_purchase_counts: 'A Member’s own purchase can become eligible',
   eligibility_hold_days: 'Days after the trip ends before a credited sale is eligible',
+  earnings_estimates: 'Members see an estimate before a sale is eligible',
 };
 export const UpdateProgrammeSettingSchema = z.object({ key: z.enum(PROGRAMME_SETTING_KEYS as [ProgrammeSettingKey, ...ProgrammeSettingKey[]]), value: z.unknown(), reason: z.string().trim().min(3).max(500) });
 

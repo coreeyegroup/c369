@@ -11,70 +11,15 @@
  * Consumers: /admin/members, /admin/freelancers.
  */
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
   ATTRIBUTION_SOURCE_WORDS, DISPUTE_SUBJECT_WORDS, ELIGIBILITY_WORDS, ENROLMENT_STATUS_WORDS, PROGRAMME_SETTING_KEYS, PROGRAMME_SETTING_LABELS, WORK_STATUS_WORDS, rupees,
   type AttributionRow, type Dispute, type HoldRow, type ProgrammeSettingKey, type ProgrammeSettings, type StaffMember, type WorkAssignment,
 } from '@c369/contracts';
-import { api, message } from './api';
+import { api } from './api';
+import { NoteAction, useRun } from './DeskTools';
 import { day, ist } from '../lib/format';
 import type { FreelancerPick, KycRow } from '../lib/session';
-
-function useRun() {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState('');
-  async function run(method: string, url: string, body: unknown, ok: string): Promise<any> {
-    setBusy(true);
-    setError('');
-    setDone('');
-    const r = await api(method, url, body);
-    setBusy(false);
-    if (!r.ok) {
-      setError(message(r));
-      return null;
-    }
-    setDone(ok);
-    router.refresh();
-    return r.data ?? {};
-  }
-  const status = (
-    <div aria-live="polite" className="desk-status">
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {done && (
-        <p role="status" className="banner success">
-          {done}
-        </p>
-      )}
-    </div>
-  );
-  return { busy, run, status };
-}
-
-/** One small form: a text box (reason or note) and a button. */
-function NoteAction({ label, placeholder = 'Reason', onSend, busy, extra, danger }: { label: string; placeholder?: string; onSend: (note: string, f: FormData) => void; busy: boolean; extra?: ReactNode; danger?: boolean }) {
-  return (
-    <form
-      className="row-actions"
-      onSubmit={(e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        onSend(String(f.get('note') ?? ''), f);
-      }}
-    >
-      {extra}
-      <input name="note" required minLength={3} maxLength={500} placeholder={placeholder} aria-label={`${label}: ${placeholder}`} />
-      <button type="submit" className={`small${danger ? ' danger' : ''}`} disabled={busy}>
-        {label}
-      </button>
-    </form>
-  );
-}
 
 function Settings({ settings, can, run, busy }: { settings: ProgrammeSettings; can: boolean; run: ReturnType<typeof useRun>['run']; busy: boolean }) {
   return (

@@ -3,6 +3,18 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.28.0 · Phase 5: Commission Control Center (DEC-39)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Calculation: depths, strict and compressed, caps, floor, tiers, repeat, rounding (₹1,400 / ₹1,300 / ₹1,250) | verified (sandbox) | `apps/api/test/commission-engine.test.ts` |
+| Versions, two-person approval, counsel gate, assignments, costs, preview without awards | verified (sandbox) | `apps/api/test/commission.test.ts`, `e2e/commissions.spec.ts` |
+| Awards once per sale; refunds, cancellation, credit corrections, manual corrections, month closing | verified (sandbox) | `apps/api/test/commission.test.ts` |
+| Member earnings, estimates, terms and CSV | implemented, verified locally | `apps/web/lib/my-space.test.mjs`, `e2e/dashboards.spec.ts`, screenshots |
+| Any real plan: rates, costs, counsel's review | open (owner) | none approved, assigned or active |
+| Ledger journals and payouts (Phase 6); Binary, Matrix and the other families (Phase 8) | not started | |
+| Awards on add-ons, first-customer and seasonal awards | proposed, not built | |
+
 ## v0.27.0 · One signed-in area for Customers and Members (DEC-38)
 
 | Item | Status | Evidence |
@@ -292,6 +304,11 @@ business and is not started in this repository. Open decisions: `docs/specs/Link
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.28.0 (Claude): DEC-39. API `apps/api/src/commission/`: `engine.ts` (pure calculation), `commission.facts.ts` (which plan, costs,
+  sponsor line), `commission.service.ts` (awards, corrections, months, Member views), `plan.service.ts` (versions, assignments,
+  costs, previews). `freezePlan` runs inside checkout. Contracts `packages/contracts/src/commission.ts`. Web
+  `components/commission/`, `lib/plan-draft.ts`; `useRun` and `NoteAction` moved to `components/DeskTools.tsx`. Phase 6 reads
+  `commission_entry` and must leave out rows with `test = true`. Entries are append-only and only ever land in the current month.
 - 0.23.0 (Claude): DEC-33. API `apps/api/src/payments/` (provider adapter: `provider.ts`, `sandbox.provider.ts`,
   `off.provider.ts`; pure money rules in `money.ts` and `books.ts`, unit-tested; `payment.service.ts`,
   `refund.service.ts`, `document.service.ts`, `payment.controller.ts`) and `apps/api/src/aftercare/` (changes,

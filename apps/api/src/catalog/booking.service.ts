@@ -29,6 +29,7 @@ import { dueOf, netPaid, payOptions, todayIst } from '../payments/money';
 import { RefundService } from '../payments/refund.service';
 import { loadSiteSettings } from '../site/site.service';
 import { ShareService } from './share.service';
+import { freezePlan } from '../commission/commission.facts';
 import { AttributionService } from '../programme/attribution.service';
 import { loadProgrammeSettings } from '../programme/programme.common';
 import { DEPARTURE_SQL, loadBookingSettings, toDeparture, toVersion, VERSION_COLUMNS } from './catalog.service';
@@ -254,6 +255,8 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
         await c.query('INSERT INTO booking_traveller (booking_id, position, full_name, kind, age, nationality, date_of_birth) VALUES ($1, $2, $3, $4, $5, $6, $7)', [
           b.id, ++i, t.fullName, t.kind, t.age, t.nationality || null, t.dateOfBirth || null,
         ]);
+      // 0.28.0 (DEC-39): freeze the commission plan and costs that apply today; later changes never reach this booking.
+      await freezePlan(c, b.id);
       await BookingService.event(c, b.id, 'held', 'pending_confirmation', opts.staffId ?? access.user?.id ?? null, opts.staffId ? `Booked by phone: ${opts.note ?? ''}` : 'Checkout completed');
       if (opts.staffId) await c.query(`UPDATE booking SET channel = 'phone', created_by_staff = $2 WHERE id = $1`, [b.id, opts.staffId]);
       const s = await loadBookingSettings(c);

@@ -4,6 +4,31 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.28.0] · 2027-01-02 · Agent: Claude
+- **Commission Control Center, build plan Phase 5** (owner, 2 Jan: "ok proceed to phase 5"; DEC-39). Nothing is paid and **no rate is
+  set**: until two people approve a plan, its use and the tour's costs, every sale awards nothing.
+  - **Commissions** in the staff menu (`/admin/commissions`), four tabs. **Plans:** Direct and Sunflower / Unilevel, versions, the
+    depth editor (on or off, percentage, fixed per booking or traveller, monthly tiers, base, limits, own sales, order), strict or
+    compressed, deepest paid step apart from the search limit, repeat bookings, caps, company floor; the plan in words with
+    warnings; changes since the last version; preview on a described sale, a real booking, after a refund, and over past bookings.
+    **Where plans apply:** departure, tour, category, company default, or an explicit "No commission". **Costs** per tour or
+    departure. **Earnings:** months, entries, how each was worked out, sales waiting for a person, corrections, closing a month.
+  - Every step has two people. A plan that pays beyond the seller cannot go live until counsel's review of that exact version is
+    recorded by someone other than its author.
+  - A booking freezes its plan, costs and terms at checkout. Awards are calculated once the sale is eligible, never twice; a refund,
+    cancellation or credit correction adds a change in the current month. A Member who bought the trip is skipped.
+  - Members: earnings by month with reasons and a CSV, an earning or estimate per sale, and the terms of each tour on Share.
+- Negative rupees now read "-₹196", and paise show two digits ("₹80.40"), everywhere.
+- Migration 0020 (additive). New grants: finance preparer and Owner read plans; the Owner reads earnings. New option
+  `earnings_estimates` (on). Bookings made before this release have no frozen plan and earn nothing.
+  - From the automatic review: corrections shrink with the sale's budget and leave with a moved credit; sales waiting for costs never
+    block later ones; the replay over past bookings keeps monthly limits and tiers.
+- Verified: see the pull request; the build plan's ₹1,400, ₹1,300 and ₹1,250 examples, skip against compression, No commission,
+  later versions, repeated and parallel calculation, refunds, month closing; browser tests on desktop and phone sizes.
+- Not verified: real rates, costs and counsel's review (owner), real payments, a real phone, Safari, a screen reader, the live server.
+- Next: the owner's costs and rates, counsel's review, then Phase 6 (ledger, payout batches). Binary, Matrix and the other
+  families stay in Phase 8. Proposals: awards on add-ons, first-customer and seasonal awards.
+
 ## [0.27.0] · 2026-12-29 · Agent: Claude
 - **One signed-in area for Customers and Members** (owner, 29 Dec: "lets start build user/member dashboard"; DEC-38). It
   replaces the long single Member page and the Customer page that still said "arrives with Phase 3" for payments and

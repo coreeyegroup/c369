@@ -200,7 +200,8 @@ describe('Member and Freelancer workspaces (PostgreSQL)', { skip: skipNoDb }, ()
     ashaCode = (await pool.query('SELECT member_code FROM app_user WHERE id = $1', [ashaId])).rows[0].member_code;
     assert.match(ashaCode, /^M\d{6}$/);
     // No money, points or award anywhere for joining or sponsoring.
-    const tables = (await pool.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name ~ '(award|commission|payout|ledger|point|bonus)'`)).rows;
+    for (const t of ['commission_entry', 'commission_calculation', 'commission_adjustment']) assert.equal((await pool.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n, 0, t);
+    const tables = (await pool.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name ~ '(payout|ledger|point|bonus)'`)).rows;
     assert.deepEqual(tables, []);
   });
 

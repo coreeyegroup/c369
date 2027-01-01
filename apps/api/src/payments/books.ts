@@ -55,4 +55,4 @@ export async function amend(c: PoolClient, bookingId: string, kind: string, reas
   await c.query('INSERT INTO booking_amendment (booking_id, kind, details, price_delta, actor_id, reason) VALUES ($1, $2, $3, $4, $5, $6)', [bookingId, kind, JSON.stringify(details), priceDelta, actor, reason]);
 }
 
-export const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+export const inr = (p: number) => `${p < 0 ? '-' : ''}₹${(Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
