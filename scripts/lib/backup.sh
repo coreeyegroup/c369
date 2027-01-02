@@ -140,7 +140,9 @@ backup_rehearse() {
   (cd "$BK_WORK/out/c369" && sha256sum --check --quiet SHA256)
   grep -q '^DATA_KEY=' "$BK_WORK/out/c369/secrets.env" || { BK_STEP='finding DATA_KEY in the copy'; exit 1; }
   BK_STEP='restoring into the empty database'
-  pg_restore --no-owner --exit-on-error --dbname="$RESTORE_URL" "$BK_WORK/out/c369/database.dump"
+  # Tools newer than the database server write a setting (transaction_timeout) at the top that an older server refuses.
+  pg_restore --no-owner --file=- "$BK_WORK/out/c369/database.dump" | sed '1,40{/^SET transaction_timeout = 0;$/d}' > "$BK_WORK/out/restore.sql"
+  DATABASE_URL=$RESTORE_URL bk_sql --single-transaction --file="$BK_WORK/out/restore.sql" >/dev/null
   BK_STEP='checking the restored data'
   read -r -a want < "$BK_WORK/out/c369/COUNTS"
   read -r -a got <<< "$(DATABASE_URL=$RESTORE_URL bk_sql -c "$BK_COUNTS")"

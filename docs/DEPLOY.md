@@ -188,6 +188,7 @@ sudo cp -r restore/media/. /var/lib/c369/media/ && sudo chown -R c369:c369 /var/
 rm -rf restore
 ```
 
+An error about `transaction_timeout` from `pg_restore` is harmless (its version is newer than the database).
 The two `DATA_KEY` lines keep the old key, without which stored bank details and sign-in secrets cannot be read. Then run
 `bash scripts/server-backup.sh setup` again on the new server.
 
