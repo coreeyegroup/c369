@@ -148,11 +148,17 @@ export class PayoutService implements OnModuleInit, OnModuleDestroy {
       const total = await this.mayMove(c, by, id, 'payouts.batch.release');
       await c.query(`UPDATE payout_batch SET status = 'released', released_by = $2, released_at = now() WHERE id = $1`, [id, by.id]);
       const now = new Map((await loadPayables(c, b.programme, await loadFinanceSettings(c), { batchId: id })).filter((p) => p.test === b.test).map((p) => [p.userId, p]));
-      const items = (await c.query('SELECT id, user_id, account_id, gross FROM payout_item WHERE batch_id = $1', [id])).rows;
+      const items = (await c.query(
+        `SELECT i.id, i.user_id, i.account_id, i.gross, ARRAY(SELECT coalesce(s.commission_entry_id::text, s.work_assignment_id::text) FROM payout_source s WHERE s.item_id = i.id) AS sources FROM payout_item i WHERE i.batch_id = $1`,
+        [id],
+      )).rows;
       const sent: string[] = [];
       for (const i of items) {
         const p = now.get(i.user_id);
-        const why = !p || p.amount < Number(i.gross) ? `Less is payable now (${inr(Math.max(0, p?.amount ?? 0))})` : (p.blocked ?? (p.accountId !== i.account_id ? 'The bank details changed after approval' : null));
+        const free = new Set(p?.sources.map((x) => x.id)); // the very earnings that were approved, not newer ones in their place
+        const why = !p || p.amount < Number(i.gross) ? `Less is payable now (${inr(Math.max(0, p?.amount ?? 0))})`
+          : !i.sources.every((x: string) => free.has(x)) ? 'An approved sale is held or changed'
+          : (p.blocked ?? (p.accountId !== i.account_id ? 'The bank details changed after approval' : null));
         if (why) await PayoutService.drop(c, i.id, why);
         else sent.push(i.id);
       }

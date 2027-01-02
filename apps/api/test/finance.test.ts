@@ -227,6 +227,24 @@ describe('Finance and payouts (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.deepEqual(differences(await ledger()), []);
   });
 
+  it('a sale held after approval is not paid, even when a newer sale covers the amount', async () => {
+    const closeAwards = () => w.timeTravel(`UPDATE commission_entry SET month = $1 WHERE month = $2`, [istMonthAt(-1), istMonthAt(0)]);
+    const held = await w.sale();
+    await closeAwards();
+    const id = await approved();
+    await w.sale();
+    await closeAwards();
+    const by = (await w.pool.query(`SELECT id FROM app_user WHERE username = 'comp.f'`)).rows[0].id;
+    await w.pool.query(`INSERT INTO programme_hold (booking_id, reason, placed_by) VALUES ($1, 'check', $2)`, [held.id, by]);
+    await release(id);
+    const row = (await batch(id)).items.find((i) => i.userId === w.members[0]!.id)!;
+    assert.equal(row.status, 'skipped');
+    assert.match(row.reason!, /held or changed/i);
+    await w.pool.query('UPDATE programme_hold SET released_at = now()');
+    await w.award();
+    assert.deepEqual(differences(await ledger()), []);
+  });
+
   it('a Member sees their own payouts and nothing about customers', async () => {
     const mine = await ok(w.members[3]!.c.call('GET', '/api/me/payouts'));
     assert.ok(mine.payouts.some((p: { status: string; gross: number; withheld: number; test: boolean }) => p.status === 'settled' && p.gross === 100 * R && p.withheld === 5 * R && p.test));
@@ -324,6 +342,8 @@ describe('Finance and payouts (PostgreSQL)', { skip: skipNoDb }, () => {
     assert.ok(l.checks.some((c) => c.level === 'alert' && /payments/.test(c.what)));
     assert.ok(l.checks.some((c) => c.level === 'alert' && /backup/i.test(c.what)), 'no off-server backup yet');
     assert.ok(differences(l).some((c) => /do not balance/.test(c.what)));
+    await w.pool.query(`INSERT INTO backup_run (kind, ok, off_server, file, bytes, detail, at) VALUES ('backup', true, true, 'a', 1, '', now()), ('restore_test', true, true, 'a', 1, '', now() - interval '1 day'), ('restore_test', false, false, '', 0, 'Stopped while: decrypting', now())`);
+    assert.ok((await ledger()).checks.some((c) => /last restore rehearsal failed/.test(c.what)), 'a newer failure is not hidden by an older success');
     assert.ok(differences(l).some((c) => /Member/.test(c.what)));
     assert.ok(differences(l).some((c) => /bank statement/i.test(c.what)));
     assert.match((await payable(1))?.blocked ?? '', /bank statement/i);

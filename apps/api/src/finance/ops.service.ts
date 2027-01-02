@@ -35,7 +35,7 @@ export class OpsService implements OnModuleInit, OnModuleDestroy {
 
   async view(): Promise<OpsView> {
     const jobs = await this.db.pool.query('SELECT * FROM job_run WHERE name = ANY($1) ORDER BY name', [[...JOBS.keys()]]);
-    const last = (kind: string) => this.db.pool.query(`SELECT * FROM backup_run WHERE kind = $1 ${kind === 'backup' ? 'AND ok' : ''} ORDER BY off_server DESC, at DESC LIMIT 1`, [kind]).then((r) => r.rows[0]);
+    const last = (kind: string) => this.db.pool.query(`SELECT * FROM backup_run WHERE kind = $1 ${kind === 'backup' ? 'AND ok ORDER BY off_server DESC,' : 'ORDER BY'} at DESC LIMIT 1`, [kind]).then((r) => r.rows[0]);
     const [b, t] = [await last('backup'), await last('restore_test')];
     return {
       jobs: jobs.rows.map((r) => ({ name: r.name, lastOk: iso(r.last_ok_at), lastError: r.last_error, errorAt: iso(r.last_error_at) })),
