@@ -15,6 +15,7 @@ Server: `coreeye@core-node`, checkout `~/c369`, site `https://linkup369.com`. Ru
 | `/etc/c369/c369.env` | Settings: domain, ports, environment (readable) |
 | `/etc/c369/secrets.env` | `DATABASE_URL` with the generated password (`root:c369`, mode 640) |
 | `/var/backups/c369/` | Database backup (`.dump`) and photos backup (`-media.tar.gz`, 0.9.0) taken before every deploy (newest 14 of each kept) |
+| `/var/backups/c369/nightly/` | Encrypted nightly backup of database, photos and settings (0.29.0), copied outside the server once set up |
 | `/var/lib/c369/media/` | Uploaded tour photos (0.9.0); created by systemd (`StateDirectory`) for `c369-api` |
 | `/etc/caddy/Caddyfile` | Shared with other sites; c369's block sits between `# >>> c369 managed site` marker lines |
 | services | `c369-api` (127.0.0.1:4100), `c369-web` (127.0.0.1:3100), `caddy`, `postgresql` |
@@ -137,6 +138,10 @@ work again without two-step sign-in. Owner and Payout releaser role holders keep
 website stops showing tours and bookings until 0.7.0 is back; nothing is lost. Holds that expire meanwhile are
 released by 0.7.0's sweep within a minute of its return.
 
+**Rolling back below 0.29.0** (to 0.28.0) needs no step first: 0.28.0 ignores the ledger and payout tables. Payouts already sent
+stay recorded; nothing is sent or posted until 0.29.0 is back, which then catches up. Do not pay by hand meanwhile. The nightly
+backup stops too, because it runs from the live release.
+
 ## Restore the database (only when data itself must go back)
 
 ```
@@ -148,7 +153,44 @@ sudo systemctl start c369-api c369-web && bash scripts/server-status.sh
 
 Restoring replaces the data written since that backup. Restore the photos from the same time too:
 `sudo systemctl stop c369-api && sudo mv /var/lib/c369/media /var/lib/c369/media.old && sudo tar -xzf /var/backups/c369/<file>-media.tar.gz -C /var/lib/c369 && sudo systemctl start c369-api`.
-Copy backups off the server as well (build plan Phase 6).
+Copies outside the server: next section.
+
+## Backups outside the server
+
+Every night at 3:00 (India) `c369-backup.timer` makes one encrypted file with the database, the photos, `c369.env` and
+`secrets.env` in `/var/backups/c369/nightly/` (newest 2 kept). Until you choose a second place it stays on this server, which
+does not help if the whole server is lost. Choose one, once:
+
+```
+bash scripts/server-backup.sh setup          # another server (SSH), cloud storage (rclone) or a second disk; makes the first copy
+bash scripts/server-backup.sh show-key       # the key that opens the files: keep it away from this server
+bash scripts/server-backup.sh test-restore   # fetches the newest copy, restores it into a spare database, checks it, removes it
+```
+
+Later: `bash scripts/server-backup.sh run` makes one now, `status` lists the last ones. Each run is recorded and shown on the
+Finance and Developer pages, with a warning when a copy is late or a rehearsal is missing or older than three months.
+
+- Without the key nobody can open the copies, and without `DATA_KEY` (inside them) bank details and PANs cannot be read.
+- Nothing is ever deleted at the destination. Set a rule there (for example keep 30 days) as your CA and counsel advise. At a cloud
+  provider, give the key for this server permission to add files only, if it offers that, so a break-in here cannot erase the copies.
+- Cloud storage may cost money; choosing it is your decision.
+
+**The server is lost.** On a new Ubuntu server: clone the repository, run `bash scripts/server-install.sh`, copy the newest file
+there, then (it asks for the key):
+
+```
+mkdir restore && gpg --decrypt <file>-c369.tar.gpg | tar -x -C restore
+sudo sed -i -e '/^DATA_KEY=/d' -e '/^BACKUP_PASSPHRASE=/d' /etc/c369/secrets.env
+grep -E '^(DATA_KEY|BACKUP_PASSPHRASE)=' restore/c369/secrets.env | sudo tee -a /etc/c369/secrets.env >/dev/null
+sudo -u c369 bash -c 'set -a; . /etc/c369/secrets.env; pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL"' < restore/c369/database.dump
+bash scripts/server-deploy.sh
+sudo cp -r restore/media/. /var/lib/c369/media/ && sudo chown -R c369:c369 /var/lib/c369/media
+rm -rf restore
+```
+
+An error about `transaction_timeout` from `pg_restore` is harmless (its version is newer than the database).
+The two `DATA_KEY` lines keep the old key, without which stored bank details and sign-in secrets cannot be read. Then run
+`bash scripts/server-backup.sh setup` again on the new server.
 
 ## Change a setting
 

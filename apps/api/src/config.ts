@@ -56,6 +56,12 @@ export interface Config {
    * webhookSecret signs provider events (PAYMENT_WEBHOOK_SECRET in secrets.env; a development value otherwise).
    */
   payments: { provider: 'sandbox' | 'off'; webhookSecret: string; sweepSeconds: number };
+  /**
+   * Payouts to Members and Freelancers (0.29.0, DEC-40). "sandbox" pays test earnings with test money; "off" pays nothing.
+   * Default: sandbox wherever payments are sandbox, else off. No live payout company is wired, so money earned for real is
+   * shown as owed and cannot be sent: a live one needs the owner's approval and its own adapter (AGENTS.md §4 rule 7).
+   */
+  payouts: { provider: 'sandbox' | 'off' };
   /** Customer text messages (0.23.0): "sandbox" writes them to the outbox and the desk without sending; "off" writes none. */
   sms: { provider: 'sandbox' | 'off' };
 }
@@ -70,6 +76,12 @@ function paymentsConfig(env: string): Config['payments'] {
     (env === 'production' ? randomBytes(32).toString('base64url') : createHash('sha256').update(`c369 payment webhook ${env}`).digest('base64url'));
   const sweep = Number(process.env.PAYMENT_SWEEP_SECONDS ?? 60);
   return { provider: provider as Config['payments']['provider'], webhookSecret: secret, sweepSeconds: Number.isFinite(sweep) && sweep >= 1 ? sweep : 60 };
+}
+
+function payoutsConfig(payments: string): Config['payouts'] {
+  const provider = (process.env.PAYOUT_PROVIDER || payments).trim().toLowerCase();
+  if (!['sandbox', 'off'].includes(provider)) throw new Error(`PAYOUT_PROVIDER must be sandbox or off (got "${provider}"). A live payout company needs the owner's approval and its own adapter.`);
+  return { provider: provider as Config['payouts']['provider'] };
 }
 
 function smsConfig(): Config['sms'] {
@@ -127,6 +139,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
   const port = Number(process.env.API_PORT ?? 4100);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error(`API_PORT is not a valid port: ${process.env.API_PORT}`);
   const env = process.env.APP_ENV ?? 'development';
+  const payments = paymentsConfig(env);
   return {
     env,
     host: process.env.API_HOST ?? '127.0.0.1',
@@ -141,7 +154,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     mediaDir: process.env.MEDIA_DIR || (process.env.STATE_DIRECTORY ? join(process.env.STATE_DIRECTORY.split(':')[0], 'media') : join(root, 'var', 'media')),
     mediaMaxBytes: Math.round((Number(process.env.MEDIA_MAX_MB ?? 5) || 5) * 1024 * 1024),
     email: emailConfig(),
-    payments: paymentsConfig(env),
+    payments,
+    payouts: payoutsConfig(payments.provider),
     sms: smsConfig(),
     ...overrides,
   };

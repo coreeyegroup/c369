@@ -18,10 +18,11 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Pool, PoolClient } from 'pg';
 import { ATTRIBUTION_RULE, ELIGIBILITY_RULE, type AttributionRow, type EligibilityState, type HoldRow, type MemberSales, type ProgrammeSettings } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { every } from '../common/jobs';
 import { CONFIG, type Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
-import { totalsOf } from '../payments/books';
+import { TOTALS } from '../payments/books';
 import { todayIst } from '../payments/money';
 import { workOutEligibility } from './eligibility';
 import { ACTIVE_MEMBER, findMember, initials, istMonth, loadProgrammeSettings, memberActive } from './programme.common';
@@ -48,8 +49,7 @@ export class AttributionService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.refreshAll().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'eligibility sweep failed', error: (e as Error).message }))), this.cfg.payments.sweepSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'eligibility', this.cfg.payments.sweepSeconds, () => this.refreshAll());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
@@ -107,42 +107,45 @@ export class AttributionService implements OnModuleInit, OnModuleDestroy {
 
   /* ---------- Eligibility ---------- */
 
+  /** What each booking's credited line should say now, and whether that differs from its last row. One query for any number. */
+  private static async workOut(q: Q, bookingIds: string[], s: ProgrammeSettings, today: string) {
+    const { rows } = await q.query(
+      `SELECT b.id, a.version_no, a.member_id, a.self_purchase, b.status, b.fulfillment, to_char(d.end_date, 'YYYY-MM-DD') AS end_date, ${TOTALS},
+              (SELECT count(*)::int FROM payment_dispute x WHERE x.booking_id = b.id AND x.status = 'open') AS open_disputes,
+              ARRAY(SELECT h.reason FROM programme_hold h WHERE h.released_at IS NULL AND (h.booking_id = b.id OR h.member_id = a.member_id) ORDER BY h.placed_at) AS holds,
+              EXISTS (SELECT 1 FROM app_user u WHERE u.id = a.member_id AND ${ACTIVE_MEMBER}) AS member_active,
+              e.state AS last_state, e.reason AS last_reason, e.basis AS last_basis, e.attribution_version AS last_version, e.member_id AS last_member
+         FROM unnest($1::uuid[]) AS want (id)
+         JOIN booking b ON b.id = want.id JOIN departure d ON d.id = b.departure_id
+         JOIN LATERAL (SELECT * FROM sale_attribution x WHERE x.booking_id = b.id AND x.line_key = 'tour' ORDER BY x.version_no DESC LIMIT 1) a ON true
+         LEFT JOIN LATERAL (SELECT * FROM attribution_eligibility x WHERE x.booking_id = b.id AND x.line_key = 'tour' ORDER BY x.id DESC LIMIT 1) e ON true`,
+      [bookingIds],
+    );
+    return rows.map((a) => {
+      const line = { bookingId: a.id as string, version: a.version_no as number, memberId: a.member_id as string | null };
+      // Unattributed (or corrected to nobody): close an earlier credit once.
+      if (!a.member_id) return { ...line, state: 'not_eligible', reason: 'No Member is credited', basis: 0, evidence: {}, changed: !!a.last_member };
+      const input = {
+        selfPurchase: a.self_purchase, selfPurchaseCounts: s.self_purchase_counts, bookingStatus: a.status, fulfillment: a.fulfillment, endDate: a.end_date, today,
+        holdDays: s.eligibility_hold_days, value: Number(a.value), paid: Number(a.paid), refunded: Number(a.refunded), disputed: Number(a.disputed), openDisputes: a.open_disputes, holds: a.holds as string[],
+        memberActive: a.member_active as boolean,
+      };
+      const r = workOutEligibility(input);
+      return {
+        ...line, state: r.state, reason: r.reason, basis: r.basis, evidence: { ...input, eligibleFrom: r.eligibleFrom },
+        changed: !(a.last_state === r.state && a.last_reason === r.reason && Number(a.last_basis) === r.basis && a.last_version === a.version_no),
+      };
+    });
+  }
+
   /** Works out the current eligibility of one booking's credited line and appends a row if it changed. */
   static async refreshOne(q: Q, bookingId: string, s: ProgrammeSettings, today = todayIst()): Promise<void> {
-    const { rows } = await q.query(
-      `SELECT a.version_no, a.member_id, a.self_purchase, b.status, b.fulfillment, to_char(d.end_date, 'YYYY-MM-DD') AS end_date,
-              (SELECT count(*)::int FROM payment_dispute x WHERE x.booking_id = b.id AND x.status = 'open') AS open_disputes,
-              ARRAY(SELECT h.reason FROM programme_hold h WHERE h.released_at IS NULL AND (h.booking_id = b.id OR h.member_id = a.member_id) ORDER BY h.placed_at) AS holds
-         FROM (SELECT * FROM sale_attribution WHERE booking_id = $1 AND line_key = 'tour' ORDER BY version_no DESC LIMIT 1) a
-         JOIN booking b ON b.id = a.booking_id JOIN departure d ON d.id = b.departure_id`,
-      [bookingId],
-    );
-    const a = rows[0];
-    if (!a) return;
-    const last = await q.query(`SELECT state, reason, basis, attribution_version, member_id FROM attribution_eligibility WHERE booking_id = $1 AND line_key = 'tour' ORDER BY id DESC LIMIT 1`, [bookingId]);
-    if (!a.member_id) {
-      // Unattributed (or corrected to nobody): close an earlier credit once.
-      if (last.rows[0] && last.rows[0].member_id) {
+    for (const r of await AttributionService.workOut(q, [bookingId], s, today))
+      if (r.changed)
         await q.query(
-          `INSERT INTO attribution_eligibility (booking_id, attribution_version, member_id, state, reason, basis, evidence, rule) VALUES ($1, $2, NULL, 'not_eligible', 'No Member is credited', 0, '{}', $3)`,
-          [bookingId, a.version_no, ELIGIBILITY_RULE],
+          `INSERT INTO attribution_eligibility (booking_id, attribution_version, member_id, state, reason, basis, evidence, rule) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [r.bookingId, r.version, r.memberId, r.state, r.reason, r.basis, JSON.stringify(r.evidence), ELIGIBILITY_RULE],
         );
-      }
-      return;
-    }
-    const t = await totalsOf(q, bookingId);
-    const input = {
-      selfPurchase: a.self_purchase, selfPurchaseCounts: s.self_purchase_counts, bookingStatus: a.status, fulfillment: a.fulfillment, endDate: a.end_date, today,
-      holdDays: s.eligibility_hold_days, value: t.value, paid: t.paid, refunded: t.refunded, disputed: t.disputed, openDisputes: a.open_disputes, holds: a.holds as string[],
-      memberActive: await memberActive(q, a.member_id),
-    };
-    const r = workOutEligibility(input);
-    const prev = last.rows[0];
-    if (prev && prev.state === r.state && prev.reason === r.reason && Number(prev.basis) === r.basis && prev.attribution_version === a.version_no) return;
-    await q.query(
-      `INSERT INTO attribution_eligibility (booking_id, attribution_version, member_id, state, reason, basis, evidence, rule) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [bookingId, a.version_no, a.member_id, r.state, r.reason, r.basis, JSON.stringify({ ...input, eligibleFrom: r.eligibleFrom }), ELIGIBILITY_RULE],
-    );
   }
 
   /** Refreshes every credited line that is not settled for good (all but cancelled, older than a year after the trip). */
@@ -154,7 +157,10 @@ export class AttributionService implements OnModuleInit, OnModuleDestroy {
           AND d.end_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date - 400`,
       [memberId ?? null],
     );
-    for (const r of rows) await AttributionService.refreshOne(this.db.pool, r.booking_id, s);
+    // Compared a thousand at a time; only the few that changed are written, each after a fresh look.
+    for (let i = 0; i < rows.length; i += 1000)
+      for (const r of await AttributionService.workOut(this.db.pool, rows.slice(i, i + 1000).map((x) => x.booking_id), s, todayIst()))
+        if (r.changed) await AttributionService.refreshOne(this.db.pool, r.bookingId, s);
     return rows.length;
   }
 

@@ -30,7 +30,7 @@ export default async function MembersAdmin({ searchParams }: { searchParams: Pro
     <main className="dash">
       <StaffNav account={account} current="members" />
       <h1>Members</h1>
-      <p>Member enrolments and agreements, who introduced whom, which Member each booking is credited to and why, holds, KYC and Members&apos; questions. Nothing here pays money: plans and earnings are under Commissions, and payouts come later.</p>
+      <p>Member enrolments and agreements, who introduced whom, which Member each booking is credited to and why, holds, KYC and Members&apos; questions. Nothing here pays money: plans and earnings are under Commissions, and payouts under Finance.</p>
       <MembersDesk me={account.id} can={can} people={people ?? []} credits={credits ?? []} filter={filter} holds={holds ?? []} kyc={kyc ?? []} disputes={disputes ?? []} settings={settings} />
     </main>
   );

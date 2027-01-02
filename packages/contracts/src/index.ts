@@ -9,6 +9,7 @@ import { DEFAULT_SITE_PHOTOS, SitePhotoSchema } from './photos';
 
 export * from './photos';
 export * from './commission';
+export * from './finance';
 
 /** Liveness: the API process is up. Never touches the database. */
 export const HealthSchema = z.object({
@@ -1960,12 +1961,14 @@ export const WorkEventSchema = z.object({ kind: z.string(), note: z.string(), ev
 export const WorkAssignmentSchema = z.object({
   id: z.string(), number: z.string(), freelancerId: z.string(), freelancerName: z.string(), title: z.string(), scope: z.string(), fee: z.number(), dueDate: z.string().nullable(),
   bookingReference: z.string().nullable(), tourTitle: z.string().nullable(), status: z.enum(WORK_STATUSES), createdBy: z.string(), createdById: z.string(),
-  reviewedById: z.string().nullable(), createdAt: z.string(), feeDecidedAt: z.string().nullable(), events: z.array(WorkEventSchema),
+  reviewedById: z.string().nullable(), createdAt: z.string(), feeDecidedAt: z.string().nullable(), test: z.boolean().default(false), events: z.array(WorkEventSchema),
 });
 export type WorkAssignment = z.infer<typeof WorkAssignmentSchema>;
 export const WorkCreateSchema = z.object({
   freelancerId: z.string().uuid(), title: z.string().trim().min(3).max(120), scope: z.string().trim().min(5).max(4000), fee: z.number().int().min(0).max(100_000_000),
   dueDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).default(''), bookingReference: z.string().trim().toUpperCase().max(20).default(''),
+  /** Only to try the system: the fee is test money and can never be paid for real (0.29.0). */
+  test: z.boolean().default(false),
 });
 export const WorkChangeSchema = z.object({
   title: z.string().trim().min(3).max(120), scope: z.string().trim().min(5).max(4000), fee: z.number().int().min(0).max(100_000_000),

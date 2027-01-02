@@ -481,7 +481,7 @@ export function FreelancersDesk(p: { me: string; can: string[]; people: StaffMem
                 const ok = await run(
                   'POST',
                   '/api/admin/work',
-                  { freelancerId: f.get('freelancerId'), title: f.get('title'), scope: f.get('scope'), fee: Math.round(Number(f.get('fee')) * 100), dueDate: String(f.get('dueDate') ?? ''), bookingReference: String(f.get('bookingReference') ?? '') },
+                  { freelancerId: f.get('freelancerId'), title: f.get('title'), scope: f.get('scope'), fee: Math.round(Number(f.get('fee')) * 100), dueDate: String(f.get('dueDate') ?? ''), bookingReference: String(f.get('bookingReference') ?? ''), test: f.get('test') === 'on' },
                   'Work offered; the Freelancer accepts or declines it.',
                 );
                 if (ok) form.reset();
@@ -515,6 +515,9 @@ export function FreelancersDesk(p: { me: string; can: string[]; people: StaffMem
               <label>
                 Booking reference, if the work is for a booking (optional) <input name="bookingReference" maxLength={20} />
               </label>
+              <label className="check">
+                <input name="test" type="checkbox" /> Only a trial: the fee is test money and is never paid for real
+              </label>
               <button type="submit" className="small" disabled={busy}>
                 Offer work
               </button>
@@ -543,6 +546,7 @@ export function FreelancersDesk(p: { me: string; can: string[]; people: StaffMem
               <p style={{ whiteSpace: 'pre-wrap' }}>{w.scope}</p>
               <p>
                 Fee {rupees(w.fee)}
+                {w.test && ' (test money)'}
                 {w.dueDate ? ` · due ${day(w.dueDate)}` : ''}
                 {w.bookingReference ? ` · booking ${w.bookingReference}` : ''} · created by {w.createdBy} · <strong>{WORK_STATUS_WORDS[w.status]}</strong>
               </p>
@@ -567,7 +571,7 @@ export function FreelancersDesk(p: { me: string; can: string[]; people: StaffMem
               )}
               {has('workfees.approve') && w.status === 'completed' && (w.createdById === p.me ? <small>Someone other than the creator approves the fee.</small> : (
                 <>
-                  <NoteAction label={`Approve fee ${rupees(w.fee)}`} placeholder="Note" busy={busy} onSend={(note) => void run('POST', `/api/admin/work/${w.id}/fee`, { approve: true, note }, 'Fee approved (paid when payouts open).')} />
+                  <NoteAction label={`Approve fee ${rupees(w.fee)}`} placeholder="Note" busy={busy} onSend={(note) => void run('POST', `/api/admin/work/${w.id}/fee`, { approve: true, note }, 'Fee approved. It is paid under Finance.')} />
                   <NoteAction label="Refuse fee" placeholder="Why" busy={busy} onSend={(note) => void run('POST', `/api/admin/work/${w.id}/fee`, { approve: false, note }, 'Fee refused.')} />
                 </>
               ))}

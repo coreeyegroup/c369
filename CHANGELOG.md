@@ -4,6 +4,32 @@ One entry per release, newest first. Heading: `## [x.y.z] · YYYY-MM-DD · Agent
 note for the next agent or person: what changed, decisions (DEC), what was verified and what was not, what is next.
 Rules: `AGENTS.md`.
 
+## [0.29.0] · 2027-01-02 · Agent: Claude
+- **Payouts, finance ledger and backups outside the server, build plan Phase 6** (owner, 2 Jan: "proceed to phase 6, build - merge -
+  push - give command to update"; DEC-40). **No real money can be sent:** there is no live payout company, and on the live server
+  payouts are off until the owner approves one.
+  - **Finance** in the staff menu (`/admin/finance`): checks that compare the books with sales, payouts and the bank; payouts; bank
+    details; ledger with entries by two people and exports; supplier bills and payments; closing months; settings.
+  - **Ledger:** double entry, append-only, written only from evidence and never twice.
+  - **Payouts** in batches by three different people. Everyone left out is listed with the reason. A declined, returned or unanswered
+    payout, and a refund after payment, end in the right balance. The bank statement has the last word.
+  - **Members and Freelancers** have a Payouts page: what is owed, what waits and why, each payout, and their bank details (closed until
+    the Owner opens it).
+  - **Backups:** `scripts/server-backup.sh` (`setup`, `show-key`, `run`, `status`, `test-restore`) and a nightly timer. Encrypted before
+    they leave the server. Late copies, missing rehearsals and silent background jobs are shown on Finance and the Developer page, and
+    emailed when an address is set.
+  - **When something goes wrong:** `docs/INCIDENTS.md`.
+- Faster with many sales: bringing eligibility up to date for 12,500 sales takes 0.5 s instead of about 27 s (every minute and on every
+  Finance page).
+- Migration 0021 (additive). New settings: `PAYOUT_PROVIDER`; `BACKUP_DEST` and `BACKUP_PASSPHRASE` (made by the scripts).
+- Verified: see the pull request; a sandbox month earned, closed, paid, confirmed and reconciled without a difference; 50,000 commission
+  lines for 2,000 Members (`apps/api/load/period.ts`), total checked by arithmetic; a real encrypted backup restored; the 0.28.0 tests
+  on the new database (183 of 184; the other one asserts that payout tables do not exist yet).
+- Not verified: a real payout company, bank statement or settlement file; the nightly timer and the SSH and cloud copies on the real
+  server; the CA's and counsel's points in `docs/research/finance-benchmark.md`; Safari, a real phone, a screen reader.
+- Next: owner sets up the second backup place and runs the rehearsal; CA and counsel decisions; then a live payout adapter or a bank
+  upload file (proposal); build plan Phase 7.
+
 ## [0.28.0] · 2027-01-02 · Agent: Claude
 - **Commission Control Center, build plan Phase 5** (owner, 2 Jan: "ok proceed to phase 5"; DEC-39). Nothing is paid and **no rate is
   set**: until two people approve a plan, its use and the tour's costs, every sale awards nothing.

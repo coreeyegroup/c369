@@ -9,6 +9,7 @@
  */
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CONFIG, type Config } from '../config';
+import { every } from '../common/jobs';
 import { DatabaseService } from '../db/database.service';
 import { NotifyService } from '../notify/notify.service';
 import { loadBookingSettings } from '../catalog/catalog.service';
@@ -23,8 +24,7 @@ export class WaitlistOffers implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.offer().catch(() => undefined), this.cfg.payments.sweepSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'waitlist', this.cfg.payments.sweepSeconds, () => this.offer());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);

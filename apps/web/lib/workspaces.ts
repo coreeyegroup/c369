@@ -50,10 +50,8 @@ export const WORKSPACES: Workspace[] = [
     roles: ['member'],
     note: 'Earnings come only from verified retail sales of real tours, products or services. Joining, recruiting or placement earns nothing.',
     // 0.24.0 (DEC-34): enrolment, agreement, link and code, credited bookings, eligibility, statements and questions
-    // are live. 0.28.0 (DEC-39): commission terms, earning amounts and adjustments are live; payouts follow in Phase 6.
-    planned: [
-      { title: 'Payouts', phase: 6, contents: 'Payout statements per period and payment status, after KYC.' },
-    ],
+    // are live. 0.28.0 (DEC-39): commission terms, earning amounts and adjustments are live. 0.29.0 (DEC-40): payouts and bank details are live.
+    planned: [],
   },
   {
     id: 'freelancer',
@@ -64,21 +62,20 @@ export const WORKSPACES: Workspace[] = [
     roles: ['freelancer'],
     note: 'Work fees are approved per assignment and kept separate from Member commissions.',
     // 0.24.0 (DEC-34): onboarding, assignments, submissions, review, fee approval, fee statements and questions are live.
-    planned: [{ title: 'Fee payments', phase: 6, contents: 'Approved fees paid in payout batches, with payment status and remittance.' }],
+    // 0.29.0 (DEC-40): fee payments are live.
+    planned: [],
   },
   {
     id: 'admin',
     title: 'Admin',
     path: '/admin',
     signIn: '/admin/sign-in',
-    summary: 'Office staff controls: accounts, tours, bookings, Members, commissions and the audit trail; payouts and the ledger come later.',
-    roles: ['admin', 'developer', 'owner', 'auditor', 'compliance', 'booking_operator', 'independent_approver', 'support'],
-    permissions: ['access.users.read', 'access.sets.read', 'audit.read', 'catalog.read', 'catalog.tours.update', 'catalog.publish', 'bookings.read', 'cases.read', 'site.pages.edit', 'site.pages.publish', 'members.profile.read', 'attribution.read', 'freelancers.read', 'workfees.approve', 'plans.read', 'earnings.read'],
+    summary: 'Office staff controls: accounts, tours, bookings, Members, commissions, finance and the audit trail.',
+    roles: ['admin', 'developer', 'owner', 'auditor', 'compliance', 'booking_operator', 'independent_approver', 'support', 'finance_preparer', 'payout_releaser'],
+    permissions: ['access.users.read', 'access.sets.read', 'audit.read', 'catalog.read', 'catalog.tours.update', 'catalog.publish', 'bookings.read', 'cases.read', 'site.pages.edit', 'site.pages.publish', 'members.profile.read', 'attribution.read', 'freelancers.read', 'workfees.approve', 'plans.read', 'earnings.read', 'payouts.read', 'ledger.read'],
     planned: [
       { title: 'Travel fulfilment', phase: 3, contents: 'Manifests, supplier vouchers, fulfilment evidence and exceptions.' },
-      { title: 'Payout approval', phase: 6, contents: 'Payout batches waiting for an independent approver.' },
-      { title: 'Finance', phase: 6, contents: 'Payment and refund ledger, run previews, holds, payout approvals, bank reconciliation, period close, exports.' },
-      { title: 'Compliance cases', phase: 6, contents: 'Fraud review and evidence downloads (programme holds are live under Members; customer complaints under Complaints).' },
+      { title: 'Compliance cases', phase: 7, contents: 'Fraud review and evidence downloads (programme holds are live under Members; customer complaints under Complaints).' },
     ],
   },
   {
@@ -90,8 +87,7 @@ export const WORKSPACES: Workspace[] = [
     roles: ['developer'],
     note: 'Developers can change Admin and Developer accounts; nobody can change their own roles. Every change is audited.',
     planned: [
-      { title: 'Background jobs and outbox', phase: '3–6', contents: 'Queued provider events, retries and failures.' },
-      { title: 'Backups and restore checks', phase: 6, contents: 'Latest off-server backup, restore rehearsal results.' },
+      { title: 'Outbox details', phase: 7, contents: 'Queued provider events and messages one by one, with retries.' },
     ],
   },
 ];

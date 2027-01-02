@@ -100,7 +100,7 @@ export async function MyHome({ account, preview }: { account: Account; preview: 
             These are the values of trips you were credited with, not your earnings.{' '}
             {money?.months.length ? (
               <>
-                You have earned <strong>{rupees(earned)}</strong> so far, without test payments. <Link href="/member/statements">See how</Link>. Payouts are not open yet.
+                You have earned <strong>{rupees(earned)}</strong> so far, without test payments. <Link href="/member/statements">See how</Link>, or see <Link href="/member/payouts">your payouts</Link>.
               </>
             ) : (
               'You have not earned a commission yet.'

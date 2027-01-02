@@ -2,16 +2,17 @@
  * Freelancer dashboard (0.24.0, DEC-34, build plan Phase 4): onboarding (status, agreement, profile, KYC), the
  * Freelancer's own assignments with scope, fee and due date (accept or decline, submit work, see review notes), fee
  * statements by month, and questions. Fees are approved by a person who did not create the assignment and are kept
- * apart from Member commissions; payment is Phase 6.
- * Must never: show another Freelancer's work, traveller contacts, or a fee as paid.
+ * apart from Member commissions. 0.29.0: bank details and payouts of approved fees.
+ * Must never: show another Freelancer's work, traveller contacts, or call a fee paid before the payout says so.
  * Consumers: Freelancers (role freelancer).
  */
 import Link from 'next/link';
 import { DISPUTE_SUBJECT_WORDS, ENROLMENT_STATUS_WORDS, WORK_STATUS_WORDS, rupees } from '@c369/contracts';
 import { DashboardHeader, LivePanel, PlannedPanels } from '../../components/Panels';
 import { AcceptAgreement, DisputeForm, FreelancerApplyForm, KycForm, ResignForm, WorkActions } from '../../components/ProgrammeForms';
+import { BankDetails, NextPayout, PayoutList } from '../../components/finance/MyPayouts';
 import { openWorkspace } from '../../lib/guard';
-import { myDisputes, myWork, programmeMe } from '../../lib/session';
+import { myDisputes, myPayouts, myWork, programmeMe } from '../../lib/session';
 import { day, ist } from '../../lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('e
 export default async function FreelancerDashboard() {
   const { account, ws, preview } = await openWorkspace('freelancer');
   const isFreelancer = account.roles.includes('freelancer');
-  const [me, work, disputes] = await Promise.all([programmeMe(), isFreelancer ? myWork() : null, isFreelancer ? myDisputes() : null]);
+  const [me, work, disputes, pay] = await Promise.all([programmeMe(), isFreelancer ? myWork() : null, isFreelancer ? myDisputes() : null, isFreelancer ? myPayouts() : null]);
   const e = me?.freelancer.enrolment ?? null;
   const a = me?.freelancer.agreement;
   const list = work?.assignments ?? [];
@@ -70,6 +71,7 @@ export default async function FreelancerDashboard() {
                   <p style={{ whiteSpace: 'pre-wrap' }}>{w.scope}</p>
                   <p>
                     Fee {rupees(w.fee)}
+                    {w.test ? ' (a trial: test money, never paid)' : ''}
                     {w.dueDate ? ` · due ${day(w.dueDate)}` : ''}
                     {w.tourTitle ? ` · for ${w.tourTitle}` : ''}
                   </p>
@@ -121,7 +123,7 @@ export default async function FreelancerDashboard() {
               </table>
             </div>
           )}
-          <p className="hint">Approved fees are paid in payout batches once payouts open. Work fees are separate from any Member commission.</p>
+          <p className="hint">Approved fees are paid in payout batches; see Payouts below. Work fees are separate from any Member commission.</p>
           {closed.length > 0 && (
             <details>
               <summary>Earlier assignments ({closed.length})</summary>
@@ -135,6 +137,15 @@ export default async function FreelancerDashboard() {
             </details>
           )}
         </LivePanel>
+        {pay && (
+          <LivePanel title="Payouts" wide>
+            <NextPayout data={pay} programme="freelancer" />
+            <h3>Your bank details</h3>
+            <BankDetails data={pay} />
+            <h3>Payouts so far</h3>
+            <PayoutList data={pay} programme="freelancer" />
+          </LivePanel>
+        )}
         {isFreelancer && (
           <LivePanel title="Questions and disputes" wide>
             {(disputes ?? []).length > 0 && (

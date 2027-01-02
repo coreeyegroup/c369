@@ -8,6 +8,8 @@ import { AccessStatus } from '../../components/AccessStatus';
 import { StaffNav } from '../../components/StaffNav';
 import { DashboardHeader, LivePanel, PlannedPanels } from '../../components/Panels';
 import { openWorkspace } from '../../lib/guard';
+import { ist } from '../../lib/format';
+import { opsView } from '../../lib/session';
 import { apiStatus, webRelease } from '../../lib/release';
 import { WORKSPACES } from '../../lib/workspaces';
 
@@ -18,6 +20,7 @@ export default async function DeveloperDashboard() {
   const { account, ws, preview } = await openWorkspace('developer');
   const web = webRelease();
   const { health, ready, error } = await apiStatus();
+  const ops = await opsView();
   const db = ready?.checks.database;
   const mig = ready?.checks.migrations;
   return (
@@ -49,6 +52,33 @@ export default async function DeveloperDashboard() {
               </tr>
             </tbody>
           </table>
+        </LivePanel>
+        <LivePanel title="Background jobs and backups">
+          {!ops ? (
+            <p className="empty">Could not be loaded, or your roles do not include it.</p>
+          ) : (
+            <table>
+              <tbody>
+                <tr>
+                  <th scope="row">Backup outside the server</th>
+                  <td>{ops.backup?.offServer ? ist(ops.backup.at) : 'none yet; see docs/DEPLOY.md'}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Restore rehearsal</th>
+                  <td>{ops.restoreTest ? `${ist(ops.restoreTest.at)} · ${ops.restoreTest.ok ? 'passed' : 'failed'}` : 'none yet'}</td>
+                </tr>
+                {ops.jobs.map((j) => (
+                  <tr key={j.name}>
+                    <th scope="row">Job: {j.name}</th>
+                    <td>
+                      {j.lastOk ? `last worked ${ist(j.lastOk)}` : 'has not worked yet'}
+                      {j.errorAt && (!j.lastOk || j.errorAt > j.lastOk) && ` · failing: ${j.lastError}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </LivePanel>
         <LivePanel title="Every dashboard">
           <ul className="roles">

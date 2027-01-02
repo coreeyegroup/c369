@@ -3,6 +3,20 @@
 Status ladder per capability: `designed → implemented → verified (sandbox) → approved → assigned → active`.
 Never report a higher step than the evidence shows.
 
+## v0.29.0 · Phase 6: finance, payouts and recovery (DEC-40)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Ledger from evidence, checks, two-person entries, month closing, exports | verified (sandbox) | `apps/api/test/finance.test.ts`, `e2e/finance.spec.ts` |
+| Payout batches by three people; declined, returned, unanswered, refunded after payment, replayed | verified (sandbox) | `apps/api/test/finance.test.ts` |
+| A month of 50,000 lines, no difference, total by arithmetic | verified (sandbox) | `apps/api/load/period.ts` (run by hand) |
+| Bank details, Payouts page for Members and Freelancers | implemented, verified locally | `e2e/finance.spec.ts`, `e2e/dashboards.spec.ts` |
+| Nightly encrypted backup and restore rehearsal | implemented, verified locally | `scripts/tests/backup.test.mjs` |
+| Same on the real server, copied to a second place | open (owner) | `bash scripts/server-backup.sh setup` |
+| Incident plan; older release on the new database | written; checked locally | `docs/INCIDENTS.md`; 0.28.0 tests, 183 of 184 (the other asserts there are no payout tables) |
+| Release of live payouts and their credentials | not approved (owner, CA, counsel) | `docs/research/finance-benchmark.md` |
+| Bank upload file for paying by net banking | proposed, not built | |
+
 ## v0.28.0 · Phase 5: Commission Control Center (DEC-39)
 
 | Item | Status | Evidence |
@@ -304,6 +318,11 @@ business and is not started in this repository. Open decisions: `docs/specs/Link
 6. Storefront follow-ups (proposals, DEC-19): S3-compatible photo storage, image resizing, email wording as settings.
 
 ## Hand-over notes
+- 0.29.0 (Claude): DEC-40. API `apps/api/src/finance/`: `ledger.posting.ts` (evidence to journals; a new kind of money event needs a
+  branch in `PENDING` and in `lines`), `payables.ts` (who can be paid and why not), `payout.service.ts`, `payout.provider.ts` (a live
+  company is a new class plus a value in `config.ts`), `ledger.service.ts` (checks, entries, months, exports), `ops.service.ts`
+  (jobs, backups, alerts). Every timer goes through `common/jobs.ts`. `AttributionService.workOut` reads many bookings at once.
+  Backups: `scripts/server-backup.sh`, `scripts/lib/backup.sh`, units in `deploy/systemd/`. Load check: `apps/api/load/period.ts`.
 - 0.28.0 (Claude): DEC-39. API `apps/api/src/commission/`: `engine.ts` (pure calculation), `commission.facts.ts` (which plan, costs,
   sponsor line), `commission.service.ts` (awards, corrections, months, Member views), `plan.service.ts` (versions, assignments,
   costs, previews). `freezePlan` runs inside checkout. Contracts `packages/contracts/src/commission.ts`. Web

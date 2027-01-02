@@ -15,6 +15,11 @@ Browser ──HTTPS──▶ Caddy (443, certificates) ──┬─ /api/*  ─�
 | `scripts/` | Server scripts (`server-*.sh`), release tools, smoke test. |
 | `deploy/` | Caddy site and systemd unit templates. |
 
+Money out (0.29.0): `finance/ledger.posting.ts` turns evidence into balanced journals, each with a key made from that evidence;
+`payables.ts` says who can be paid and why not; `payout.service.ts` moves a batch from prepared to approved to released by three
+people and sends each payout through `payout.provider.ts` with the payout's own id as the key. Background jobs record a heartbeat
+(`common/jobs.ts`), which the Finance and Developer pages watch. When something goes wrong: `docs/INCIDENTS.md`.
+
 Principles: money as integer paise; UTC storage; append-only journals (`forbid_update_delete()` guard from
 `0001_foundation`); idempotency keys on every external event; background work through a PostgreSQL outbox before any
 queue product; providers behind adapters; configuration from environment variables.

@@ -42,7 +42,7 @@ jobs:
             node scripts/release-check.mjs
           fi
       - name: Shell scripts
-        run: shellcheck -x scripts/*.sh scripts/lib/server.sh
+        run: shellcheck -x scripts/*.sh scripts/lib/*.sh
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck

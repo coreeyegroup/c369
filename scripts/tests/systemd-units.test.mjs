@@ -21,4 +21,9 @@ describe('systemd units', () => {
       assert.match(unit(name), /^Restart=on-failure$/m, name);
     }
   });
+  it('runs the backup every night as the app user, from the live release (0.29.0)', () => {
+    assert.match(unit('c369-backup.timer'), /^OnCalendar=\*-\*-\* 03:00:00 Asia\/Kolkata$/m);
+    assert.match(unit('c369-backup.service'), /^ExecStart=\/bin\/bash __HOME__\/current\/scripts\/server-backup.sh nightly$/m);
+    assert.match(unit('c369-backup.service'), /^User=__APP_USER__$/m);
+  });
 });

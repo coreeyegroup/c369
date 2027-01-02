@@ -38,7 +38,7 @@ export class WorkService {
     return rows.map((r) => ({
       id: r.id, number: r.number, freelancerId: r.freelancer_id, freelancerName: r.freelancer_name, title: r.title, scope: r.scope, fee: Number(r.fee), dueDate: r.due ?? null,
       bookingReference: r.reference ?? null, tourTitle: r.tour_title ?? null, status: r.status, createdBy: r.created_by_name, createdById: r.created_by,
-      reviewedById: r.reviewed_by ?? null, createdAt: r.created_at.toISOString(), feeDecidedAt: r.fee_decided_at ? r.fee_decided_at.toISOString() : null,
+      reviewedById: r.reviewed_by ?? null, createdAt: r.created_at.toISOString(), feeDecidedAt: r.fee_decided_at ? r.fee_decided_at.toISOString() : null, test: r.test,
       events: ev.rows.filter((e) => e.assignment_id === r.id).map((e) => ({ kind: e.kind, note: e.note, evidence: e.evidence, actor: e.display_name ?? null, at: e.at.toISOString(), details: e.details ?? {} })),
     }));
   }
@@ -107,7 +107,7 @@ export class WorkService {
     return status ? this.rows('w.status = $1', [status]) : this.rows('true', []);
   }
 
-  async create(by: Principal, input: { freelancerId: string; title: string; scope: string; fee: number; dueDate: string; bookingReference: string }, meta: RequestMeta): Promise<string> {
+  async create(by: Principal, input: { freelancerId: string; title: string; scope: string; fee: number; dueDate: string; bookingReference: string; test: boolean }, meta: RequestMeta): Promise<string> {
     if (input.freelancerId === by.id) throw new ForbiddenException('Nobody can assign work to themselves.');
     return this.db.tx(async (c) => {
       const f = await c.query(
@@ -123,9 +123,9 @@ export class WorkService {
         bookingId = b.rows[0].id;
       }
       const { rows } = await c.query(
-        `INSERT INTO work_assignment (number, freelancer_id, title, scope, fee, due_date, booking_id, status, created_by)
-         VALUES ('W-' || lpad(nextval('work_assignment_seq')::text, 6, '0'), $1, $2, $3, $4, $5, $6, 'offered', $7) RETURNING id`,
-        [input.freelancerId, input.title, input.scope, input.fee, input.dueDate || null, bookingId, by.id],
+        `INSERT INTO work_assignment (number, freelancer_id, title, scope, fee, due_date, booking_id, status, created_by, test)
+         VALUES ('W-' || lpad(nextval('work_assignment_seq')::text, 6, '0'), $1, $2, $3, $4, $5, $6, 'offered', $7, $8) RETURNING id`,
+        [input.freelancerId, input.title, input.scope, input.fee, input.dueDate || null, bookingId, by.id, input.test],
       );
       await WorkService.event(c, rows[0].id, 'offered', by.id, '', '', { fee: input.fee });
       await audit(c, { actorType: 'user', actorId: by.id, action: 'work.offered', entityType: 'work_assignment', entityId: rows[0].id, requestId: meta.requestId, details: { freelancerId: input.freelancerId, fee: input.fee } });

@@ -1,0 +1,24 @@
+# Rendered by scripts/lib/server.sh into /etc/systemd/system/. Edit this file in the repository, not on the server.
+# One encrypted backup of the database, photos and settings, copied outside the server (0.29.0, DEC-40). Started by the timer.
+[Unit]
+Description=LinkUp369 nightly backup
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__APP_USER__
+Group=__APP_USER__
+EnvironmentFile=/etc/c369/c369.env
+EnvironmentFile=/etc/c369/secrets.env
+ExecStart=/bin/bash __HOME__/current/scripts/server-backup.sh nightly
+StateDirectory=c369
+StateDirectoryMode=0750
+ReadWritePaths=/var/backups/c369
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

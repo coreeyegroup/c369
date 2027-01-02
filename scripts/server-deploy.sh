@@ -35,6 +35,7 @@ fi
 # 1. Toolchain, services and Caddy site as this commit defines them (each only changes when the repo changed it).
 ensure_node
 ensure_data_key
+ensure_backup_key
 apply_units
 export PATH="$NODE_BIN:$PATH"
 
@@ -97,6 +98,10 @@ if "$NODE_BIN/node" "$REPO_DIR/scripts/smoke.mjs" "https://$C369_DOMAIN" --commi
 else
   warn "The services are healthy on this server, but https://$C369_DOMAIN did not answer correctly yet (DNS, certificate or proxy). Check: bash scripts/server-status.sh"
 fi
+
+# The nightly backup runs from the live release, so its timer starts only now.
+sudo systemctl enable --now c369-backup.timer >/dev/null 2>&1 || warn "The nightly backup timer could not be started: systemctl status c369-backup.timer"
+[[ -n ${BACKUP_DEST:-} ]] || warn "Backups stay on this server only. Choose a second place once: bash scripts/server-backup.sh setup"
 
 # 6. Housekeeping: keep the newest releases (never the live one or the one before it) and backups.
 cd "$C369_HOME/releases"

@@ -11,15 +11,14 @@ import type { Totals } from './money';
 /** Refunds in these states are money already promised back. */
 export const COMMITTED_REFUND = `('approved', 'processing', 'succeeded')`;
 
-export async function totalsOf(q: Pool | PoolClient, bookingId: string): Promise<Totals> {
-  const { rows } = await q.query(
-    `SELECT b.total + coalesce((SELECT sum(price_delta) FROM booking_amendment WHERE booking_id = b.id), 0) AS value,
+/** The four totals of booking b, as columns. */
+export const TOTALS = `b.total + coalesce((SELECT sum(price_delta) FROM booking_amendment WHERE booking_id = b.id), 0) AS value,
             coalesce((SELECT sum(captured_amount) FROM payment WHERE booking_id = b.id AND status = 'captured'), 0) AS paid,
             coalesce((SELECT sum(amount) FROM refund WHERE booking_id = b.id AND status IN ${COMMITTED_REFUND}), 0) AS refunded,
-            coalesce((SELECT sum(amount) FROM payment_dispute WHERE booking_id = b.id AND status = 'lost'), 0) AS disputed
-       FROM booking b WHERE b.id = $1`,
-    [bookingId],
-  );
+            coalesce((SELECT sum(amount) FROM payment_dispute WHERE booking_id = b.id AND status = 'lost'), 0) AS disputed`;
+
+export async function totalsOf(q: Pool | PoolClient, bookingId: string): Promise<Totals> {
+  const { rows } = await q.query(`SELECT ${TOTALS} FROM booking b WHERE b.id = $1`, [bookingId]);
   const r = rows[0];
   return { value: Number(r?.value ?? 0), paid: Number(r?.paid ?? 0), refunded: Number(r?.refunded ?? 0), disputed: Number(r?.disputed ?? 0) };
 }
