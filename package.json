@@ -1,6 +1,6 @@
 {
   "name": "c369",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "private": true,
   "description": "LinkUp369 platform: web storefront and workspaces, business API, PostgreSQL.",
   "license": "UNLICENSED",

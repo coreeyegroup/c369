@@ -251,8 +251,8 @@ sudo tar -xzf /var/backups/c369/<file>-media.tar.gz -C /var/lib/c369
 sudo systemctl start c369-api
 ```
 
-Restore the database and the photos from the same backup time, so every photo the database names exists. Backups are
-on the same server. Copying them to another place is planned (section 10).
+Restore the database and the photos from the same backup time, so every photo the database names exists. These
+backups are on the same server; set up copies outside it once (section 3.6).
 
 ### 3.5 Move to another web address
 
@@ -266,6 +266,17 @@ Use this once to move the live site from `c369.coreeye.in` to `linkup369.com`. U
 If the domain does not point at the server yet, it says so and changes nothing. Expected end:
 `==> The site now uses https://linkup369.com`. The old address keeps sending visitors to the same page on the new one,
 so links in old emails and Member share links still work; keep its DNS record. Everyone signs in again once.
+
+### 3.6 Backups outside the server (0.29.0)
+
+Do this once. It needs a second place: another server, cloud storage or a second disk.
+
+1. `cd ~/c369 && bash scripts/server-backup.sh setup` and answer the questions. It ends with "copied outside the server".
+2. `bash scripts/server-backup.sh show-key` and write the key down somewhere that is not this server.
+3. `bash scripts/server-backup.sh test-restore`. It ends with "The backup can be restored."
+
+After that a copy is made every night at 3:00. Finance and the Developer page warn when one is late. Repeat step 3 every three
+months. When the whole server is lost: `docs/DEPLOY.md`, "Backups outside the server".
 
 ---
 
@@ -967,6 +978,28 @@ You need two people: one with the role **Plan author** (`plan_author`) and anoth
 - Nothing on this page pays money. Entries marked "Test payment" came from the sandbox and will never be paid.
 - To hide estimates from Members, switch off the estimates option under Members, Programme options.
 
+### 9.2 Finance: ledger and payouts (0.29.0)
+
+**No real money can be sent.** There is no live payout company; connecting one needs the Owner's approval. On the live server
+payouts are off. Where payments run in the sandbox, test earnings can go through every step so the team can practise.
+
+| Step | Who | Where (`/admin/finance`) | What you should see |
+|---|---|---|---|
+| 1. Open bank details for Members and Freelancers | Owner | **Settings** | Each person sees a form on their Payouts page and confirms with their password |
+| 2. Check the details against a cheque or bank letter | Compliance, never the person themselves | **Bank details** | "Verified"; usable after the waiting days |
+| 3. Close the month's commissions | Finance, then approver | Commissions, **Earnings** | The month is closed |
+| 4. Prepare a batch | Finance preparer | **Payouts** | Who is paid, and for everyone else the reason why not |
+| 5. Approve it | Independent approver; above the set amount the Owner | **Payouts** | "Approved" |
+| 6. Release it | Payout releaser, a third person with the access activated | **Payouts** | Each payout moves from sent to processed |
+| 7. Import the bank statement | Finance preparer | **Payouts** | "Settled". Anything that does not fit stays listed until someone explains it |
+| 8. Look at the checks, then close the month in the books | Finance, then approver | **Checks**, then **Months** | No difference |
+
+- A refund after someone was paid is taken from their next commissions. Nobody is asked to send money back by the system.
+- A payout without an answer is asked about again; it is never sent a second time with a new number.
+- Tax to withhold has no default. Your CA decides the percentage and the time; 0% is also a decision you must enter.
+- Members see what they are owed, what waits and why, and each payout under **Payouts** in their own area.
+- What to do when a payout, a check or a backup fails: `docs/INCIDENTS.md`.
+
 ---
 
 ## 10. What is not built yet
@@ -980,11 +1013,11 @@ These panels are shown greyed with "Phase n" so nothing agreed is lost; they hav
 | GST breakdown on invoices | Invoices show the total; tax lines after a CA reviews them | proposal |
 | Photos on other storage | Photos are on the server's disk (backed up with each deploy); S3-compatible storage (Amazon S3, Cloudflare R2, Backblaze B2) and automatic resizing are proposals | proposal |
 | Forgot-password by email or SMS | An administrator resets the password | not scheduled; proposal |
-| Payouts, ledger, paying Freelancer fees | Not built; earnings and fees are recorded (9.1) | 6 |
+| Sending real payouts | The whole flow works with test money (9.2); a live payout company needs the Owner's approval and keys | proposal |
 | Binary, Matrix, rank and the other commission families | Not built | 8 |
 | Support cases and compliance cases (other than public complaints, 8.12) | Not built | 3 to 6 |
 | Member Program pages, Verify a Member, delisted list, Freelance work page | Not built (website plan W3; "Partner with us" in menu and footer, owner 14 Dec) | 4 to 5 |
-| Off-server backups, restore rehearsals, staging site | Not built | 1 follow-up / 6 |
+| Staging site | Not built | 1 follow-up |
 
 ---
 
