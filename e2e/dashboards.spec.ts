@@ -74,7 +74,7 @@ test('developer → admin and member accounts → each on their own sign-in page
   await setOwnPassword(member, memberPw, 'mine123');
   await expect(member).toHaveURL(/\/member$/);
   await expect(member.getByRole('heading', { name: 'Hello, E2E' })).toBeVisible();
-  // 0.27.0 (DEC-38): one page per task, all reached from the menu; 0.28.0 (DEC-39): earnings are live, payouts stay planned (Phase 6).
+  // 0.27.0 (DEC-38): one page per task, all reached from the menu; 0.28.0 (DEC-39): earnings are live.
   await expect(member.getByTestId('attention')).toContainText('Read and accept the Member agreement');
   await expect(member.getByRole('region', { name: 'Your next trip' })).toContainText('No trip is planned yet');
   await expect(member.getByRole('region', { name: 'Business', exact: true })).toContainText('You have not earned a commission yet');
@@ -95,9 +95,9 @@ test('developer → admin and member accounts → each on their own sign-in page
   await expect(member.getByTestId('share-link')).toHaveValue(/\/s\/[a-z0-9]{8}$/);
   await expect(member.getByText('Nothing is paid for signing anyone up.')).toBeVisible();
   await open('Statements', 'Statements');
-  await expect(member.getByRole('region', { name: 'Still to come' })).toContainText('Payouts');
   await expect(member.getByRole('region', { name: 'Earnings', exact: true })).toContainText('Nothing earned yet');
-  await expect(member.getByRole('region', { name: 'Payouts', exact: true })).toContainText('not open yet');
+  await open('Payouts', 'Payouts'); // 0.29.0 (DEC-40)
+  await expect(member.getByRole('region', { name: 'Payouts so far' })).toContainText('No payout yet');
   await open('Questions', 'Questions and disputes');
   await member.getByLabel('About').selectOption('other');
   await member.getByLabel('Your question').fill('When does the first plan start?');

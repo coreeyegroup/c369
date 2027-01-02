@@ -16,6 +16,7 @@ import { createApp } from '../src/app';
 import { migrate } from '../src/db/migrator';
 import { IdentityService } from '../src/identity/identity.service';
 import { currentStep, totpAt } from '../src/identity/mfa';
+import { LedgerService } from '../src/finance/ledger.service';
 import { AttributionService } from '../src/programme/attribution.service';
 import { workOutEligibility } from '../src/programme/eligibility';
 import { istMonth } from '../src/programme/programme.common';
@@ -201,7 +202,10 @@ describe('Member and Freelancer workspaces (PostgreSQL)', { skip: skipNoDb }, ()
     assert.match(ashaCode, /^M\d{6}$/);
     // No money, points or award anywhere for joining or sponsoring.
     for (const t of ['commission_entry', 'commission_calculation', 'commission_adjustment']) assert.equal((await pool.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n, 0, t);
-    const tables = (await pool.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name ~ '(payout|ledger|point|bonus)'`)).rows;
+    // 0.29.0: the ledger and payouts exist now; enrolling writes nothing to them, and there is still no table for points or bonuses.
+    await app.get(LedgerService).sweep();
+    for (const t of ['journal', 'payout_batch', 'payout_item', 'payout_source']) assert.equal((await pool.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n, 0, t);
+    const tables = (await pool.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name ~ '(point|bonus)'`)).rows;
     assert.deepEqual(tables, []);
   });
 

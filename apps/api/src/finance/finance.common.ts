@@ -41,7 +41,7 @@ export function csv(rows: (string | number | boolean | null)[][]): Buffer {
     const safe = typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
   };
-  return Buffer.from(rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n', 'utf8');
+  return Buffer.from('\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n', 'utf8');
 }
 /** Paise as rupees with two decimals, exactly ("1234.50"). */
 export const rupees = (p: number | bigint) => {

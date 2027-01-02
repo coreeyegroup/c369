@@ -1,7 +1,7 @@
 /**
  * Freelancers desk (0.24.0, DEC-34, build plan Phase 4): applications and Freelancers, work offered with scope and
  * fee, review of submitted work, fee approval by a second person, and Freelancers' questions.
- * Must never: be the only check on access (the API decides); approved fees are not paid here (Phase 6).
+ * Must never: be the only check on access (the API decides); approved fees are paid under Finance.
  */
 import { FreelancersDesk } from '../../../components/ProgrammeDesk';
 import { StaffNav } from '../../../components/StaffNav';
@@ -25,7 +25,7 @@ export default async function FreelancersAdmin() {
     <main className="dash">
       <StaffNav account={account} current="freelancers" />
       <h1>Freelancers</h1>
-      <p>Freelancer applications, work offered with its scope and fee, review of what was delivered, and fee approval by someone other than the person who offered the work. Fees are paid when payouts open.</p>
+      <p>Freelancer applications, work offered with its scope and fee, review of what was delivered, and fee approval by someone other than the person who offered the work. Approved fees are paid under Finance.</p>
       <FreelancersDesk me={account.id} can={can} people={people ?? []} work={work ?? []} freelancers={freelancers ?? []} disputes={disputes ?? []} settings={settings} />
     </main>
   );

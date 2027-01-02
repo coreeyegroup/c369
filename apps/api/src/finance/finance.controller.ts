@@ -133,6 +133,12 @@ export class FinanceController {
     return this.ops.desk(String(month ?? ''));
   }
 
+  @Get('admin/finance/ops')
+  @Can('system.status.read', 'ledger.read')
+  machinery() {
+    return this.ops.view();
+  }
+
   @Post('admin/finance/journals')
   @Can('ledger.journal.prepare')
   draft(@CurrentUser() p: Principal, @Body() body: unknown, @Req() req: AuthedRequest) {

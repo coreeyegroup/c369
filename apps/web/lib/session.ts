@@ -51,6 +51,11 @@ import {
   type HoldRow,
   MemberEarningsSchema,
   MemberTermsSchema,
+  MyPayoutsSchema,
+  type MyPayouts,
+  type PayoutDesk,
+  type LedgerDesk,
+  type OpsView,
   type CommissionDesk,
   type EarningsDesk,
   type MemberEarnings,
@@ -260,6 +265,12 @@ export const workFreelancers = () => getJson('/api/admin/work/freelancers', (x) 
 
 export const commissionDesk = () => getJson('/api/admin/commission', (x) => x as CommissionDesk);
 export const commissionEarnings = (month = '') => getJson(`/api/admin/commission/earnings?${new URLSearchParams({ month })}`, (x) => x as EarningsDesk);
+/* ---------- Finance and payouts (0.29.0, DEC-40) ---------- */
+export const payoutDesk = () => getJson('/api/admin/finance/payouts', (x) => x as PayoutDesk);
+export const ledgerDesk = (month: string) => getJson(`/api/admin/finance/ledger?month=${encodeURIComponent(month)}`, (x) => x as LedgerDesk);
+export const opsView = () => getJson('/api/admin/finance/ops', (x) => x as OpsView);
+export const myPayouts = () => getJson('/api/me/payouts', (x) => MyPayoutsSchema.parse(x) as MyPayouts);
+
 export const memberEarnings = () => getJson('/api/me/member/earnings', (x) => MemberEarningsSchema.parse(x) as MemberEarnings);
 export const memberTerms = () => getJson('/api/me/member/terms', (x) => MemberTermsSchema.parse(x) as MemberTerms);
 /** Public programme options (whether checkout offers a Member ID box, whether online enrolment is open). */

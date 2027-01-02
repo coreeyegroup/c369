@@ -1,9 +1,9 @@
 /**
  * Statements (0.27.0, DEC-38; data of 0.24.0, DEC-34). 0.28.0 (DEC-39): what each month earned, entry by entry with the
  * reason, first. Then one row per month with the sale values in each state,
- * each month linked to its bookings and to a file to download, and what is still to come (payouts) from lib/workspaces.
+ * each month linked to its bookings and to a file to download, and a link to payouts.
  * Entries that came from a test payment are marked as not real money.
- * Must never: show a sale value as an earning, or a payout before Phase 6 brings real ones.
+ * Must never: show a sale value as an earning.
  */
 import Link from 'next/link';
 import { rupees } from '@c369/contracts';
@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Statements · LinkUp369' };
 
 export default async function MemberStatements() {
-  const { account, ws, preview } = await openWorkspace('member');
+  const { account, preview } = await openWorkspace('member');
   const [data, earnings] = preview ? [null, null] : await Promise.all([memberSales(), memberEarnings()]);
   return (
     <MyShell account={account} area="statements" preview={preview} title="Statements" lead="What you earned each month, and the bookings behind it.">
@@ -116,19 +116,9 @@ export default async function MemberStatements() {
         <p className="my-soft">Each month downloads as a CSV file that opens in Excel or Google Sheets: one line per booking, customers by initials only. States can still change until a trip is over and its waiting period has passed.</p>
       </Block>
       <Block title="Payouts">
-        <p>Payouts are not open yet. Amounts you earn are recorded above and paid once payouts open; you will need verified KYC.</p>
-      </Block>
-      <Block title="Still to come">
-        <dl className="my-terms">
-          {ws.planned.map((p) => (
-            <div key={p.title}>
-              <dt>{p.title}</dt>
-              <dd>
-                {p.contents} <span className="my-soft">(Phase {p.phase})</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <p>
+          What was paid, what comes next and your bank details are on <Link href="/member/payouts">your payouts page</Link>.
+        </p>
       </Block>
     </MyShell>
   );

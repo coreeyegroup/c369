@@ -2,7 +2,7 @@
 /**
  * What plans have awarded (0.28.0, DEC-39): sales waiting for a person, each month with its entries and how each sale was
  * worked out, corrections (asked by one person, decided by another) and closing a finished month.
- * Must never: call an amount paid (payouts are Phase 6), or hide that an entry came from a test payment.
+ * Must never: call an amount paid (payouts are under Finance), or hide that an entry came from a test payment.
  * Consumers: CommissionDesk.
  */
 import { useRouter } from 'next/navigation';
@@ -47,7 +47,7 @@ export function EarningsPanel({ data, month, me, can, run, busy }: PanelProps & 
       )}
       <section aria-label="Months">
         <h2>Months</h2>
-        <p className="hint">Amounts awarded under approved plans, after changes. None of this is paid yet: payouts come in Phase 6 and need verified KYC.</p>
+        <p className="hint">Amounts awarded under approved plans, after changes. A closed month is paid in batches under Finance.</p>
         {data.months.length === 0 ? (
           <p className="empty">Nothing awarded yet. An award appears once a sale on a plan is paid in full, travelled and past its waiting period.</p>
         ) : (

@@ -13,12 +13,13 @@ import { SignOutButton } from '../SignOutButton';
 import { WORKSPACES, canOpen } from '../../lib/workspaces';
 import './my.css';
 
-export type MyArea = 'home' | 'trips' | 'payments' | 'sales' | 'share' | 'statements' | 'membership' | 'questions' | 'account';
+export type MyArea = 'home' | 'trips' | 'payments' | 'sales' | 'share' | 'statements' | 'payouts' | 'membership' | 'questions' | 'account';
 
 const BUSINESS: { id: MyArea; label: string; href: string }[] = [
   { id: 'sales', label: 'Sales', href: '/member/sales' },
   { id: 'share', label: 'Share', href: '/member/share' },
   { id: 'statements', label: 'Statements', href: '/member/statements' },
+  { id: 'payouts', label: 'Payouts', href: '/member/payouts' },
   { id: 'membership', label: 'Membership', href: '/member/membership' },
   { id: 'questions', label: 'Questions', href: '/member/questions' },
 ];

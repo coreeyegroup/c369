@@ -24,7 +24,7 @@ export default async function CommissionsAdmin({ searchParams }: { searchParams:
     <main className="dash">
       <StaffNav account={account} current="commissions" />
       <h1>Commissions</h1>
-      <p>Commissions come only from real, completed tour sales. One person writes a plan, its use and the costs; another approves each. Nothing here pays money: payouts come in Phase 6.</p>
+      <p>Commissions come only from real, completed tour sales. One person writes a plan, its use and the costs; another approves each. Nothing here pays money: that happens under Finance, once a month is closed.</p>
       {tab ? (
         <CommissionDesk me={account.id} can={can} tab={tab} desk={desk} earnings={earnings} month={asked || (earnings?.entries[0]?.month ?? earnings?.months[0]?.month ?? todayIst().slice(0, 7))} />
       ) : (
