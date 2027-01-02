@@ -77,6 +77,15 @@ ensure_data_key() {
   fi
 }
 
+# BACKUP_PASSPHRASE encrypts the nightly backups (0.29.0). Generated once; scripts/server-backup.sh show-key shows it to the
+# owner, who keeps a copy away from this server.
+ensure_backup_key() {
+  if ! sudo grep -q '^BACKUP_PASSPHRASE=' "$C369_ETC/secrets.env"; then
+    printf 'BACKUP_PASSPHRASE=%s\n' "$(head -c 24 /dev/urandom | base64 -w0 | tr '+/' '-_')" | sudo tee -a "$C369_ETC/secrets.env" >/dev/null
+    ok "Generated the backup key. Show it once and keep it elsewhere: bash scripts/server-backup.sh show-key"
+  fi
+}
+
 install_if_changed() { # <source> <target> <mode>
   if sudo test -f "$2" && sudo cmp -s "$1" "$2"; then return 1; fi
   sudo install -m "$3" "$1" "$2"
@@ -86,10 +95,10 @@ install_if_changed() { # <source> <target> <mode>
 # systemd units from deploy/systemd/, rendered with this server's paths.
 apply_units() {
   local changed=0 unit tmp
-  for unit in c369-api c369-web; do
+  for unit in c369-api.service c369-web.service c369-backup.service c369-backup.timer; do
     tmp=$(mktemp)
-    sed -e "s#__HOME__#$C369_HOME#g" -e "s#__APP_USER__#$APP_USER#g" "$REPO_DIR/deploy/systemd/$unit.service" > "$tmp"
-    if install_if_changed "$tmp" "/etc/systemd/system/$unit.service" 644; then changed=1; fi
+    sed -e "s#__HOME__#$C369_HOME#g" -e "s#__APP_USER__#$APP_USER#g" "$REPO_DIR/deploy/systemd/$unit" > "$tmp"
+    if install_if_changed "$tmp" "/etc/systemd/system/$unit" 644; then changed=1; fi
     rm -f "$tmp"
   done
   if [[ $changed == 1 ]]; then

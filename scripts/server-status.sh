@@ -16,6 +16,7 @@ say "Health through https://$C369_DOMAIN"
 "$NODE_BIN/node" "$REPO_DIR/scripts/smoke.mjs" "https://$C369_DOMAIN" | sed 's/^/    /'
 say "Latest backups"
 sudo ls -1t "$C369_BACKUPS" 2>/dev/null | head -3 | sed 's/^/    /'
+printf '    %-12s %s\n' "nightly" "$(systemctl is-active c369-backup.timer), copies to ${BACKUP_DEST:-nowhere yet (bash scripts/server-backup.sh setup)}"
 # Only warnings since the live release passed its deploy check: older lines (including the stop of the previous
 # release during the switch) belong to earlier releases. Full history: sudo journalctl -u c369-api -u c369-web -p warning
 SINCE=()

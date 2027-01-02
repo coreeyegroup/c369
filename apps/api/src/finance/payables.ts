@@ -26,10 +26,12 @@ const MEMBER = `
   judged AS (
     SELECT s.*, s.done + least(s.open, 0) AS amount,
            (EXISTS (SELECT 1 FROM programme_hold h WHERE h.booking_id = s.booking_id AND h.released_at IS NULL)
-            OR (SELECT x.state FROM attribution_eligibility x WHERE x.booking_id = s.booking_id ORDER BY x.id DESC LIMIT 1) = 'held') AS held FROM sale s)
-  SELECT j.member_id AS user_id, j.test, sum(j.amount) FILTER (WHERE NOT j.held OR j.amount <= 0) AS amount, sum(j.amount) FILTER (WHERE j.held AND j.amount > 0) AS held, sum(greatest(j.open, 0)) AS later,
-         (SELECT jsonb_agg(jsonb_build_array(f.id::text, f.amount)) FROM free f JOIN judged g USING (member_id, booking_id, test) WHERE f.member_id = j.member_id AND f.test = j.test AND (NOT g.held OR g.amount <= 0) AND (f.closed OR g.open < 0)) AS sources
-    FROM judged j GROUP BY 1, 2`;
+            OR (SELECT x.state FROM attribution_eligibility x WHERE x.booking_id = s.booking_id ORDER BY x.id DESC LIMIT 1) = 'held') AS held FROM sale s),
+  picked AS (
+    SELECT member_id, test, jsonb_agg(jsonb_build_array(f.id::text, f.amount)) AS sources FROM free f JOIN judged g USING (member_id, booking_id, test)
+     WHERE (NOT g.held OR g.amount <= 0) AND (f.closed OR g.open < 0) GROUP BY 1, 2)
+  SELECT j.member_id AS user_id, j.test, sum(j.amount) FILTER (WHERE NOT j.held OR j.amount <= 0) AS amount, sum(j.amount) FILTER (WHERE j.held AND j.amount > 0) AS held, sum(greatest(j.open, 0)) AS later, p.sources
+    FROM judged j LEFT JOIN picked p USING (member_id, test) GROUP BY 1, 2, p.sources`;
 const FREELANCER = `
   SELECT w.freelancer_id AS user_id, w.test, sum(w.fee) AS amount, 0 AS held, 0 AS later, jsonb_agg(jsonb_build_array(w.id::text, w.fee)) AS sources FROM work_assignment w
    WHERE w.status = 'approved' AND w.fee > 0 AND ($1::uuid IS NULL OR w.freelancer_id = $1)

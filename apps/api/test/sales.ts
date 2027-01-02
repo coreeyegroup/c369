@@ -2,7 +2,7 @@
  * Test fixture (0.29.0): a running API with staff, four Members in one sponsor line, the build plan's ₹30,000 tour on the
  * Sunflower plan, and helpers that take a sale from booking to award through the public routes.
  * Must never: be used outside tests (it moves dates and months directly in the test database).
- * Consumers: finance.test.ts, load/period.ts.
+ * Consumers: finance.test.ts, ../load/period.ts.
  */
 import assert from 'node:assert/strict';
 import type { INestApplication } from '@nestjs/common';
