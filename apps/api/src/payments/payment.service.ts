@@ -22,6 +22,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { BookingMoney } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { every } from '../common/jobs';
 import { CONFIG, type Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -73,8 +74,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.sweep().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'payment sweep failed', error: (e as Error).message }))), this.cfg.payments.sweepSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'payments', this.cfg.payments.sweepSeconds, () => this.sweep());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
@@ -474,7 +474,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       const due = dueOf(await totalsOf(this.db.pool, r.id));
       if (due > 0) add([{ ...r, amount: due }], 'balance_overdue', () => 'Balance not paid by its due date', 'Contact the Customer; record a payment or cancel with the policy');
     }
-    add(await q(`SELECT s.id, coalesce(p.booking_id, r.booking_id) AS booking_id, b.reference, b.customer_id::text, s.amount, s.note, s.imported_at AS at FROM settlement_line s LEFT JOIN payment p ON p.id = s.payment_id LEFT JOIN refund r ON r.id = s.refund_id LEFT JOIN booking b ON b.id = coalesce(p.booking_id, r.booking_id) WHERE s.match_status <> 'matched'`), 'settlement_mismatch', (r) => `Settlement does not match: ${r.note}`, 'Compare with the provider dashboard');
+    add(await q(`SELECT s.id, coalesce(p.booking_id, r.booking_id) AS booking_id, b.reference, b.customer_id::text, s.amount, s.note, s.imported_at AS at FROM settlement_line s LEFT JOIN payment p ON p.id = s.payment_id LEFT JOIN refund r ON r.id = s.refund_id LEFT JOIN booking b ON b.id = coalesce(p.booking_id, r.booking_id) WHERE s.match_status <> 'matched' AND s.resolved_at IS NULL`), 'settlement_mismatch', (r) => `Settlement does not match: ${r.note}`, 'Compare with the provider dashboard');
     return out.sort((a, b) => a.at.localeCompare(b.at));
   }
 

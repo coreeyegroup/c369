@@ -17,6 +17,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { normaliseMobile, type Booking, type BookingStatus, type Quote, type QuoteRequest } from '@c369/contracts';
 import { DatabaseService } from '../db/database.service';
+import { every } from '../common/jobs';
 import type { Principal } from '../identity/identity.service';
 import { inScope } from '../identity/policy';
 import { NotifyService } from '../notify/notify.service';
@@ -58,8 +59,7 @@ export class BookingService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     // Expired holds also release on every hold attempt and booking read; the sweep covers quiet periods.
-    this.sweep = setInterval(() => this.releaseExpired().catch(() => undefined), 60_000);
-    this.sweep.unref();
+    this.sweep = every(this.db.pool, 'holds', 60, () => this.releaseExpired());
   }
   onModuleDestroy(): void {
     if (this.sweep) clearInterval(this.sweep);

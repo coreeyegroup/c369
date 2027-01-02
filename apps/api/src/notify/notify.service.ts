@@ -18,6 +18,7 @@ import { ConflictException, Inject, Injectable, NotFoundException, OnModuleDestr
 import type { PoolClient } from 'pg';
 import type { Notice } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { every } from '../common/jobs';
 import { CONFIG, type Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -48,8 +49,7 @@ export class NotifyService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (this.cfg.email.provider === 'off' && this.cfg.sms.provider === 'off') return;
-    this.timer = setInterval(() => void this.dispatch().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'notification dispatch failed', error: (e as Error).message }))), this.cfg.email.pollSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'messages', this.cfg.email.pollSeconds, () => this.dispatch());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);

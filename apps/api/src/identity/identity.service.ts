@@ -557,15 +557,19 @@ export class IdentityService {
 
   /* ---------- Name and sign-in details (0.27.0, DEC-38) ---------- */
 
+  /** Asks the signed-in person's password again before a sensitive change; a wrong one counts as a failed sign-in. */
+  async confirmPassword(p: Principal, password: string, why: string, meta: RequestMeta): Promise<string> {
+    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [p.id]);
+    if (rows[0] && (await verifyPassword(password, rows[0].password_hash))) return rows[0].password_hash;
+    await this.recordFailure(p.id, true, why, meta);
+    throw new ForbiddenException('Your password is not right.');
+  }
+
   /** Your own name, email and mobile. The password is asked again, and a wrong one counts as a failed sign-in. */
   async changeOwnDetails(p: Principal, password: string, input: AccountDetails, meta: RequestMeta): Promise<Account> {
-    const { rows } = await this.db.pool.query('SELECT password_hash FROM app_user WHERE id = $1', [p.id]);
-    if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash))) {
-      await this.recordFailure(p.id, true, 'details_change', meta);
-      throw new ForbiddenException('Your password is not right.');
-    }
+    const hash = await this.confirmPassword(p, password, 'details_change', meta);
     await this.db.tx(async (c) => {
-      const same = await c.query('SELECT 1 FROM app_user WHERE id = $1 AND password_hash = $2 FOR UPDATE', [p.id, rows[0].password_hash]);
+      const same = await c.query('SELECT 1 FROM app_user WHERE id = $1 AND password_hash = $2 FOR UPDATE', [p.id, hash]);
       if (!same.rowCount) throw new ConflictException('Your password was changed somewhere else just now. Sign in again.');
       await IdentityService.applyDetails(c, p.id, input, p, meta);
     });

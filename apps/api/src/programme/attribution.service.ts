@@ -18,6 +18,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Pool, PoolClient } from 'pg';
 import { ATTRIBUTION_RULE, ELIGIBILITY_RULE, type AttributionRow, type EligibilityState, type HoldRow, type MemberSales, type ProgrammeSettings } from '@c369/contracts';
 import { audit } from '../common/audit';
+import { every } from '../common/jobs';
 import { CONFIG, type Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -48,8 +49,7 @@ export class AttributionService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.refreshAll().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'eligibility sweep failed', error: (e as Error).message }))), this.cfg.payments.sweepSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'eligibility', this.cfg.payments.sweepSeconds, () => this.refreshAll());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);

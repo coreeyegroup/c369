@@ -15,6 +15,7 @@ import type { PoolClient } from 'pg';
 import { PlanConfigSchema, depthWords, describePlan, type AdjustmentRow, type CalculationTrace, type EarningEntry, type EarningsDesk, type MemberEarnings, type MemberTerms, type MonthRow, type PlanResult } from '@c369/contracts';
 import { CatalogService } from '../catalog/catalog.service';
 import { audit } from '../common/audit';
+import { every } from '../common/jobs';
 import { CONFIG, type Config } from '../config';
 import { DatabaseService } from '../db/database.service';
 import type { Principal, RequestMeta } from '../identity/identity.service';
@@ -44,8 +45,7 @@ export class CommissionService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.sweep().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'commission sweep failed', error: (e as Error).message }))), this.cfg.payments.sweepSeconds * 1000);
-    this.timer.unref();
+    this.timer = every(this.db.pool, 'commissions', this.cfg.payments.sweepSeconds, () => this.sweep());
   }
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);

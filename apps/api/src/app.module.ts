@@ -50,6 +50,12 @@ import { IdentityService } from './identity/identity.service';
 import { CommissionController } from './commission/commission.controller';
 import { CommissionService } from './commission/commission.service';
 import { PlanService } from './commission/plan.service';
+import { FinanceController } from './finance/finance.controller';
+import { LedgerService } from './finance/ledger.service';
+import { OpsService } from './finance/ops.service';
+import { PayeeService } from './finance/payee.service';
+import { PAYOUT_PROVIDER, SandboxPayouts, offPayouts } from './finance/payout.provider';
+import { PayoutService } from './finance/payout.service';
 import { AttributionService } from './programme/attribution.service';
 import { ProgrammeController } from './programme/programme.controller';
 import { ProgrammeService } from './programme/programme.service';
@@ -60,7 +66,7 @@ export class AppModule implements NestModule {
   static register(cfg: Config): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController, PaymentController, AftercareController, ProgrammeController, CommissionController],
+      controllers: [HealthController, AuthController, AccountsController, AccessController, CatalogController, BookingController, MediaController, SiteController, PagesController, EnquiryController, ReviewController, ShareController, PaymentController, AftercareController, ProgrammeController, CommissionController, FinanceController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: MEDIA_STORE, useValue: new LocalDiskStore(cfg.mediaDir) },
@@ -72,6 +78,13 @@ export class AppModule implements NestModule {
           useFactory: (db: DatabaseService) => (cfg.payments.provider === 'sandbox' ? new SandboxProvider(db.pool, cfg.payments.webhookSecret, cfg.publicUrl) : offProvider),
           inject: [DatabaseService],
         },
+        {
+          // 0.29.0 (DEC-40): sandbox or off. A live payout company is a new adapter and the owner's approval.
+          provide: PAYOUT_PROVIDER,
+          useFactory: (db: DatabaseService) => (cfg.payouts.provider === 'sandbox' ? new SandboxPayouts(db.pool) : offPayouts),
+          inject: [DatabaseService],
+        },
+        LedgerService, PayeeService, PayoutService, OpsService,
         DocumentService, RefundService, PaymentService, WaitlistOffers, AftercareService, AttributionService, ProgrammeService, WorkService, PlanService, CommissionService,
         DatabaseService, IdentityService, AccessService, CatalogService, BookingService, MediaService, SiteService, NotifyService, PagesService, GrievanceService, EnquiryService, ReviewService, ShareService,
         { provide: APP_GUARD, useClass: AccessGuard },
